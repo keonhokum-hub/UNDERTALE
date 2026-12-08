@@ -18,8 +18,7 @@
 html,body{margin:0;padding:0;height:100%;width:100%;background:#000;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
   background:#000 radial-gradient(circle at 50% 40%, #0b0b12 0%, #000000 70%);}
-#wrap{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;
-  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom) 0}
+#wrap{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0}
 canvas{display:block;background:#000;image-rendering:pixelated;image-rendering:-moz-crisp-edges;image-rendering:crisp-edges;touch-action:none}
 
 </style>
@@ -34,7 +33,11 @@ canvas{display:block;background:#000;image-rendering:pixelated;image-rendering:-
    ===================================================================== */
 "use strict";
 
-const W = 390, H = 844;
+/* 화면을 꽉 채우는 디자인 공간.
+   세로(844)는 고정 단위로 두고, 화면 비율에 따라 가로 W가 늘어난다.
+   → 모바일에서는 좌우 여백 없이, 넓은 창에서는 가로를 다 써서 그린다. */
+const H = 844;
+let W = 390;
 const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
@@ -66,15 +69,23 @@ const C = {
 /* ------------------------------------------------------- 캔버스 크기 */
 let scaleCSS = 1;
 function resize() {
-  const vw = window.innerWidth, vh = window.innerHeight;
-  scaleCSS = Math.min(vw / W, vh / H);
-  const cw = Math.max(1, Math.round(W * scaleCSS));
-  const chh = Math.max(1, Math.round(H * scaleCSS));
+  const vw = Math.max(1, window.innerWidth), vh = Math.max(1, window.innerHeight);
+  // 세로를 꽉 채우는 배율 → 가로 디자인 폭은 남는 만큼 넓어진다
+  let s = vh / H;
+  let wDesign = vw / s;
+  const MINW = 360, MAXW = 2000;
+  if (wDesign < MINW) { s = vw / MINW; wDesign = MINW; }
+  else if (wDesign > MAXW) { s = vw / MAXW; wDesign = MAXW; }
+  W = Math.round(wDesign);
+  scaleCSS = s;
+  const cw = Math.max(1, Math.round(W * s));
+  const chh = Math.max(1, Math.round(H * s));
   cvs.style.width = cw + 'px';
   cvs.style.height = chh + 'px';
   const dpr = Math.min(2.5, window.devicePixelRatio || 1);
   const bw = Math.round(cw * dpr), bh = Math.round(chh * dpr);
   if (cvs.width !== bw || cvs.height !== bh) { cvs.width = bw; cvs.height = bh; }
+  if (typeof computeLayout === 'function') computeLayout();
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 150));
@@ -1612,16 +1623,37 @@ function buildSprites() {
    GAME — 상태, 턴 흐름, 메뉴, 아이템, 승패
    ===================================================================== */
 
-const LAY = {
-  bossCx: 195, bossBase: 244,
-  box: { x: 26, y: 250, w: 338, h: 220 },
-  boxEnemy: { x: 22, y: 250, w: 346, h: 312 },
-  stats: { x: 30, y: 482, w: 330 },
-  menu: { x: 26, y: 566, w: 338, h: 122, gap: 10 },
-  pad: { cx: 94, cy: 730, r: 62 },
-  zb: { cx: 300, cy: 686, r: 44 },
-  xb: { cx: 243, cy: 758, r: 30 }
-};
+/* ------------------------------------------------------------------
+   LAY — 화면 배치. 화면 비율에 맞춰 매번 다시 계산한다(computeLayout).
+   보스 영역·배틀 박스·메뉴·조작부가 화면을 꽉 채우도록 여백을 최소로.
+   ------------------------------------------------------------------ */
+const LAY = { ready: false };
+function computeLayout() {
+  const m = Math.max(8, Math.round(W * 0.026));
+  const boxW = Math.min(W - 2 * m, 780);
+  const boxX = Math.round((W - boxW) / 2);
+  LAY.margin = m;
+  LAY.bossCx = Math.round(W / 2);
+  LAY.bossBase = 252;
+  LAY.bossZoom = 1.4;
+  LAY.box = { x: boxX, y: 258, w: boxW, h: 250 };
+  LAY.boxEnemy = { x: boxX, y: 258, w: boxW, h: 330 };
+  LAY.stats = { x: boxX, y: 518, w: boxW };
+  LAY.menu = { x: boxX, y: 556, w: boxW, h: 168, gap: 10 };
+  const ui = clamp(Math.min(W, 900) / 390, 0.92, 1.45);
+  LAY.ui = ui;
+  LAY.pad = { cx: Math.round(boxX + 82 * ui), cy: Math.round(H - 116), r: Math.round(70 * ui) };
+  LAY.zb = { cx: Math.round(boxX + boxW - 74 * ui), cy: Math.round(H - 156), r: Math.round(48 * ui) };
+  LAY.xb = { cx: Math.round(boxX + boxW - 166 * ui), cy: Math.round(H - 74), r: Math.round(34 * ui) };
+  LAY.tips = { y: 632 };
+  LAY.ready = true;
+  // 타이틀 등 배틀 밖 화면은 새 배치를 바로 반영
+  if (typeof G !== 'undefined' && G.box && G.scene !== 'battle') {
+    G.box.x = LAY.box.x; G.box.y = LAY.box.y; G.box.w = LAY.box.w; G.box.h = LAY.box.h;
+    G.box.tx = LAY.box.x; G.box.ty = LAY.box.y; G.box.tw = LAY.box.w; G.box.th = LAY.box.h;
+    G.soul.x = LAY.box.x + LAY.box.w / 2; G.soul.y = LAY.box.y + LAY.box.h / 2;
+  }
+}
 
 const G = {
   scene: 'title',
@@ -1634,7 +1666,7 @@ const G = {
   subIdx: 0,
   subKind: null,
   subScroll: 0,
-  box: { x: 26, y: 250, w: 338, h: 220, tx: 26, ty: 250, tw: 338, th: 220 },
+  box: { x: 11, y: 258, w: 368, h: 250, tx: 11, ty: 258, tw: 368, th: 250 },
   player: { name: 'CHARA', hp: 92, maxhp: 92, lv: 19 },
   boss: { hp: 1, maxhp: 1, shake: 0, flash: 0, dead: false, tired: false },
   kr: 0, krTimer: 0, krAcc: 0,
@@ -1663,7 +1695,7 @@ const G = {
   // 인트로 컷신 동안 메뉴 입력을 잠근다
   introLock: false,
   // 찐 각성 샌즈 — 3페이즈 연출 상태
-  awe: { ph: 1, chest: 0, crack: 0, eye: 0, bg: 0, hands: 0, tired: false, fake: 0, cut: 0 },
+  awe: { ph: 1, chest: 0, crack: 0, eye: 0, bg: 0, hands: 0, tired: false, fake: 0, cut: 0, pulse: 0, shownPh: 1 },
   menuBlasters: []
 };
 
@@ -1904,7 +1936,7 @@ function startBattle(bossId, practice) {
   G.menuIdx = 0; G.subIdx = 0; G.subKind = null;
   G.saves = {}; G.papySpecial = false; G.papySpecialTurn = false; G.papySpecialBy = null;
   G.floweyOmega = false; G.floweyPhase = 1; G.refuseT = 0; G.refuseN = 0; G.refuseDone = false;
-  G.awe = { ph: 1, chest: 0, crack: 0, eye: 0, bg: 0, hands: 0, tired: false, fake: 0, cut: 0 };
+  G.awe = { ph: 1, chest: 0, crack: 0, eye: 0, bg: 0, hands: 0, tired: false, fake: 0, cut: 0, pulse: 0, shownPh: 1 };
   G.menuBlasters = []; G.menuBoneT = 2.6;
   G.player.lv = B.lv;
   G.player.maxhp = practice ? B.hp * 2 : B.hp;
@@ -2050,6 +2082,11 @@ function openSub(kind) {
   G.subKind = kind;
   G.subIdx = 0;
   G.phase = 'sub';
+  // 서브메뉴에 들어가는 순간 날아오던 메뉴 습격을 지우고, 나올 때까지 유예를 준다
+  G.menuBones.length = 0;
+  G.menuBlasters.length = 0;
+  G.menuBoneT = Math.max(G.menuBoneT, 1.6);
+  G.menuBlasterT = 2.2;
   if (G.sound) AU.sfx('select');
   if (kind === 'act') say(actList().map(() => ''), null);
   else G.dialogue.pages = [];
@@ -2267,8 +2304,8 @@ function pressFight() {
     f.result = 'miss';
     G.bossAnim.hit = 0;
     if (G.sound) AU.sfx('dodge');
-    addFx('0', G.bossCx + 20, 220, '#9fe7ff', 1.4);
-    addFx('MISS', G.bossCx, 186, '#9fe7ff', 1.0);
+    addFx('0', LAY.bossCx + 20, 220, '#9fe7ff', 1.4);
+    addFx('MISS', LAY.bossCx, 186, '#9fe7ff', 1.0);
     G.phase = 'fightresult';
     const bidA = G.battleId;
     setTimeout(() => {
@@ -2282,7 +2319,7 @@ function pressFight() {
     f.result = 'miss';
     G.bossAnim.hit = 0;
     if (G.sound) AU.sfx('dodge');
-    addFx('MISS', G.bossCx + 20, 220, '#9fe7ff', 1.2);
+    addFx('MISS', LAY.bossCx + 20, 220, '#9fe7ff', 1.2);
     G.phase = 'fightresult';
     const bidF = G.battleId;
     setTimeout(() => {
@@ -2298,8 +2335,8 @@ function pressFight() {
       G.boss.hp = 0; G.bossAnim.hit = 1; G.boss.flash = 1;
       G.shake = 20; G.flash = 0.9; G.flashCol = '#ffffff';
       if (G.sound) AU.sfx('slash');
-      addFx('9999', G.bossCx + 6, 200, '#ffe14d', 1.6);
-      spawnParts(G.bossCx, 205, 46, '#ff5566');
+      addFx('9999', LAY.bossCx + 6, 200, '#ffe14d', 1.6);
+      spawnParts(LAY.bossCx, 205, 46, '#ff5566');
       G.phase = 'fightresult';
       const bidW = G.battleId;
       setTimeout(() => { if (G.scene === 'battle' && G.battleId === bidW) winGame('fight'); }, 1500);
@@ -2307,7 +2344,7 @@ function pressFight() {
     }
     f.result = 'miss'; G.bossAnim.hit = 0;
     if (G.sound) AU.sfx('dodge');
-    addFx('MISS', G.bossCx + 20, 220, '#9fe7ff', 1.2);
+    addFx('MISS', LAY.bossCx + 20, 220, '#9fe7ff', 1.2);
     G.phase = 'fightresult';
     const bidA = G.battleId;
     setTimeout(() => { if (G.scene === 'battle' && G.battleId === bidA) startEnemyTurn(); }, 1100);
@@ -2321,9 +2358,9 @@ function pressFight() {
     G.bossAnim.hit = 1; G.boss.flash = 1;
     G.shake = Math.max(G.shake, 9);
     if (G.sound) AU.sfx('slash');
-    addFx(String(dmg), G.bossCx + rnd(-14, 14), 200, crit ? '#ffe14d' : '#ff5555', 1.2);
-    if (crit) addFx('CRITICAL!', G.bossCx, 168, '#ffe14d', 1.4);
-    spawnParts(G.bossCx, 205, 18, '#ff2a48');
+    addFx(String(dmg), LAY.bossCx + rnd(-14, 14), 200, crit ? '#ffe14d' : '#ff5555', 1.2);
+    if (crit) addFx('CRITICAL!', LAY.bossCx, 168, '#ffe14d', 1.4);
+    spawnParts(LAY.bossCx, 205, 18, '#ff2a48');
     G.phase = 'fightresult';
     const bidC = G.battleId;
     setTimeout(() => {
@@ -2337,7 +2374,7 @@ function pressFight() {
     f.result = 'miss';
     G.bossAnim.hit = 0;
     if (G.sound) AU.sfx('dodge');
-    addFx('MISS', G.bossCx + 20, 220, '#9fe7ff', 1.2);
+    addFx('MISS', LAY.bossCx + 20, 220, '#9fe7ff', 1.2);
     G.phase = 'fightresult';
     const bid = G.battleId;
     setTimeout(() => { if (G.scene === 'battle' && G.battleId === bid) startEnemyTurn(); }, 1100);
@@ -2359,9 +2396,9 @@ function pressFight() {
     G.boss.flash = 1;
     G.shake = Math.max(G.shake, 10);
     if (G.sound) AU.sfx('slash');
-    addFx(String(dmg), G.bossCx + rnd(-14, 14), 200, crit ? '#ffe14d' : '#ff5555', 1.2);
-    if (crit) addFx('CRITICAL!', G.bossCx, 168, '#ffe14d', 1.4);
-    spawnParts(G.bossCx, 210, 22, '#ff5566');
+    addFx(String(dmg), LAY.bossCx + rnd(-14, 14), 200, crit ? '#ffe14d' : '#ff5555', 1.2);
+    if (crit) addFx('CRITICAL!', LAY.bossCx, 168, '#ffe14d', 1.4);
+    spawnParts(LAY.bossCx, 210, 22, '#ff5566');
     G.phase = 'fightresult';
     const bid2 = G.battleId;
     const papyStop = G.bossId === 'papyrus' && before > 1 && G.boss.hp === 1;
@@ -2491,6 +2528,8 @@ function applySansHit() {
 function updateKR(dt) {
   if (G.god) { G.kr = 0; return; }
   if (G.kr <= 0) return;
+  // 아이템/ACT 선택창에서는 카르마 피해도 멈춘다 — 고르는 동안 HP가 깎이지 않게
+  if (G.phase === 'sub') return;
   G.kr -= dt * 6.5;
   if (G.kr < 0) G.kr = 0;
   G.krTimer += dt;
@@ -2591,6 +2630,10 @@ function updateBattle(dt) {
     if (A.crack > 0 && A.crack < 1) A.crack = Math.min(1, A.crack + dt * 1.1);
     if (A.eye > 0 && A.eye < 1) A.eye = Math.min(1, A.eye + dt * 1.2);
     if (A.chest > 0) A.chest = Math.max(0, A.chest - dt * 0.22);
+    // 페이즈가 넘어가는 순간 — 초사이언 블루로 각성하는 폭발 연출
+    if (A.shownPh == null) A.shownPh = A.ph;
+    if (A.ph !== A.shownPh) { A.shownPh = A.ph; A.pulse = 1; }
+    if (A.pulse > 0) A.pulse = Math.max(0, A.pulse - dt * 0.7);
   }
   if (G.bubble.dur > 0) { G.bubble.t += dt; if (G.bubble.t > G.bubble.dur) G.bubble.dur = 0; }
   if (G.bossAnim.hit > 0) G.bossAnim.hit = Math.max(0, G.bossAnim.hit - dt * 2.4);
@@ -2637,7 +2680,9 @@ function menuRowRect(row) {
 function updateMenuBones(dt) {
   const sansActive = G.bossId === 'sans' && G.turn >= 2;
   const aweActive = G.bossId === 'awakened' && G.awe.ph >= 2;
-  const active = (sansActive || aweActive) && (G.phase === 'menu' || G.phase === 'sub');
+  // ITEM/ACT 선택창(서브메뉴)에서는 메뉴 습격이 날아오지 않는다 —
+  // 회복 아이템을 고르는 동안 맞지 않도록 완전히 멈춘다.
+  const active = (sansActive || aweActive) && !G.introLock && G.phase === 'menu';
   if (!active) {
     if (G.menuBones.length) G.menuBones.length = 0;
     if (G.menuBlasters.length) G.menuBlasters.length = 0;
@@ -2898,6 +2943,13 @@ function addBullet(o) { o.dead = false; G.bullets.push(o); return o; }
    ===================================================================== */
 
 /* ------------------------------------------------------- 기본 조각들 */
+/* 턴별 배틀 박스 — 화면 배치(LAY.boxEnemy)를 기준으로 안쪽 여백만 정한다.
+   (예전 390 기준 좌표의 여백을 그대로 옮겨, 화면이 커지면 박스도 함께 커진다) */
+function boxIn(ix, it, ib) {
+  const b = LAY.boxEnemy;
+  return { x: b.x + ix, y: b.y + it, w: b.w - ix * 2, h: b.h - it - ib };
+}
+
 function addBone(o) {
   const b = addBullet({
     type: 'bone', kind: o.kind || 'v', x: o.x, y: o.y, w: o.w || 8, h: o.h || 40,
@@ -3058,7 +3110,7 @@ function addBoomerang(o) {
    SANS
    ===================================================================== */
 function pSansOpen() {
-  const box = { x: 78, y: 300, w: 234, h: 150 };
+  const box = boxIn(56, 50, 112);
   const floorY = box.y + box.h - 9;
   const P = { name: 'open', dur: 8.2, box, soulMode: 'blue', events: [], lines: null };
   P.init = () => {
@@ -3089,7 +3141,7 @@ function pSansOpen() {
 }
 
 function pSansBones() {
-  const box = { x: 40, y: 282, w: 310, h: 170 };
+  const box = boxIn(18, 32, 110);
   const floorY = box.y + box.h - 9;
   const P = { name: 'bones', dur: 12.0, box, soulMode: 'blue', events: [], lines: null };
   P.init = () => {
@@ -3119,7 +3171,7 @@ function pSansBones() {
 }
 
 function pSansCross() {
-  const box = { x: 40, y: 262, w: 310, h: 240 };
+  const box = boxIn(18, 12, 60);
   const P = { name: 'cross', dur: 12.4, box, soulMode: 'red', events: [], lines: null };
   // 좁은 틈이 있는 뼈 벽이 좌우에서 지나간다
   for (let i = 0; i < 8; i++) {
@@ -3144,7 +3196,7 @@ function pSansCross() {
 }
 
 function pSansBlaster() {
-  const box = { x: 36, y: 258, w: 318, h: 260 };
+  const box = boxIn(14, 8, 44);
   const P = { name: 'blaster', dur: 13.0, box, soulMode: 'red', events: [], lines: null };
   const angles = [Math.PI, 0, -Math.PI / 2, Math.PI / 2, Math.PI * 0.78, -Math.PI * 0.22, Math.PI * 0.22, Math.PI * 1.22];
   for (let i = 0; i < 8; i++) {
@@ -3169,7 +3221,7 @@ function pSansBlaster() {
 }
 
 function pSansSlam() {
-  const box = { x: 62, y: 296, w: 266, h: 170 };
+  const box = boxIn(40, 46, 96);
   const floorY = box.y + box.h - 9;
   const P = { name: 'slam', dur: 11.5, box, soulMode: 'blue', events: [], lines: null };
   P.init = () => {
@@ -3203,7 +3255,7 @@ function pSansSlam() {
 }
 
 function pSansFinal() {
-  const box = { x: 26, y: 256, w: 338, h: 300 };
+  const box = boxIn(4, 6, 6);
   const P = { name: 'final', dur: 16.0, box, soulMode: 'red', events: [], lines: null };
   const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   // 회전하는 블래스터 휠
@@ -3274,7 +3326,7 @@ function purplePattern(box, dur) {
 }
 
 function pMuffetSpiders() {
-  const box = { x: 40, y: 262, w: 310, h: 260 };
+  const box = boxIn(18, 12, 40);
   const P = purplePattern(box, 10.5);
   for (let i = 0; i < 20; i++) {
     P.events.push({
@@ -3298,7 +3350,7 @@ function pMuffetSpiders() {
 }
 
 function pMuffetDonuts() {
-  const box = { x: 40, y: 262, w: 310, h: 260 };
+  const box = boxIn(18, 12, 40);
   const P = purplePattern(box, 11.0);
   P.events.push({ t: 0.3, fn: () => { addWebBounce({ type: 'donut', x: box.x + box.w * 0.5, y: box.y + box.h * 0.5, vx: 150, vy: 110, r: 12 }); } });
   for (let i = 0; i < 10; i++) {
@@ -3319,7 +3371,7 @@ function pMuffetDonuts() {
 }
 
 function pMuffetCroissant() {
-  const box = { x: 40, y: 262, w: 310, h: 260 };
+  const box = boxIn(18, 12, 40);
   const P = purplePattern(box, 11.0);
   for (let i = 0; i < 10; i++) {
     P.events.push({
@@ -3340,7 +3392,7 @@ function pMuffetCroissant() {
 }
 
 function pMuffetPet() {
-  const box = { x: 34, y: 252, w: 322, h: 300 };
+  const box = boxIn(12, 2, 10);
   const P = purplePattern(box, 14.0);
   P.pet = { y: box.y + box.h + 70, open: 0 };
   P.init = () => {
@@ -3401,7 +3453,7 @@ function pMuffetPet() {
 }
 
 function pMuffetMix() {
-  const box = { x: 40, y: 262, w: 310, h: 260 };
+  const box = boxIn(18, 12, 40);
   const P = purplePattern(box, 12.5);
   for (let i = 0; i < 13; i++) {
     P.events.push({
@@ -3535,7 +3587,7 @@ function addRainbowBeam(box, angleFrom, angleTo, dir) {
   return b;
 }
 function pAsrielStars() {
-  const box = { x: 34, y: 258, w: 322, h: 236 };
+  const box = boxIn(12, 8, 68);
   const P = { name: 'astars', dur: 12.5, box, soulMode: 'red', events: [] };
   for (let i = 0; i < 7; i++) {
     P.events.push({
@@ -3551,7 +3603,7 @@ function pAsrielStars() {
   return P;
 }
 function pAsrielShock() {
-  const box = { x: 30, y: 254, w: 330, h: 250 };
+  const box = boxIn(8, 4, 58);
   const P = { name: 'ashock', dur: 11.5, box, soulMode: 'red', events: [] };
   for (let i = 0; i < 7; i++) {
     P.events.push({
@@ -3564,7 +3616,7 @@ function pAsrielShock() {
   return P;
 }
 function pAsrielSaber() {
-  const box = { x: 30, y: 258, w: 330, h: 236 };
+  const box = boxIn(8, 8, 68);
   const P = { name: 'asaber', dur: 11.0, box, soulMode: 'red', events: [] };
   for (let i = 0; i < 9; i++) {
     P.events.push({
@@ -3577,7 +3629,7 @@ function pAsrielSaber() {
   return P;
 }
 function pAsrielBuster() {
-  const box = { x: 28, y: 256, w: 334, h: 246 };
+  const box = boxIn(6, 6, 60);
   const P = { name: 'abuster', dur: 12.5, box, soulMode: 'red', events: [] };
   P.events.push({ t: 0.5, fn: () => addRainbowBeam(box, -2.2, -0.9) });
   P.events.push({ t: 3.4, fn: () => addRainbowBeam(box, -0.9, 0.2) });
@@ -3593,7 +3645,7 @@ function pAsrielBuster() {
    PAPYRUS — 파란 하트 · 뼈다귀 점프
    ===================================================================== */
 function pPapyrusBones() {
-  const box = { x: 40, y: 276, w: 310, h: 196 };
+  const box = boxIn(18, 26, 90);
   const floorY = box.y + box.h - 9;
   const P = { name: 'pbones', dur: 11.0, box, soulMode: 'blue', events: [], lines: null };
   P.init = () => {
@@ -3628,7 +3680,7 @@ function pPapyrusBones() {
   return P;
 }
 function pPapyrusWalls() {
-  const box = { x: 42, y: 272, w: 306, h: 200 };
+  const box = boxIn(20, 22, 90);
   const floorY = box.y + box.h - 9;
   const P = { name: 'pwalls', dur: 10.5, box, soulMode: 'blue', events: [], lines: null };
   P.init = () => {
@@ -3655,7 +3707,7 @@ function pPapyrusWalls() {
   return P;
 }
 function pPapyrusHeights() {
-  const box = { x: 40, y: 268, w: 310, h: 204 };
+  const box = boxIn(18, 18, 90);
   const floorY = box.y + box.h - 9;
   const P = { name: 'pheight', dur: 9.5, box, soulMode: 'blue', events: [], lines: null };
   P.init = () => {
@@ -3675,7 +3727,7 @@ function pPapyrusHeights() {
   return P;
 }
 function pPapyrusSpecial() {
-  const box = { x: 26, y: 250, w: 338, h: 220 };
+  const box = boxIn(4, 0, 92);
   const P = { name: 'pspecial', dur: 4.2, box, soulMode: 'red', events: [], lines: null };
   P.init = () => { if (G.sound) AU.sfx('win'); };
   P.events.push({
@@ -3763,7 +3815,7 @@ function addHealPellet(x, y) {
   return b;
 }
 function pFloweyVines() {
-  const box = { x: 30, y: 256, w: 330, h: 240 };
+  const box = boxIn(8, 6, 66);
   const P = { name: 'fvines', dur: 10.5, box, soulMode: 'red', events: [] };
   for (let i = 0; i < 6; i++) {
     P.events.push({
@@ -3783,7 +3835,7 @@ function pFloweyVines() {
   return P;
 }
 function pFloweyFingers() {
-  const box = { x: 28, y: 252, w: 334, h: 248 };
+  const box = boxIn(6, 2, 62);
   const P = { name: 'ffinger', dur: 10.0, box, soulMode: 'red', events: [] };
   for (let i = 0; i < 9; i++) {
     P.events.push({ t: 0.4 + i * 1.0, fn: () => addFinger(box) });
@@ -3794,7 +3846,7 @@ function pFloweyFingers() {
   return P;
 }
 function pFloweySouls() {
-  const box = { x: 34, y: 262, w: 322, h: 228 };
+  const box = boxIn(12, 12, 72);
   const P = { name: 'fsouls', dur: 9.0, box, soulMode: 'red', events: [] };
   P.init = () => {
     G.soul.x = box.x + box.w / 2; G.soul.y = box.y + box.h / 2;
@@ -3817,7 +3869,7 @@ function pFloweySouls() {
   return P;
 }
 function pFloweyEyes() {
-  const box = { x: 30, y: 258, w: 330, h: 236 };
+  const box = boxIn(8, 8, 68);
   const P = { name: 'feyes', dur: 11.0, box, soulMode: 'red', events: [] };
   for (let i = 0; i < 5; i++) {
     P.events.push({
@@ -3841,7 +3893,7 @@ function pFloweyEyes() {
   return P;
 }
 function pFloweyFlies() {
-  const box = { x: 36, y: 262, w: 318, h: 228 };
+  const box = boxIn(14, 12, 72);
   const P = { name: 'ffly', dur: 10.0, box, soulMode: 'red', events: [] };
   for (let i = 0; i < 4; i++) {
     P.events.push({ t: 0.8 + i * 2.4, fn: () => addFlyRing(box, 12, 42) });
@@ -3852,7 +3904,7 @@ function pFloweyFlies() {
   return P;
 }
 function pFloweyFlames() {
-  const box = { x: 30, y: 258, w: 330, h: 238 };
+  const box = boxIn(8, 8, 66);
   const P = { name: 'fflame', dur: 10.0, box, soulMode: 'red', events: [] };
   for (let i = 0; i < 18; i++) {
     P.events.push({ t: 0.3 + i * 0.5, fn: () => addFlame(box) });
@@ -3925,7 +3977,7 @@ function addHand(x, y, opts) {
 
 /* 0턴 — 첫 공격이 빗나간 뒤: 가슴이 베이고, 두개골에 금이 가고, 눈이 타오른다 */
 function pAweIntro() {
-  const box = { x: 40, y: 262, w: 310, h: 262 };
+  const box = boxIn(18, 12, 38);
   const floorY = box.y + box.h - 9;
   const P = { name: 'aweintro', dur: 10.6, box, soulMode: 'red', events: [] };
   P.init = () => {
@@ -3959,7 +4011,7 @@ function pAweIntro() {
 
 /* 1턴 — 교차/회전 블래스터 포위 */
 function pAweBlasterCross() {
-  const box = { x: 34, y: 258, w: 322, h: 262 };
+  const box = boxIn(12, 8, 42);
   const P = { name: 'awecross', dur: 12.8, box, soulMode: 'red', events: [] };
   const sides = ['L', 'R', 'T', 'B'];
   for (let i = 0; i < 11; i++) {
@@ -3986,7 +4038,7 @@ function pAweBlasterCross() {
 
 /* 2턴 — 고속 파란/흰 뼈 웨이브 + 발판 */
 function pAweBoneWave() {
-  const box = { x: 40, y: 268, w: 310, h: 240 };
+  const box = boxIn(18, 18, 54);
   const floorY = box.y + box.h - 9;
   const P = { name: 'awewave', dur: 13.2, box, soulMode: 'blue', events: [] };
   P.init = () => {
@@ -4017,7 +4069,7 @@ function pAweBoneWave() {
 
 /* 3턴 — 초고속 패대기 콤보 (내려꽂기 + 솟는 뼈 + 바닥 뼈) */
 function pAweSlam() {
-  const box = { x: 62, y: 294, w: 266, h: 186 };
+  const box = boxIn(40, 44, 82);
   const floorY = box.y + box.h - 9;
   const P = { name: 'aweslam', dur: 12.6, box, soulMode: 'blue', events: [] };
   P.init = () => {
@@ -4066,7 +4118,7 @@ function pAweSlam() {
 
 /* 4턴 — 3페이즈 진화: 배경이 짙은 남색으로 일렁이고 가스터 손이 올라온다 */
 function pAweRise() {
-  const box = { x: 34, y: 256, w: 322, h: 264 };
+  const box = boxIn(12, 6, 42);
   const P = { name: 'awerise', dur: 10.4, box, soulMode: 'red', events: [] };
   P.init = () => {
     G.soul.mode = 'red';
@@ -4089,7 +4141,7 @@ function pAweRise() {
 
 /* 5턴 — 가스터 손 연속 강타 */
 function pAweHands() {
-  const box = { x: 30, y: 252, w: 330, h: 280 };
+  const box = boxIn(8, 2, 30);
   const P = { name: 'awehands', dur: 12.4, box, soulMode: 'red', events: [] };
   for (let i = 0; i < 6; i++) {
     P.events.push({
@@ -4109,7 +4161,7 @@ function pAweHands() {
 
 /* 6턴 — 회전 블래스터 휠 + 뼈 벽 */
 function pAweWheel() {
-  const box = { x: 30, y: 254, w: 330, h: 274 };
+  const box = boxIn(8, 4, 34);
   const P = { name: 'awewheel', dur: 13.6, box, soulMode: 'red', events: [] };
   const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const wheel = { a: 0, bl: [] };
@@ -4155,7 +4207,7 @@ function pAweWheel() {
 
 /* 7턴 — 대폭격: 사방 블래스터가 순차 점화 + 좁혀오는 뼈 벽 */
 function pAweSpiral() {
-  const box = { x: 30, y: 254, w: 330, h: 274 };
+  const box = boxIn(8, 4, 34);
   const P = { name: 'awespiral', dur: 13.2, box, soulMode: 'red', events: [] };
   const order = ['T', 'R', 'B', 'L', 'T', 'L', 'B', 'R', 'T', 'B'];
   for (let i = 0; i < 10; i++) {
@@ -4178,7 +4230,7 @@ function pAweSpiral() {
 
 /* 8턴 — 페이크 자비 이후의 최후 대폭격 휠 (마지막 관문) */
 function pAweLastWheel() {
-  const box = { x: 26, y: 250, w: 338, h: 286 };
+  const box = boxIn(4, 0, 26);
   const P = { name: 'awelast', dur: 15.6, box, soulMode: 'red', events: [] };
   const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const wheel = { a: 0, bl: [] };
@@ -4335,7 +4387,7 @@ function addKnifeRing(box, opts) {
 
 /* 0턴 — 붉은 칼날 베기 */
 function pCharaSlashes() {
-  const box = { x: 34, y: 258, w: 322, h: 262 };
+  const box = boxIn(12, 8, 42);
   const P = { name: 'cslashes', dur: 11.0, box, soulMode: 'red', events: [] };
   const lines = [
     [0.55, -1], [1.7, 1], [2.8, -1], [3.9, 1], [5.1, -1], [6.2, 1], [7.4, -1], [8.6, 1]
@@ -4357,7 +4409,7 @@ function pCharaSlashes() {
 
 /* 1턴 — 사방에서 날아오는 붉은 단검 */
 function pCharaKnives() {
-  const box = { x: 34, y: 258, w: 322, h: 262 };
+  const box = boxIn(12, 8, 42);
   const P = { name: 'cknives', dur: 11.6, box, soulMode: 'red', events: [] };
   for (let i = 0; i < 14; i++) {
     P.events.push({
@@ -4375,7 +4427,7 @@ function pCharaKnives() {
 
 /* 2턴 — 하얀/붉은 결정 가시 */
 function pCharaCrystal() {
-  const box = { x: 30, y: 254, w: 330, h: 268 };
+  const box = boxIn(8, 4, 40);
   const P = { name: 'ccrystal', dur: 11.8, box, soulMode: 'red', events: [] };
   for (let i = 0; i < 6; i++) {
     P.events.push({
@@ -4405,7 +4457,7 @@ function pCharaCrystal() {
 
 /* 3턴 — 영혼을 가두는 붉은 칼날 링 */
 function pCharaRing() {
-  const box = { x: 34, y: 258, w: 322, h: 262 };
+  const box = boxIn(12, 8, 42);
   const P = { name: 'cring', dur: 12.2, box, soulMode: 'red', events: [] };
   const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   P.init = () => { G.soul.x = cx; G.soul.y = cy; };
@@ -4425,7 +4477,7 @@ function pCharaRing() {
 
 /* 4턴 — 단검 폭풍 */
 function pCharaStorm() {
-  const box = { x: 30, y: 256, w: 330, h: 264 };
+  const box = boxIn(8, 6, 42);
   const P = { name: 'cstorm', dur: 12.6, box, soulMode: 'red', events: [] };
   for (let i = 0; i < 14; i++) {
     P.events.push({
@@ -4447,7 +4499,7 @@ function pCharaStorm() {
 
 /* 5턴 — 붉은 새장: 칼날 링 + 사방 베기 */
 function pCharaCage() {
-  const box = { x: 34, y: 256, w: 322, h: 264 };
+  const box = boxIn(12, 6, 42);
   const P = { name: 'ccage', dur: 13.0, box, soulMode: 'red', events: [] };
   P.events.push({
     t: 0.5, fn: () => {
@@ -4474,7 +4526,7 @@ function pCharaCage() {
 
 /* 6턴 — 마지막: 전부 섞인 칼날 */
 function pCharaFinal() {
-  const box = { x: 30, y: 254, w: 330, h: 268 };
+  const box = boxIn(8, 4, 40);
   const P = { name: 'cfinal', dur: 14.0, box, soulMode: 'red', events: [] };
   P.init = () => { G.flash = 0.6; G.flashCol = '#ff1e3c'; if (G.sound) AU.sfx('refuse_red'); };
   for (let i = 0; i < 16; i++) {
@@ -4521,7 +4573,7 @@ function drawBackdrop() {
   if (G.bossId === 'awakened' && G.scene === 'battle') {
     const A = G.awe;
     if (A.bg > 0.01) {
-      const k = A.bg, t = G.t;
+      const k = A.bg, t = G.t, BCX = W / 2;
       ctx.save();
       const g = ctx.createLinearGradient(0, 0, 0, 300);
       g.addColorStop(0, 'rgba(4,12,52,' + (0.92 * k).toFixed(3) + ')');
@@ -4534,12 +4586,12 @@ function drawBackdrop() {
       for (let i = 0; i < 4; i++) {
         const y = 40 + i * 58 + Math.sin(t * 0.7 + i * 1.7) * 16;
         const rr = 190 + Math.sin(t * 0.5 + i) * 40;
-        const gg = ctx.createRadialGradient(195 + Math.sin(t * 0.4 + i * 2.1) * 70, y, 8,
-          195, y, rr);
+        const gg = ctx.createRadialGradient(BCX + Math.sin(t * 0.4 + i * 2.1) * 70, y, 8,
+          BCX, y, rr);
         gg.addColorStop(0, 'rgba(24,84,210,' + (0.10 * k).toFixed(3) + ')');
         gg.addColorStop(1, 'rgba(0,20,90,0)');
         ctx.fillStyle = gg;
-        ctx.beginPath(); ctx.arc(195, y, rr, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(BCX, y, rr, 0, TAU); ctx.fill();
       }
       ctx.restore();
     }
@@ -4548,7 +4600,7 @@ function drawBackdrop() {
     const t = G.t;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createRadialGradient(195, 150, 20, 195, 150, 260);
+    const g = ctx.createRadialGradient(W / 2, 150, 20, W / 2, 150, 260);
     const p = 0.05 + 0.035 * Math.sin(t * 1.6);
     g.addColorStop(0, 'rgba(190,10,40,' + p.toFixed(3) + ')');
     g.addColorStop(1, 'rgba(90,0,16,0)');
@@ -4567,7 +4619,7 @@ function drawBackdrop() {
     }
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, 250);
-    const g2 = ctx.createRadialGradient(195, 150, 30, 195, 150, 300);
+    const g2 = ctx.createRadialGradient(W / 2, 150, 30, W / 2, 150, 300);
     for (let i = 0; i <= 4; i++) {
       const h = (t * 22 + 300 + i * 80) % 360;
       g2.addColorStop(i / 4, 'hsla(' + h.toFixed(0) + ',95%,60%,0.05)');
@@ -4583,8 +4635,10 @@ function bossSpriteInfo() {
   const B = BOSSES[G.bossId];
   const spr = SPR[B.sprite];
   const shrunk = G.phase === 'enemy' || G.phase === 'fightresult';
-  const sc = B.scale * (shrunk ? 0.84 : 1);
   const base = LAY.bossBase - (shrunk ? 28 : 0);
+  // 보스 영역을 크게 — 화면을 채우도록 기본 배율의 1.4배(세로 공간에 맞춰 상한)
+  let sc = B.scale * (LAY.bossZoom || 1) * (shrunk ? 0.84 : 1);
+  sc = Math.min(sc, (base - 4) / spr.h);
   const w = spr.w * sc, h = spr.h * sc;
   const bob = Math.sin(G.bossAnim.t * 2.1) * 2.5;
   const x = Math.round(LAY.bossCx - w / 2 + (G.bossAnim.hit > 0 ? rnd(-3, 3) * G.bossAnim.hit : 0));
@@ -4756,25 +4810,8 @@ function drawSansBoss(s, atk) {
   // art 픽셀 단위 바운스(정수에 가깝게) — 확대해도 도트가 흔들리지 않게
   const bob = (atk ? Math.sin(t * 6.4) * 0.9 : Math.sin(t * 1.9) * 1.5) * s.sc;
   const y = s.y + bob;
-  // 팔을 뻗는 동안은 주머니에 넣은 오른팔을 지운 몸통을 쓴다 (제3의 팔 방지)
-  partBlit(atk ? R.bodyNoArm : R.body, s.x, y, s.sc);
-
-  // 오른팔: 어깨에서 옆으로 뻗어(원작 7677) 아래로 내리친다(원작 7699)
-  if (atk) {
-    const sw = sansSwingPhase(t);
-    const px = s.x + R.armO.x * s.sc;
-    const py = y + R.armO.y * s.sc;
-    // 어깨 연결부 — 소매가 재킷 한 몸으로 이어져 보이게
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(px, py, 2.6 * s.sc, 0, TAU); ctx.fill();
-    if (sw.kind === 'side') {
-      const ang = -0.62 * (1 - easeOut(sw.k)) + 0.02;
-      partBlitRot(SPR.sansArmSide, px - 1 * s.sc, py - 6 * s.sc, s.sc, ang, 1, 6);
-    } else if (sw.kind === 'down') {
-      const ang = -0.18 + sw.k * 0.30;
-      partBlitRot(SPR.sansArmDown, px - 1 * s.sc, py - 2 * s.sc, s.sc, ang, 1, 2);
-    }
-  }
+  // 팔은 언제나 주머니에 넣은 기본 자세 — 뻗기/휘두르기 모션은 넣지 않는다.
+  partBlit(R.body, s.x, y, s.sc);
 
   // 눈: 평소 흰 동공 → 공격/각성 시 눈구멍에서 타오르는 파란 불꽃
   const ex = s.x + R.eye.x * s.sc, ey = y + R.eye.y * s.sc;
@@ -4870,31 +4907,188 @@ function drawGasterHands(s, k, t) {
 }
 
 /* ------------------------------------------------ 찐 각성 샌즈 */
+/* 단색 실루엣(림라이트·글로우용) — 스프라이트를 색으로 채운 캐시 */
+const tintCache = new Map();
+function tintSprite(spr, color) {
+  if (!spr._tid) spr._tid = 's' + (tintCache.size + 1) + '_' + Math.random().toString(36).slice(2, 7);
+  const key = spr._tid + color;
+  if (tintCache.has(key)) return tintCache.get(key);
+  const c = document.createElement('canvas');
+  c.width = spr.w; c.height = spr.h;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.drawImage(spr.c, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = color;
+  g.fillRect(0, 0, c.width, c.height);
+  const out = { c, w: spr.w, h: spr.h };
+  tintCache.set(key, out);
+  return out;
+}
+
+/* 초사이언 블루 — 몸을 감싸고 위로 치솟는 기 (보스 뒤 레이어) */
+function ssbAuraBack(s, A, t) {
+  const k = A.ph >= 3 ? 1 : 0.78;
+  const cx = s.x + s.w / 2;
+  const baseY = s.y + s.h;
+  const hgt = s.h;
+  ctx.save();
+  // 배틀 박스 안으로 기운이 넘치지 않게 위쪽 영역에만 그린다
+  ctx.beginPath();
+  ctx.rect(0, 0, W, Math.max(10, G.box.y - 2));
+  ctx.clip();
+  ctx.globalCompositeOperation = 'lighter';
+
+  /* (1) 몸 뒤에 깔리는 푸른 기운 */
+  const g = ctx.createRadialGradient(cx, s.y + hgt * 0.45, 4, cx, s.y + hgt * 0.45, s.w * 1.15);
+  g.addColorStop(0, 'rgba(70,180,255,' + (0.26 * k).toFixed(3) + ')');
+  g.addColorStop(0.5, 'rgba(16,110,240,' + (0.16 * k).toFixed(3) + ')');
+  g.addColorStop(1, 'rgba(0,40,170,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(cx, s.y + hgt * 0.45, s.w * 1.15, 0, TAU); ctx.fill();
+
+  /* (2) 실루엣 가장자리만 시안으로 번지는 림라이트 (몸 안쪽은 그대로) */
+  const halo = tintSprite(s.spr, '#2ea8ff');
+  for (const [dx, dy, a] of [[-2, 0, 0.20], [2, 0, 0.20], [0, -3, 0.16], [-3, -2, 0.10], [3, -2, 0.10]]) {
+    ctx.globalAlpha = a * k;
+    ctx.drawImage(halo.c, 0, 0, halo.w, halo.h, s.x + dx, s.y + dy, s.w, s.h);
+  }
+  ctx.globalAlpha = 1;
+
+  /* (3) 뒤에서 위로 치솟는 불꽃 혀 — 어깨·머리 뒤로 짙은 청색 */
+  const N = 14;
+  for (let i = 0; i < N; i++) {
+    const f = i / (N - 1) - 0.5;
+    const x = cx + f * s.w * 1.05;
+    const edge = Math.max(0, 1 - Math.abs(f) * 1.5);
+    const n1 = Math.sin(t * 2.4 + i * 1.73) * 0.5 + 0.5;
+    const n2 = Math.sin(t * 3.9 + i * 2.9) * 0.5 + 0.5;
+    const h = hgt * (0.55 + edge * 0.95 + n1 * 0.35 + n2 * 0.14) * k;
+    const sway = Math.sin(t * 1.9 + i * 0.85) * s.w * 0.05 + Math.sin(t * 3.1 + i * 2.2) * s.w * 0.02;
+    const w0 = s.w * 0.05 * (0.5 + edge * 0.9);
+    ctx.beginPath();
+    ctx.moveTo(x - w0, baseY);
+    ctx.quadraticCurveTo(x - w0 * 0.5 + sway * 0.45, baseY - h * 0.6, x + sway, baseY - h);
+    ctx.quadraticCurveTo(x + w0 * 0.5 + sway * 0.45, baseY - h * 0.6, x + w0, baseY);
+    ctx.closePath();
+    const lg = ctx.createLinearGradient(0, baseY, 0, baseY - h);
+    lg.addColorStop(0, 'rgba(120,225,255,' + (0.30 * k + 0.10 * n1).toFixed(3) + ')');
+    lg.addColorStop(0.3, 'rgba(40,160,255,' + (0.24 * k).toFixed(3) + ')');
+    lg.addColorStop(0.7, 'rgba(20,90,240,' + (0.13 * k).toFixed(3) + ')');
+    lg.addColorStop(1, 'rgba(10,50,210,0)');
+    ctx.fillStyle = lg;
+    ctx.fill();
+  }
+
+  /* (4) 발밑에서 올라오는 기(氣) 파동 — 낮게 깔리는 두 줄 */
+  for (let i = 0; i < 2; i++) {
+    const p = ((t * 0.55 + i * 0.5) % 1 + 1) % 1;
+    const rx = s.w * (0.34 + p * 0.42), ry = Math.max(2.5, rx * 0.10);
+    ctx.strokeStyle = 'rgba(150,240,255,' + ((1 - p) * 0.30 * k).toFixed(3) + ')';
+    ctx.lineWidth = 1.4 + (1 - p) * 2.6;
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY - 2, rx, ry, 0, 0, TAU);
+    ctx.stroke();
+  }
+  // 바닥에서 솟는 수직 기둥 (몸 뒤 은은한 청광)
+  const col = ctx.createLinearGradient(0, baseY + 4, 0, s.y - hgt * 0.15);
+  col.addColorStop(0, 'rgba(90,210,255,' + (0.16 * k).toFixed(3) + ')');
+  col.addColorStop(0.4, 'rgba(30,130,250,' + (0.09 * k).toFixed(3) + ')');
+  col.addColorStop(1, 'rgba(10,60,220,0)');
+  ctx.fillStyle = col;
+  ctx.fillRect(cx - s.w * 0.42, s.y - hgt * 0.15, s.w * 0.84, baseY + 4 - (s.y - hgt * 0.15));
+
+  ctx.restore();
+}
+
+/* 초사이언 블루 — 몸 앞으로 흩날리는 스파크 · 각성 폭발 */
+function ssbAuraFront(s, A, t) {
+  const k = A.ph >= 3 ? 1 : 0.8;
+  const cx = s.x + s.w / 2;
+  const baseY = s.y + s.h;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  // 위로 튀어 오르는 스파크
+  const n = A.ph >= 3 ? 16 : 10;
+  for (let i = 0; i < n; i++) {
+    const seed = i * 7.331 + 1.7;
+    const ph = ((t * (0.55 + (i % 5) * 0.13) + seed * 0.31) % 1 + 1) % 1;
+    const px = cx + Math.sin(seed * 2.3 + ph * 6.0 + t * 1.6) * s.w * (0.30 + ph * 0.42);
+    const py = baseY - ph * s.h * 1.42;
+    const a = (1 - ph) * (0.55 + 0.45 * Math.sin(t * 18 + i));
+    const r = 1.4 + (1 - ph) * 1.6;
+    const sg = ctx.createRadialGradient(px, py, 0, px, py, r * 2.6);
+    sg.addColorStop(0, 'rgba(245,255,255,' + Math.max(0, a * 0.9).toFixed(3) + ')');
+    sg.addColorStop(0.45, 'rgba(120,235,255,' + Math.max(0, a * 0.5).toFixed(3) + ')');
+    sg.addColorStop(1, 'rgba(20,120,255,0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.arc(px, py, r * 2.6, 0, TAU); ctx.fill();
+  }
+  // 위로 휙휙 지나가는 번개 같은 잔광
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const seed = i * 13.13 + 4.1;
+    const ph = ((t * 1.9 + seed) % 1 + 1) % 1;
+    if (ph > 0.45) continue;
+    const bx = cx + Math.sin(seed * 1.7 + t * 2.2) * s.w * 0.42;
+    const y0 = baseY - s.h * (0.1 + ph * 0.9);
+    const y1 = y0 - s.h * (0.20 + 0.18 * Math.sin(seed + t * 9));
+    const a = (1 - ph / 0.45) * 0.55 * k;
+    ctx.strokeStyle = 'rgba(200,250,255,' + a.toFixed(3) + ')';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(bx, y0);
+    ctx.lineTo(bx + Math.sin(t * 14 + seed) * 5, (y0 + y1) / 2);
+    ctx.lineTo(bx + Math.sin(t * 11 + seed) * 3, y1);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* 페이즈 전환의 각성 폭발 — 화면을 가로지르는 충격파 */
+function ssbBurst(s, A, t) {
+  const p = A.pulse;
+  if (!p || p <= 0.01) return;
+  const cx = s.x + s.w / 2, cy = s.y + s.h * 0.45;
+  const f = 1 - p;                       // 0 → 1
+  ctx.save();
+  // 충격파가 배틀 박스 안으로 새어 들어가지 않게 보스 영역에서만 그린다
+  ctx.beginPath();
+  ctx.rect(0, 0, W, Math.max(10, G.box.y - 2));
+  ctx.clip();
+  ctx.globalCompositeOperation = 'lighter';
+  const R = 40 + f * Math.max(s.w * 3.2, s.h * 2.2);
+  const g = ctx.createRadialGradient(cx, cy, R * 0.55, cx, cy, R);
+  g.addColorStop(0, 'rgba(180,250,255,' + (0.16 * p).toFixed(3) + ')');
+  g.addColorStop(0.7, 'rgba(60,180,255,' + (0.30 * p).toFixed(3) + ')');
+  g.addColorStop(1, 'rgba(0,80,255,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(225,255,255,' + (0.55 * p).toFixed(3) + ')';
+  ctx.lineWidth = 2 + 7 * p;
+  ctx.beginPath(); ctx.arc(cx, cy, R * 0.82, 0, TAU); ctx.stroke();
+  // 하늘로 치솟는 빛기둥
+  const cw = s.w * (0.5 + f * 0.9);
+  const cg = ctx.createLinearGradient(0, cy + s.h * 0.4, 0, 0);
+  cg.addColorStop(0, 'rgba(170,245,255,' + (0.30 * p).toFixed(3) + ')');
+  cg.addColorStop(1, 'rgba(20,110,255,0)');
+  ctx.fillStyle = cg;
+  ctx.fillRect(cx - cw / 2, 0, cw, cy + s.h * 0.4);
+  ctx.restore();
+}
+
 function drawAwakenedBoss(s, atk) {
   const A = G.awe, t = G.bossAnim.t;
   if (A.hands > 0.02) drawGasterHands(s, A.hands, t);
-  // 2페이즈 이후 — 몸을 감싸며 피어오르는 파란 불꽃 오라
-  if (A.ph >= 2) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const cx = s.x + s.w / 2, cy = s.y + s.h * 0.40;
-    for (let i = 0; i < 8; i++) {
-      const a = t * 0.8 + i * TAU / 8;
-      const bx = cx + Math.cos(a) * s.w * (0.52 + 0.10 * Math.sin(t * 1.3 + i));
-      const by = cy + Math.sin(a) * s.h * (0.34 + 0.06 * Math.cos(t * 1.1 + i));
-      const rr = (A.ph >= 3 ? 30 : 20) + Math.sin(t * 3.1 + i * 1.7) * 6;
-      const g = ctx.createRadialGradient(bx, by, 0, bx, by, rr);
-      g.addColorStop(0, 'rgba(80,200,255,' + (A.ph >= 3 ? 0.16 : 0.11) + ')');
-      g.addColorStop(1, 'rgba(0,60,230,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(bx, by, rr, 0, TAU); ctx.fill();
-    }
-    ctx.restore();
-  }
+  // 2페이즈 이후 — 초사이언 블루: 몸을 감싸고 위로 치솟는 시안/파란 기
+  if (A.ph >= 2) ssbAuraBack(s, A, t);
+  ssbBurst(s, A, t);
   const cut = G.awe.cut || 0;
   if (cut > 0.01) { ctx.save(); ctx.translate(0, 24 * cut); }
   drawSansBoss(s, atk);
   if (cut > 0.01) ctx.restore();
+  if (A.ph >= 2) ssbAuraFront(s, A, t);
+
   const X = (v) => s.x + v * s.sc, Y = (v) => s.y + v * s.sc;
   // 두개골에 번진 금
   if (A.crack > 0.02) {
@@ -5025,7 +5219,7 @@ function drawBoss() {
   const showBar = (G.bossId === 'muffet' || G.bossId === 'papyrus' || G.bossId === 'chara'
     || (G.bossId === 'flowey' && G.floweyOmega));
   if (showBar && G.boss.hp < G.boss.maxhp) {
-    const w = 200, x = 195 - w / 2, y = 28;
+    const w = 220, x = Math.round(W / 2 - w / 2), y = 28;
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
     ctx.fillRect(x - 1, y - 1, w + 2, 7);
     ctx.fillStyle = G.bossId === 'papyrus' ? '#e03434' : G.bossId === 'flowey' ? '#7cf05a'
@@ -5119,18 +5313,27 @@ const OMEGA_SCREEN = '#f4f0e6';
 function drawOmegaFloweyBack() {
   const t = G.t;
   const img = IMGS.omega;
-  const ih = Math.round(W * 520 / 795);
+  // 세로(252)에 맞춰 그리고, 넓은 화면에서는 가로만 살짝 늘려 채운다
+  let ih = 252, iw = Math.round(ih * 795 / 520);
+  if (iw < W) { iw = W; ih = Math.round(iw * 520 / 795); }
+  const ox = Math.round((W - iw) / 2);
+  const k = iw / 390;                       // 원본(390 기준) 대비 배율
   ctx.save();
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, 252);
   if (img && img.complete && img.naturalWidth) {
-    ctx.drawImage(img, 0, -4, W, ih);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, W, 252); ctx.clip();
+    ctx.drawImage(img, ox, -4, iw, ih);
+    ctx.restore();
   } else {
     ctx.fillStyle = '#1a1020';
     ctx.fillRect(0, 0, W, 200);
   }
-  // TV 화면 — CRT 스캔라인과 깜빡이는 눈
-  const tv = OMEGA_TV;
+  // TV 화면 — CRT 스캔라인과 깜빡이는 눈 (이미지가 그려진 사각형에 맞춰 좌표를 옮긴다)
+  const kx = iw / 390, ky = ih / 255, oy = -4;
+  const tv = { x: ox + OMEGA_TV.x * kx, y: oy + OMEGA_TV.y * ky, w: OMEGA_TV.w * kx, h: OMEGA_TV.h * ky };
+  const eyes = OMEGA_EYES.map(e => ({ x: ox + e.x * kx, y: oy + e.y * ky, w: e.w * kx, h: e.h * ky }));
   ctx.save();
   ctx.beginPath(); ctx.rect(tv.x, tv.y, tv.w, tv.h); ctx.clip();
   ctx.fillStyle = 'rgba(0,0,0,0.10)';
@@ -5146,10 +5349,10 @@ function drawOmegaFloweyBack() {
   const blink = (t % 3.6) < 0.13 || (t % 3.6) > 3.44;
   if (blink) {
     ctx.fillStyle = OMEGA_SCREEN;
-    for (const e of OMEGA_EYES) ctx.fillRect(e.x - 1, e.y - 2, e.w + 2, e.h + 4);
+    for (const e of eyes) ctx.fillRect(e.x - 1, e.y - 2, e.w + 2, e.h + 4);
     ctx.fillStyle = '#0b0b0b';
-    ctx.fillRect(OMEGA_EYES[0].x - 1, OMEGA_EYES[0].y + 6, OMEGA_EYES[0].w + 2, 3);
-    ctx.fillRect(OMEGA_EYES[1].x - 1, OMEGA_EYES[1].y + 6, OMEGA_EYES[1].w + 2, 3);
+    ctx.fillRect(eyes[0].x - 1, eyes[0].y + 6 * ky, eyes[0].w + 2, 3 * ky);
+    ctx.fillRect(eyes[1].x - 1, eyes[1].y + 6 * ky, eyes[1].w + 2, 3 * ky);
   }
   // 공격 중 화면이 초록빛으로 타오른다
   if (G.phase === 'enemy') {
@@ -5168,7 +5371,7 @@ function drawBubble() {
   const a = t < 0.15 ? t / 0.15 : (G.bubble.dur - t) < 0.3 ? Math.max(0, (G.bubble.dur - t) / 0.3) : 1;
   const s = bossSpriteInfo();
   const text = G.bubble.text;
-  const maxW = 244;
+  const maxW = Math.min(320, W - 40);
   const lines = wrapText(text, maxW - 26, 14, true);
   setFont(14, true);
   let tw = 0;
@@ -5873,11 +6076,13 @@ function sc0(b) { return b.sc || 1.6; }
 function drawStats() {
   const b = G.box;
   const y = b.y + b.h + 12;
-  const x0 = 30;
-  txt('CHARA', x0, y, 12, '#fff');
-  txt('LV ' + G.player.lv, x0 + 74, y, 12, '#fff');
-  txt('HP', x0 + 152, y, 12, '#fff');
-  const bx = x0 + 180, bw = 76, bh = 14;
+  const S = LAY.stats;
+  const x0 = S.x + 4;
+  const mid = S.w;
+  txt('CHARA', x0, y, 13, '#fff');
+  txt('LV ' + G.player.lv, x0 + mid * 0.21, y, 13, '#fff');
+  txt('HP', x0 + mid * 0.42, y, 13, '#fff');
+  const bx = x0 + mid * 0.50, bw = Math.min(mid * 0.24, 140), bh = 16;
   const ratio = clamp(G.player.hp / G.player.maxhp, 0, 1);
   ctx.fillStyle = C.deepred;
   ctx.fillRect(bx, y, bw, bh);
@@ -5893,8 +6098,8 @@ function drawStats() {
     ctx.fillRect(bx, y, bw, bh);
   }
   const hpCol = ratio <= 0.2 ? '#ff4b4b' : (G.player.hp < G.player.maxhp ? C.yellow : '#fff');
-  txt(G.player.hp + '/' + G.player.maxhp, 360, y + 1, 11, hpCol, { align: 'right' });
-  if (G.kr > 0.5) txt('KR', 360, y + 18, 9, C.kr, { align: 'right' });
+  txt(G.player.hp + '/' + G.player.maxhp, S.x + S.w - 2, y + 1, 12, hpCol, { align: 'right' });
+  if (G.kr > 0.5) txt('KR', S.x + S.w - 2, y + 20, 10, C.kr, { align: 'right' });
 }
 
 /* ------------------------------------------------------------- 메뉴 */
@@ -5914,14 +6119,14 @@ function drawMenu() {
     ctx.strokeStyle = C.yellow;
     ctx.lineWidth = 3;
     ctx.strokeRect(r.x + 1.5, r.y + 1.5, r.w - 3, r.h - 3);
-    setFont(15, false);
+    setFont(18, false);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = sel ? '#000' : C.yellow;
     ctx.fillText(MENU_LABELS[i], r.x + r.w / 2, r.y + r.h / 2 + 1);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    if (sel) drawHeart(r.x + 12, r.y + r.h / 2, 0.85, C.red);
+    if (sel) drawHeart(r.x + 14, r.y + r.h / 2, 0.95, C.red);
     uiRect('menu_' + i, r.x, r.y, r.w, r.h);
   }
   // 각성 샌즈 — 메뉴창을 가로지르는 블래스터
@@ -5969,7 +6174,7 @@ function drawMenu() {
     ctx.fillRect(b.x, rr.y + h - 5, 10, 7);
   }
   // 안내
-  txt('Z : 선택     X : 취소', 195, LAY.menu.y + LAY.menu.h + 14, 12, C.dim, { align: 'center', kfont: true });
+  txt('Z : 선택     X : 취소', W / 2, LAY.menu.y + LAY.menu.h + 12, 13, C.dim, { align: 'center', kfont: true });
 }
 
 /* --------------------------------------------------------- 조작부 */
@@ -5989,33 +6194,35 @@ function drawControls() {
   const rtOn = IN.keys['ArrowRight'] || IN.keys['KeyD'] || (IN.padActive && IN.padX > 0.24);
   const active = [upOn, dnOn, lfOn, rtOn];
   const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+  const ao = p.r * 0.63;
   for (let i = 0; i < 4; i++) {
     const dx = dirs[i][0], dy = dirs[i][1];
-    const cxp = p.cx + dx * 40, cyp = p.cy + dy * 40;
+    const cxp = p.cx + dx * ao, cyp = p.cy + dy * ao;
     if (active[i]) {
       ctx.fillStyle = 'rgba(255,255,255,0.13)';
-      ctx.beginPath(); ctx.arc(cxp, cyp, 21, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(cxp, cyp, p.r * 0.32, 0, TAU); ctx.fill();
     }
+    const aSz = p.r * 0.21;
     ctx.fillStyle = active[i] ? '#ffffff' : 'rgba(255,255,255,0.40)';
     ctx.beginPath();
     if (dx !== 0) {
-      ctx.moveTo(cxp + dx * 13, cyp);
-      ctx.lineTo(cxp - dx * 7, cyp - 13);
-      ctx.lineTo(cxp - dx * 7, cyp + 13);
+      ctx.moveTo(cxp + dx * aSz, cyp);
+      ctx.lineTo(cxp - dx * aSz * 0.54, cyp - aSz);
+      ctx.lineTo(cxp - dx * aSz * 0.54, cyp + aSz);
     } else {
-      ctx.moveTo(cxp, cyp + dy * 13);
-      ctx.lineTo(cxp - 13, cyp - dy * 7);
-      ctx.lineTo(cxp + 13, cyp - dy * 7);
+      ctx.moveTo(cxp, cyp + dy * aSz);
+      ctx.lineTo(cxp - aSz, cyp - dy * aSz * 0.54);
+      ctx.lineTo(cxp + aSz, cyp - dy * aSz * 0.54);
     }
     ctx.closePath(); ctx.fill();
   }
   ctx.fillStyle = 'rgba(255,255,255,0.10)';
-  ctx.beginPath(); ctx.arc(p.cx, p.cy, 9, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(p.cx, p.cy, p.r * 0.14, 0, TAU); ctx.fill();
 
   // 방향 입력이 들어온 순간의 짧은 링 플래시 (한 칸 이동 피드백)
   const fl = clamp(1 - (G.t - IN.padFlashAt) / 0.22, 0, 1);
   if (fl > 0.02) {
-    const cxp = p.cx + (IN.padFlashDir < 0 ? 0 : 0), cyp = p.cy + (IN.padFlashDir < 0 ? -40 : 40);
+    const cxp = p.cx + (IN.padFlashDir < 0 ? 0 : 0), cyp = p.cy + (IN.padFlashDir < 0 ? -ao : ao);
     ctx.strokeStyle = 'rgba(255,255,255,' + (0.75 * fl).toFixed(2) + ')';
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(cxp, cyp, 16 + (1 - fl) * 16, 0, TAU); ctx.stroke();
@@ -6028,8 +6235,8 @@ function drawControls() {
   ctx.strokeStyle = IN.heldZ ? C.yellow : 'rgba(255,255,255,0.55)';
   ctx.lineWidth = 3;
   ctx.beginPath(); ctx.arc(z.cx, z.cy, z.r, 0, TAU); ctx.stroke();
-  txt('Z', z.cx, z.cy - 10, 22, IN.heldZ ? C.yellow : '#fff', { align: 'center', baseline: 'middle' });
-  txt('JUMP', z.cx, z.cy + 20, 8, 'rgba(255,255,255,0.5)', { align: 'center', baseline: 'middle' });
+  txt('Z', z.cx, z.cy - 10, 25, IN.heldZ ? C.yellow : '#fff', { align: 'center', baseline: 'middle' });
+  txt('JUMP', z.cx, z.cy + 21, 9, 'rgba(255,255,255,0.5)', { align: 'center', baseline: 'middle' });
 
   // X 버튼
   const xb = LAY.xb;
@@ -6038,7 +6245,7 @@ function drawControls() {
   ctx.strokeStyle = 'rgba(255,255,255,0.4)';
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(xb.cx, xb.cy, xb.r, 0, TAU); ctx.stroke();
-  txt('X', xb.cx, xb.cy, 16, 'rgba(255,255,255,0.75)', { align: 'center', baseline: 'middle' });
+  txt('X', xb.cx, xb.cy, 18, 'rgba(255,255,255,0.75)', { align: 'center', baseline: 'middle' });
 }
 
 /* --------------------------------------------------------- 배틀 전체 */
@@ -6052,7 +6259,7 @@ function drawBattle() {
   drawBoxFill();
   drawBoxContent();
   if (G.phase === 'fight') {
-    txt('탭 / Z 로 공격!', 195, G.box.y + G.box.h + 26, 13, 'rgba(255,255,255,0.55)', { align: 'center', kfont: true });
+    txt('탭 / Z 로 공격!', W / 2, G.box.y + G.box.h + 28, 14, 'rgba(255,255,255,0.55)', { align: 'center', kfont: true });
   }
   // 하단 상태바는 보스·블래스터보다 먼저 — 블래스터가 상태바에 가려지지 않게
   const sy = G.box.y + G.box.h + 6;
@@ -6079,7 +6286,7 @@ function drawMenuOrSub() {
       ctx.strokeStyle = 'rgba(255,255,0,0.30)';
       ctx.lineWidth = 2;
       ctx.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
-      setFont(13, false);
+      setFont(15, false);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(255,255,0,0.35)';
       ctx.fillText(MENU_LABELS[i], r.x + r.w / 2, r.y + r.h / 2 + 1);
@@ -6100,7 +6307,7 @@ function drawTips() {
   if (G.soul.mode === 'purple') msg = '줄을 탭하거나 위/아래로 튕기면 그 줄로 이동';
   else if (G.soul.mode === 'blue') msg = '드래그로 이동 · 위쪽 또는 Z로 점프';
   else msg = '방향키 / 드래그 / 박스 터치로 이동';
-  txt(msg, 195, 618, 12, 'rgba(255,255,255,' + (0.6 * a).toFixed(2) + ')', { align: 'center', kfont: true });
+  txt(msg, W / 2, LAY.tips.y, 13, 'rgba(255,255,255,' + (0.6 * a).toFixed(2) + ')', { align: 'center', kfont: true });
 }
 
 /* --------------------------------------------------------- 플래시 */
@@ -6148,14 +6355,15 @@ function drawTitle() {
 
   // 로고
   const bob = Math.sin(t * 2) * 2.5;
+  const TCX = W / 2;
   setFont(26, false);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fff';
-  ctx.fillText('UNDERTALE', 193, 34 + bob);
+  ctx.fillText('UNDERTALE', TCX, 34 + bob);
   ctx.textAlign = 'left';
-  drawHeart(348, 47 + bob, 1.25, C.red);
+  drawHeart(Math.min(TCX + 156, W - 26), 47 + bob, 1.25, C.red);
 
-  txt('7 BOSS  BATTLE  SIMULATOR', 195, 68, 10, 'rgba(255,255,255,0.55)', { align: 'center' });
+  txt('7 BOSS  BATTLE  SIMULATOR', TCX, 68, 10, 'rgba(255,255,255,0.55)', { align: 'center' });
 
   // 보스 카드 — 7장이 한눈에
   const y0 = 90, ch = 58, gap = 6;
@@ -6165,21 +6373,24 @@ function drawTitle() {
   drawToggle('sound', 550, '♪  사운드', G.sound ? 'ON' : 'OFF', G.sound);
   drawToggle('practice', 592, '연습 모드', G.practice ? 'HP 2배' : 'OFF', G.practice);
 
-  txt('카드를 탭하면 바로 시작합니다', 195, 648, 12, 'rgba(255,255,255,0.55)', { align: 'center', kfont: true });
-  txt('이동 : 방향키 / 드래그     확인 : Z     취소 : X', 195, 672, 10, 'rgba(255,255,255,0.35)', { align: 'center', kfont: true });
+  txt('카드를 탭하면 바로 시작합니다', TCX, 648, 13, 'rgba(255,255,255,0.55)', { align: 'center', kfont: true });
+  txt('이동 : 방향키 / 드래그     확인 : Z     취소 : X', TCX, 672, 11, 'rgba(255,255,255,0.35)', { align: 'center', kfont: true });
 
   // 하단 장식
+  const cardW = Math.min(W - 44, 460);
+  const cL = (W - cardW) / 2;
   ctx.globalAlpha = 0.45;
-  blit(SPR.spider, 30, 712, 1.7);
-  blit(SPR.chara, 330, 700, 0.9);
-  blit(SPR.spider, 348, 774, 1.4);
+  blit(SPR.spider, cL - 4, 712, 1.7);
+  blit(SPR.chara, cL + cardW - 16, 700, 0.9);
+  blit(SPR.spider, cL + cardW + 2, 774, 1.4);
   ctx.globalAlpha = 1;
 
-  txt('FAN  MADE  ·  UNDERTALE  BY  TOBY  FOX', 195, 812, 8, 'rgba(255,255,255,0.28)', { align: 'center' });
+  txt('FAN  MADE  ·  UNDERTALE  BY  TOBY  FOX', TCX, 812, 8, 'rgba(255,255,255,0.28)', { align: 'center' });
 }
 function drawBossCard(idx, y, id) {
   const B = BOSSES[id];
-  const card = { x: 22, y, w: 346, h: 58 };
+  const cardW = Math.min(W - 44, 460);
+  const card = { x: Math.round((W - cardW) / 2), y, w: cardW, h: 58 };
   const hot = G.hoverCard === idx;
   ctx.fillStyle = hot ? 'rgba(255,255,0,0.08)' : 'rgba(255,255,255,0.03)';
   ctx.fillRect(card.x, card.y, card.w, card.h);
@@ -6209,13 +6420,13 @@ function drawBossCard(idx, y, id) {
   uiRect('card_' + id, card.x, card.y, card.w, card.h);
 }
 function drawToggle(id, y, label, value, on) {
-  const x = 60, w = 270, h = 38;
+  const w = Math.min(W - 60, 380), x = Math.round((W - w) / 2), h = 40;
   ctx.strokeStyle = on ? 'rgba(255,255,0,0.7)' : 'rgba(255,255,255,0.25)';
   ctx.lineWidth = 2;
   roundRect(x, y, w, h, 6);
   ctx.stroke();
-  txt(label, x + 16, y + 12, 13, '#fff', { kfont: true });
-  txt(value, x + w - 16, y + 12, 12, on ? C.yellow : 'rgba(255,255,255,0.5)', { align: 'right', kfont: true });
+  txt(label, x + 16, y + 12, 14, '#fff', { kfont: true });
+  txt(value, x + w - 16, y + 12, 13, on ? C.yellow : 'rgba(255,255,255,0.5)', { align: 'right', kfont: true });
   uiRect(id, x, y, w, h);
 }
 
@@ -6223,7 +6434,7 @@ function drawToggle(id, y, label, value, on) {
 function drawOver() {
   const t = G.overT;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  const cx = 195, cy = 330;
+  const cx = W / 2, cy = 330;
   // 깨진 하트
   if (t < 1.4) {
     const k = Math.min(1, t / 0.9);
@@ -6237,18 +6448,18 @@ function drawOver() {
   } else {
     const a = Math.min(1, (t - 1.4) / 0.8);
     ctx.globalAlpha = a;
-    txt('GAME', 195, 250, 30, '#fff', { align: 'center' });
-    txt('OVER', 195, 292, 30, '#fff', { align: 'center' });
-    txt('* 계속 하시겠습니까?', 195, 372, 16, 'rgba(255,255,255,0.75)', { align: 'center', kfont: true });
+    txt('GAME', cx, 250, 30, '#fff', { align: 'center' });
+    txt('OVER', cx, 292, 30, '#fff', { align: 'center' });
+    txt('* 계속 하시겠습니까?', cx, 372, 17, 'rgba(255,255,255,0.75)', { align: 'center', kfont: true });
     const flavor = G.bossId === 'sans' ? '샌즈의 웃음소리가 들린다.'
       : G.bossId === 'awakened' ? '아직, 파란 불꽃이 꺼지지 않았다.'
         : G.bossId === 'chara' ? '붉은 눈이 어둠 속에서 너를 본다.'
           : '거미들이 조용히 지켜보고 있다.';
-    txt('* ' + flavor, 195, 404, 14, 'rgba(255,255,255,0.45)', { align: 'center', kfont: true });
-    drawOverBtn('retry', 195, 470, 200, 52, '다시 도전', true);
-    drawOverBtn('title', 195, 538, 200, 52, '타이틀', false);
+    txt('* ' + flavor, cx, 404, 15, 'rgba(255,255,255,0.45)', { align: 'center', kfont: true });
+    drawOverBtn('retry', cx, 470, 210, 54, '다시 도전', true);
+    drawOverBtn('title', cx, 540, 210, 54, '타이틀', false);
     ctx.globalAlpha = 1;
-    if (a >= 1) uiRect('retry', 95, 470, 200, 52), uiRect('title', 95, 538, 200, 52);
+    if (a >= 1) uiRect('retry', cx - 105, 470, 210, 54), uiRect('title', cx - 105, 540, 210, 54);
   }
 }
 function drawOverBtn(id, cx, y, w, h, label, primary) {
@@ -6258,26 +6469,27 @@ function drawOverBtn(id, cx, y, w, h, label, primary) {
   ctx.fillStyle = primary ? 'rgba(255,255,0,0.1)' : 'rgba(255,255,255,0.04)';
   ctx.fillRect(x, y, w, h);
   ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
-  txt(label, cx, y + h / 2 - 8, 14, primary ? C.yellow : '#fff', { align: 'center', kfont: true });
+  txt(label, cx, y + h / 2 - 8, 15, primary ? C.yellow : '#fff', { align: 'center', kfont: true });
 }
 
 /* ------------------------------------------------------------ 승리 */
 function drawWin() {
   const t = G.winT;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const cx = W / 2;
   const a = Math.min(1, t / 0.7);
   ctx.globalAlpha = a;
   if (G.endKind === 'save') {
-    txt('SAVE', 195, 186, 30, C.yellow, { align: 'center' });
-    txt('TRUE  ENDING', 195, 232, 16, '#fff', { align: 'center' });
+    txt('SAVE', cx, 186, 30, C.yellow, { align: 'center' });
+    txt('TRUE  ENDING', cx, 232, 16, '#fff', { align: 'center' });
   } else if (G.endKind === 'spare') {
-    txt('MERCY', 195, 200, 26, C.yellow, { align: 'center' });
-    txt('GAME CLEAR', 195, 246, 18, '#fff', { align: 'center' });
+    txt('MERCY', cx, 200, 26, C.yellow, { align: 'center' });
+    txt('GAME CLEAR', cx, 246, 18, '#fff', { align: 'center' });
   } else {
     const col = G.bossId === 'awakened' ? '#9fe7ff' : G.bossId === 'chara' ? '#ff5a76' : '#fff';
-    txt('GAME CLEAR', 195, 210, 24, col, { align: 'center' });
+    txt('GAME CLEAR', cx, 210, 24, col, { align: 'center' });
   }
-  drawHeart(195, 300, 2.4, C.red);
+  drawHeart(cx, 300, 2.4, C.red);
   let lines = [];
   if (G.bossId === 'sans') {
     lines = G.endKind === 'spare'
@@ -6303,12 +6515,12 @@ function drawWin() {
       : ['* 머펫을 쓰러뜨렸다.', '* 거미들이 조용히 물러난다.'];
   }
   for (let i = 0; i < lines.length; i++) {
-    txt(lines[i], 195, 356 + i * 26, 15, 'rgba(255,255,255,0.8)', { align: 'center', kfont: true });
+    txt(lines[i], cx, 356 + i * 26, 16, 'rgba(255,255,255,0.8)', { align: 'center', kfont: true });
   }
-  drawOverBtn('retry', 195, 470, 200, 52, '다시 도전', true);
-  drawOverBtn('title', 195, 538, 200, 52, '타이틀', false);
+  drawOverBtn('retry', cx, 470, 210, 54, '다시 도전', true);
+  drawOverBtn('title', cx, 540, 210, 54, '타이틀', false);
   ctx.globalAlpha = 1;
-  if (a >= 1) { uiRect('retry', 95, 470, 200, 52); uiRect('title', 95, 538, 200, 52); }
+  if (a >= 1) { uiRect('retry', cx - 105, 470, 210, 54); uiRect('title', cx - 105, 540, 210, 54); }
 }
 
 /* ------------------------------------------------------- 이펙트/파티클 */
