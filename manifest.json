@@ -1,0 +1,32 @@
+{
+  "name": "UNDERTALE",
+  "short_name": "UNDERTALE",
+  "description": "언더테일 보스전 — 샌즈·머펫·파피루스·아스리엘·오메가 플라위·찐 각성 샌즈·차라 7보스 턴제 탄막 배틀",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
