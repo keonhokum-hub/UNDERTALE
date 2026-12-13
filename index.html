@@ -7115,14 +7115,12 @@ function drawBattle() {
   drawBoss();
   drawBubble();
   drawBoxBorder();
-  if (G.phase === 'menu' || G.phase === 'sub' || G.phase === 'dialog' || G.phase === 'fightresult' || G.phase === 'fight') {
-    if (G.phase !== 'fight') drawMenuOrSub();
+  if (G.phase === 'menu' || G.phase === 'sub' || G.phase === 'dialog') {
+    drawMenuOrSub();
   }
-  if (G.phase === 'enemy' || G.phase === 'fightresult') {
-    drawControls();
-  } else {
-    drawXButton();
-  }
+  // 공격 결과 순간에는 하단 조작·메뉴를 그리지 않는다 (겹쳐 보이던 문제)
+  if (G.phase === 'enemy') drawControls();
+  else drawXButton();
   drawFleeButton();
   drawSansStamina();
   drawAsrielSaveHint();
