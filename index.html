@@ -565,13 +565,18 @@ const AU = (function () {
     musicOn = false; song = null;
     if (timer) { clearInterval(timer); timer = null; }
   }
+  let resumeTrack = null;
   function setEnabled(v) {
     enabled = !!v;
-    if (!enabled) { stopMusic(); clearWaits(); muteNow(); }
-    else {
+    if (!enabled) {
+      // 끄기 전에 흐르던 곡을 기억해 두었다가 다시 켜면 이어서 튼다
+      resumeTrack = musicOn && song ? song.name : null;
+      stopMusic(); clearWaits(); muteNow();
+    } else {
       unmute();
-      if (wantTrack) { const t = wantTrack; wantTrack = null; play(t); }
-      else if (song) { musicOn = true; nextT = ac ? ac.currentTime + 0.06 : 0; if (ac && !timer) { timer = setInterval(tick, 25); tick(); } }
+      const t = wantTrack || resumeTrack;
+      wantTrack = null; resumeTrack = null;
+      if (t) play(t);
     }
   }
 
