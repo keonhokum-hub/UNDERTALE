@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="ut-version" content="v3-2026-12-13">
 <title>언더테일 보스전</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M4 5h2v2H4zm0 4h2v2H4zm6-4h2v2h-2zm0 4h2v2h-2zm-4 4h4v2H6z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -41,6 +45,8 @@ let W = 390;
 const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
+/* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
+const BUILD_TAG = 'v3 · 2026-12-13';
 const ERRORS = [];
 window.addEventListener('error', (e) => { ERRORS.push('ERR ' + (e.message || e.error)); });
 window.addEventListener('unhandledrejection', (e) => { ERRORS.push('REJ ' + (e.reason && e.reason.message || e.reason)); });
@@ -277,6 +283,14 @@ const AU = (function () {
   let song = null, stepIdx = 0, nextT = 0, timer = null;
   let peak = 0, noiseBuf = null;
   const errors = [];
+  // 효과음 안의 지연 타이머 — 백그라운드 정지 때 전부 취소한다
+  const waits = new Set();
+  function later(fn, ms) {
+    const id = setTimeout(() => { waits.delete(id); fn(); }, ms);
+    waits.add(id);
+    return id;
+  }
+  function clearWaits() { for (const id of waits) clearTimeout(id); waits.clear(); }
 
   /* -------------------------------------------------- 음이름 → 주파수 */
   const IDX = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -320,7 +334,9 @@ const AU = (function () {
   }
   function unlock() {
     init();
-    if (ac && ac.state === 'suspended') ac.resume().catch(e => errors.push('resume ' + e));
+    if (!ac) return;
+    if (ac.state === 'suspended') ac.resume().catch(e => errors.push('resume ' + e));
+    unpause();                              // 사용자가 직접 만졌으니 다시 들리게
     if (wantTrack) { const t = wantTrack; wantTrack = null; play(t); }
   }
 
@@ -535,6 +551,7 @@ const AU = (function () {
     if (!enabled) return;
     if (!ac) { wantTrack = name; init(); if (!ac) return; }
     if (ac.state === 'suspended') { ac.resume().catch(() => {}); }
+    if (pausedByHide) { pausedByHide = false; unmute(); }
     if (song && song.name === name && musicOn) return;
     stopMusic();
     song = getSong(name);
@@ -550,29 +567,67 @@ const AU = (function () {
   }
   function setEnabled(v) {
     enabled = !!v;
-    if (!enabled) { stopMusic(); if (master) master.gain.value = 0.0; }
-    else { if (master) master.gain.value = 0.78; if (wantTrack) { const t = wantTrack; wantTrack = null; play(t); } }
+    if (!enabled) { stopMusic(); clearWaits(); muteNow(); }
+    else {
+      unmute();
+      if (wantTrack) { const t = wantTrack; wantTrack = null; play(t); }
+      else if (song) { musicOn = true; nextT = ac ? ac.currentTime + 0.06 : 0; if (ac && !timer) { timer = setInterval(tick, 25); tick(); } }
+    }
   }
 
   /* ------------------------------------------------ 백그라운드 정지
-     앱을 벗어나거나(탭 숨김) 창을 닫으면 소리가 백그라운드에서 계속
-     흐르지 않도록 AudioContext를 즉시 멈춘다. 돌아오면 이어서 재생한다. */
+     앱을 벗어나면(다른 앱으로 전환·화면 잠금·탭 숨김) 소리가 백그라운드에서
+     계속 흐르지 않도록 세 겹으로 즉시 끊는다.
+       1) 곡 스케줄러(setInterval)와 효과음 지연 타이머를 전부 취소
+       2) master gain을 즉시 0으로 (suspend가 무시되는 WebView 대비)
+       3) AudioContext.suspend()
+     돌아와 포커스가 있으면 이어서 재생한다. */
   let pausedByHide = false;
+  function muteNow() {
+    if (!ac || !master) return;
+    try {
+      // 즉시 0 — suspend가 늦거나 무시되는 WebView에서도 소리가 새지 않게
+      master.gain.cancelScheduledValues(0);
+      master.gain.value = 0.0001;
+      master.gain.setValueAtTime(0.0001, ac.currentTime);
+    } catch (e) { errors.push('mute ' + e); }
+  }
+  function unmute() {
+    if (!ac || !master) return;
+    try {
+      const v = enabled ? 0.78 : 0.0001;
+      master.gain.cancelScheduledValues(0);
+      master.gain.value = v;
+      master.gain.setValueAtTime(v, ac.currentTime);
+    } catch (e) { errors.push('unmute ' + e); }
+  }
   function pause() {
-    if (!ac) return;
     pausedByHide = true;
     if (timer) { clearInterval(timer); timer = null; }
-    try { ac.suspend().catch(e => errors.push('suspend ' + e)); }
-    catch (e) { errors.push('suspend ' + e); }
+    clearWaits();
+    musicOn = false;                       // 돌아왔을 때 곡을 다시 걸기 위해
+    muteNow();
+    if (ac && ac.state === 'running') {
+      try { ac.suspend().catch(e => errors.push('suspend ' + e)); }
+      catch (e) { errors.push('suspend ' + e); }
+    }
+  }
+  function unpause() {
+    if (!pausedByHide) return;
+    pausedByHide = false;
+    unmute();
   }
   function resumeAudio() {
     if (!ac) return;
     const was = pausedByHide;
     pausedByHide = false;
-    if (enabled && ac.state === 'suspended') ac.resume().catch(e => errors.push('resume ' + e));
-    if (!was || !enabled) return;
+    if (!enabled) return;
+    unmute();
+    if (ac.state === 'suspended') ac.resume().catch(e => errors.push('resume ' + e));
+    if (!was) return;
     // 멈춰 두었던 곡의 스케줄러를 다시 건다
-    if (song && musicOn) {
+    if (song) {
+      musicOn = true;
       nextT = ac.currentTime + 0.06;
       if (timer) clearInterval(timer);
       timer = setInterval(tick, 25);
@@ -583,6 +638,8 @@ const AU = (function () {
   }
   function hardStop() {
     stopMusic();
+    clearWaits();
+    muteNow();
     if (ac) { try { ac.suspend().catch(() => { }); } catch (e) { } }
   }
 
@@ -634,13 +691,13 @@ const AU = (function () {
       else if (name === 'miss') { nz(0.2, 0.16, 'bandpass', 900, 1.2, 240); }
       else if (name === 'hurt') { blip(240, 0.28, 'sawtooth', 0.16, 60); nz(0.16, 0.12, 'lowpass', 800, 1); }
       else if (name === 'kr') { blip(150, 0.16, 'triangle', 0.09, 90); }
-      else if (name === 'heal') { [523, 659, 784, 1046].forEach((f, i) => { setTimeout(() => blip(f, 0.16, 'sine', 0.12), i * 65); }); }
-      else if (name === 'break') { nz(0.5, 0.3, 'lowpass', 2200, 0.7, 200); blip(520, 0.6, 'sawtooth', 0.16, 45); setTimeout(() => nz(0.3, 0.2, 'bandpass', 420, 1, 120), 180); }
+      else if (name === 'heal') { [523, 659, 784, 1046].forEach((f, i) => { later(() => blip(f, 0.16, 'sine', 0.12), i * 65); }); }
+      else if (name === 'break') { nz(0.5, 0.3, 'lowpass', 2200, 0.7, 200); blip(520, 0.6, 'sawtooth', 0.16, 45); later(() => nz(0.3, 0.2, 'bandpass', 420, 1, 120), 180); }
       else if (name === 'bone') blip(1400, 0.03, 'square', 0.03);
       else if (name === 'web') { blip(240, 0.12, 'triangle', 0.1, 420); nz(0.05, 0.04, 'bandpass', 2400, 2); }
       else if (name === 'roar') { nz(0.8, 0.28, 'lowpass', 420, 1.2, 120); blip(70, 0.8, 'sawtooth', 0.14, 40); }
-      else if (name === 'spare') { [392, 523, 659, 784].forEach((f, i) => { setTimeout(() => blip(f, 0.3, 'sine', 0.1), i * 110); }); }
-      else if (name === 'win') { [523, 659, 784, 1046, 1318].forEach((f, i) => { setTimeout(() => blip(f, 0.35, 'square', 0.1), i * 120); }); }
+      else if (name === 'spare') { [392, 523, 659, 784].forEach((f, i) => { later(() => blip(f, 0.3, 'sine', 0.1), i * 110); }); }
+      else if (name === 'win') { [523, 659, 784, 1046, 1318].forEach((f, i) => { later(() => blip(f, 0.35, 'square', 0.1), i * 120); }); }
       else if (name === 'thud') { blip(90, 0.18, 'sine', 0.18, 40); nz(0.1, 0.1, 'lowpass', 400, 1); }
       else if (name === 'dodge') nz(0.12, 0.08, 'bandpass', 1800, 1.6, 700);
       else if (name === 'star') { blip(1180, 0.09, 'triangle', 0.09, 1900); nz(0.12, 0.05, 'highpass', 5200, 1); }
@@ -650,8 +707,8 @@ const AU = (function () {
       else if (name === 'vine') { blip(150, 0.18, 'triangle', 0.11, 90); nz(0.1, 0.05, 'lowpass', 700, 1); }
       else if (name === 'pellet') blip(1500, 0.05, 'square', 0.045, 2000);
       else if (name === 'healpellet') blip(880, 0.09, 'sine', 0.07, 1320);
-      else if (name === 'save') { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => { setTimeout(() => blip(f, 0.3, 'sine', 0.11), i * 90); }); }
-      else if (name === 'refuse') { blip(70, 1.0, 'sine', 0.18, 150); nz(0.5, 0.12, 'lowpass', 500, 1); setTimeout(() => { [392, 523, 659, 784].forEach((f, i) => setTimeout(() => blip(f, 0.35, 'sine', 0.10), i * 120)); }, 420); }
+      else if (name === 'save') { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => { later(() => blip(f, 0.3, 'sine', 0.11), i * 90); }); }
+      else if (name === 'refuse') { blip(70, 1.0, 'sine', 0.18, 150); nz(0.5, 0.12, 'lowpass', 500, 1); later(() => { [392, 523, 659, 784].forEach((f, i) => later(() => blip(f, 0.35, 'sine', 0.10), i * 120)); }, 420); }
       else if (name === 'text_papyrus') blip(240 + rnd(-18, 18), 0.045, 'square', 0.05, 300);
       else if (name === 'text_asriel') blip(150 + rnd(-12, 12), 0.06, 'triangle', 0.06, 110);
       else if (name === 'text_flowey') blip(900 + rnd(-80, 80), 0.03, 'square', 0.035, 1200);
@@ -660,7 +717,7 @@ const AU = (function () {
       else if (name === 'crystal') { blip(2100, 0.1, 'triangle', 0.09, 900); nz(0.16, 0.12, 'highpass', 3800, 1.2, 900); }
       else if (name === 'crack') { nz(0.22, 0.26, 'bandpass', 1300, 1.6, 260); blip(110, 0.2, 'square', 0.10, 45); }
       else if (name === 'hand') { blip(58, 0.5, 'sine', 0.22, 32); nz(0.32, 0.16, 'lowpass', 320, 1, 90); }
-      else if (name === 'awaken') { blip(90, 1.4, 'sawtooth', 0.16, 340); nz(1.5, 0.14, 'highpass', 700, 0.8, 6000); setTimeout(() => { blip(60, 1.2, 'sine', 0.2, 30); nz(0.9, 0.16, 'lowpass', 900, 1, 140); }, 320); }
+      else if (name === 'awaken') { blip(90, 1.4, 'sawtooth', 0.16, 340); nz(1.5, 0.14, 'highpass', 700, 0.8, 6000); later(() => { blip(60, 1.2, 'sine', 0.2, 30); nz(0.9, 0.16, 'lowpass', 900, 1, 140); }, 320); }
       else if (name === 'refuse_red') { blip(180, 0.5, 'sawtooth', 0.14, 60); nz(0.4, 0.14, 'bandpass', 1400, 1.4, 300); }
     } catch (e) { errors.push('sfx ' + name + ' ' + e); }
   }
@@ -733,7 +790,9 @@ const AU = (function () {
 
   return {
     init, unlock, play, stopMusic, sfx, setEnabled, readPeak, spectrum, debugRender,
-    pause, resumeAudio, hardStop,
+    pause, resumeAudio, unpause, hardStop,
+    get paused() { return pausedByHide; },
+    get masterGain() { return master ? master.gain.value : null; },
     buildFromData,
     get enabled() { return enabled; },
     get ctx() { return ac; },
@@ -1462,45 +1521,80 @@ function buildMuffetRig() {
 }
 
 /* =====================================================================
-   GASTER BLASTER (41 x 48) — 정면/위에서 본 좌우 대칭 해골
-   (사용자 첨부 원작 도트 그대로: 가운데 세로 홈, 양쪽 눈구멍+동공,
-    양쪽 뿔, 뾰족한 이빨, 아래로 뻗은 주둥이)
+   GASTER BLASTER — 원작 배틀 도트 그대로(40 x 57).
+   넓은 해골 · 위로 뻗은 뿔 · 검은 눈구멍 · 가운데 콧대 홈 · 이빨.
+   아래턱(39행부터)은 따로 잘라 두어, 충전·발사할 때 경첩처럼 벌어진다.
    ===================================================================== */
-const BLASTER_W = 41, BLASTER_H = 48;
-function buildBlaster() {
-  const p = newPix(BLASTER_W, BLASTER_H), g = p.g;
-  const Wc = '#f2f5ff';
-  const CX = 20;
-  const fill = (x0, x1, y0, y1, c) => rectPx(g, x0, y0, x1 - x0 + 1, y1 - y0 + 1, c);
-  const /* 양쪽 대칭 */ fh = (x0, x1, y0, y1, c) => { fill(CX - x1, CX - x0, y0, y1, c); fill(CX + x0, CX + x1, y0, y1, c); };
-  const /* 화면 절대좌표 대칭 */ mf = (x0, x1, y0, y1, c) => { fill(x0, x1, y0, y1, c); fill(2 * CX - x1, 2 * CX - x0, y0, y1, c); };
-  const clear = 'rgba(0,0,0,0)';
-  const carve = (x0, x1, y0, y1) => { g.clearRect(x0, y0, x1 - x0 + 1, y1 - y0 + 1); };
-  const cfh = (x0, x1, y0, y1) => { carve(CX - x1, CX - x0, y0, y1); carve(CX + x0, CX + x1, y0, y1); };
-  // 실루엣 (왼쪽 끝에서 중심까지 거리, y시작, y끝)
-  const sil = [[0, 0, 5], [2, 6, 6], [3, 7, 7], [5, 8, 8], [7, 9, 9], [9, 10, 10], [10, 11, 11],
-    [11, 12, 12], [12, 13, 13], [13, 14, 14], [14, 15, 15], [15, 16, 16], [16, 17, 18],
-    [16, 19, 20], [15, 21, 22], [14, 23, 23], [13, 24, 24], [12, 25, 26], [11, 27, 31],
-    [10, 32, 33], [9, 34, 36], [8, 37, 38], [7, 39, 39], [6, 40, 40], [5, 41, 41],
-    [4, 42, 42], [3, 43, 43], [2, 44, 44]];
-  for (const [l, y0, y1] of sil) fh(0, l, y0, y1, Wc);
-  // 뿔 — 위 바깥으로 뻗은 얇은 스파이크
-  mf(2, 3, 4, 5, Wc); mf(3, 4, 6, 8, Wc); mf(4, 5, 9, 10, Wc);
-  mf(5, 6, 11, 12, Wc); mf(6, 7, 13, 13, Wc);
-  // 눈구멍 (동그랗게 깎기)
-  cfh(3, 12, 14, 14); cfh(3, 12, 15, 20); cfh(4, 11, 21, 21);
-  // 동공
-  fh(8, 10, 15, 18, Wc);
-  // 가운데 세로 홈 + 코
-  carve(CX - 1, CX, 7, 23);
-  cfh(1, 2, 24, 25); cfh(0, 1, 26, 27);
-  // 입 + 이빨 홈
-  cfh(2, CX, 28, 28);
-  for (const x of [3, 6, 9, 12, 15]) cfh(x, x, 29, 34);
-  // 턱 밑 그늘
-  fh(4, 10, 35, 35, 'rgba(190,200,230,0.35)');
-  return { c: p.c, w: p.w, h: p.h };
-}
+const BLASTER_W = 40, BLASTER_H = 57;
+const BLASTER_SPLIT = 39;                  // 위 해골 / 아래턱 경계 행
+const BLASTER_MOUTH_Y = 45;                // 스프라이트 안 발사구(입) 높이
+const BLASTER_EYE = { x: 12, y: 27.5, rx: 3.6, ry: 4.4 };
+const BLASTER_PAL = { '#': '#ffffff', 'o': '#000000' };
+const BLASTER_ROWS_UP = [
+  '........................................',
+  '...................##...................',
+  '...................##...................',
+  '...................##...................',
+  '..................####..................',
+  '.................######.................',
+  '........##......########......##........',
+  '.......##......##########......##.......',
+  '......##.....##############.....##......',
+  '.....##.....################.....##.....',
+  '....###...####################...###....',
+  '....##...######################...##....',
+  '....##..###########oo###########..##....',
+  '...################oo################...',
+  '...################oo################...',
+  '..#################oo#################..',
+  '..#################oo#################..',
+  '.##################oo##################.',
+  '.#######o##########oo##########o#######.',
+  '.######o###########oo###########o######.',
+  '.#####oo###########oo###########oo#####.',
+  '.#####oo###########oo###########oo#####.',
+  '..####o###ooo######oo######ooo###o####..',
+  '..####o##oooo######oo######oooo##o####..',
+  '...###o##ooooo#####oo#####ooooo##o###...',
+  '....##oo#ooo#oo####oo####oo#ooo#oo##....',
+  '....##oo#oo###o####oo####o###oo#oo##....',
+  '....##oo#oo#o#o####oo####o#o#oo#oo##....',
+  '....##oo##o#o#o####oo####o#o#o##oo##....',
+  '.....#oo##o###oo###oo###oo###o##oo#.....',
+  '.....##oo#oo##oo###oo###oo##oo#oo##.....',
+  '.....##oo###oooo###oo###oooo###oo##.....',
+  '.....##ooo########oooo########ooo##.....',
+  '......#ooo########oooo########ooo#......',
+  '.##...#ooo#######oooooo#######ooo#...##.',
+  '...#..##oo#######oooooo#######oo##..#...',
+  '...##.##oo#o#####oooooo#####o#oo##.##...',
+  '...######o#o#####oooooo#####o#o######...',
+  '...#######ooo#####oooo#####ooo#######...'
+];
+
+const BLASTER_ROWS_JAW = [
+  '....######oooo############oooo######....',
+  '....######oooo############oooo######....',
+  '.....#####oooo#o###oo###o#oooo#####.....',
+  '......#####oooooo#oooo#oooooo#####......',
+  '.......####oooooo#oooo#oooooo####.......',
+  '........####ooooo#oooo#ooooo####........',
+  '..........###oooo#ooo#oooo###...........',
+  '............##oooo#oo#oooo##............',
+  '.............##oooooooooo##.............',
+  '.............##o#oo##oo#o##.............',
+  '..............#o#oo##oo#o#..............',
+  '..............#o#o####o#o#..............',
+  '...............##o####o##...............',
+  '...............##########...............',
+  '................########................',
+  '................########................',
+  '.................######.................',
+  '........................................'
+];
+
+function buildBlaster() { return makeSprite('blasterUp', BLASTER_ROWS_UP, BLASTER_PAL); }
+function buildBlasterJaw() { return makeSprite('blasterJaw', BLASTER_ROWS_JAW, BLASTER_PAL); }
 
 /* =====================================================================
    SANS 팔 — 원작 도트(사용자 첨부: 옆으로 뻗은 포즈 7677 / 아래로 내린 포즈 7699)
@@ -1642,6 +1736,7 @@ function buildSprites() {
   SPR.sansArmSide = buildSansArmSide();
   SPR.sansArmDown = buildSansArmDown();
   SPR.blaster = buildBlaster();
+  SPR.blasterJaw = buildBlasterJaw();
   SPR.papyrus = buildPapyrus();
   SPR.asriel = buildAsriel();
   SPR.flowey = buildFlowey();
@@ -2185,7 +2280,7 @@ function actList() {
     ];
   }
   if (G.bossId === 'awakened') return [
-    { id: 'acheck', name: '확인', text: '* AWAKENED SANS  ATK ∞  DEF ∞\n* 두개골에 금이 가 있고, 눈에서 파란 불이 뿜어져 나온다.' },
+    { id: 'acheck', name: '확인', text: '* AWAKENED SANS  ATK ∞  DEF ∞\n* 두개골은 온전하다. 눈에서 파란 불이 뿜어져 나온다.' },
     { id: 'ajoke', name: '농담', text: '* 샌즈: heh... 그건 좀 웃기네.\n* 샌즈: 하지만, 지금은 웃을 때가 아니야.' },
     { id: 'astare', name: '노려보기', text: '* 샌즈: ...똑바로 봐.\n* 그의 두 눈이 시안빛으로 타오른다.' }
   ];
@@ -2767,7 +2862,6 @@ function updateBattle(dt) {
     const A = G.awe;
     A.bg = approach(A.bg, A.ph >= 3 ? 1 : 0, dt * 1.1);
     A.hands = approach(A.hands, A.ph >= 3 ? 1 : 0, dt * 0.85);
-    if (A.crack > 0 && A.crack < 1) A.crack = Math.min(1, A.crack + dt * 1.1);
     if (A.eye > 0 && A.eye < 1) A.eye = Math.min(1, A.eye + dt * 1.2);
     if (A.chest > 0) A.chest = Math.max(0, A.chest - dt * 0.22);
     // 페이즈가 넘어가는 순간 — 초사이언 블루로 각성하는 폭발 연출
@@ -3090,7 +3184,60 @@ function boxIn(ix, it, ib) {
   return { x: b.x + ix, y: b.y + it, w: b.w - ix * 2, h: b.h - it - ib };
 }
 
+/* ==================================================== 공격 예고(텔레그래프)
+   어디서 무엇이 오는지 모르면 불친절하다. 실제 탄이 생기기 0.45~0.6초 전에
+   그 자리와 날아오는 방향만 얇은 점선·화살표로 미리 그려 준다.
+   (예고는 판정이 없다 — noHit · hitType none. 시간이 다 되면 원래 탄을 만든다) */
+const TELE_DEF = 0.5;
+function teleAdd(dur, shapes, spawn, col) {
+  const d = dur == null ? TELE_DEF : dur;
+  const b = addBullet({
+    type: 'tele', shapes: shapes || [], dur: d, t: 0, life: d, col: col || 'cy',
+    seed: rnd(0, 10), hitType: 'none', noHit: true, keep: true, spawn: spawn || null
+  });
+  b.update = (dt) => {
+    b.t += dt; b.life -= dt;
+    if (b.life <= 0) {
+      b.dead = true;
+      const f = b.spawn; b.spawn = null;
+      if (f) { try { f(); } catch (e) { ERRORS.push('tele ' + e); } }
+    }
+  };
+  return b;
+}
+/* 화면 안에 해골 전체가 들어오는지 재는 반회전 사각형 */
+function blasterExtent(scale, angle) {
+  const w = BLASTER_W * scale, h = BLASTER_H * scale;
+  const th = angle - Math.PI / 2;
+  const c = Math.abs(Math.cos(th)), s = Math.abs(Math.sin(th));
+  return { x: (w * c + h * s) / 2, y: (w * s + h * c) / 2 };
+}
+
+/* 뼈가 어디서 어떤 방향으로 오는지 — 점선 궤도와 화살표 */
+function boneShapes(o) {
+  const box = G.box;
+  const vert = (o.kind || 'v') !== 'h';
+  const w = o.w || 8, h = o.h || 40;
+  const vx = o.vx || 0, vy = o.vy || 0;
+  if (Math.abs(vx) > 14 && Math.abs(vy) < 14) {
+    const y = o.y + h / 2;
+    const dir = vx > 0 ? 1 : -1;
+    return [{ k: 'line', x1: dir > 0 ? box.x + 2 : box.x + box.w - 2, y1: y, x2: dir > 0 ? box.x + box.w - 2 : box.x + 2, y2: y, arrow: true, band: Math.min(12, Math.max(3, h)) }];
+  }
+  if (Math.abs(vy) > 14) {
+    const x = o.x + w / 2;
+    const dir = vy > 0 ? 1 : -1;
+    return [{ k: 'line', x1: x, y1: dir > 0 ? box.y + 2 : box.y + box.h - 2, x2: x, y2: dir > 0 ? box.y + box.h - 2 : box.y + 2, arrow: true, band: Math.min(12, Math.max(3, w)) }];
+  }
+  return [{ k: 'rect', x: o.x, y: o.y, w: Math.max(4, w), h: Math.max(4, h) }];
+}
 function addBone(o) {
+  // 불쑥 튀어나오지 않게 — 올 자리를 먼저 알려 주고 조금 뒤에 만든다
+  if (o.silent !== true && o.tele !== false) {
+    teleAdd(o.teleDur == null ? 0.46 : o.teleDur, boneShapes(o),
+      () => addBone(Object.assign({}, o, { silent: true })), o.blue ? 'blu' : 'cy');
+    return null;
+  }
   const b = addBullet({
     type: 'bone', kind: o.kind || 'v', x: o.x, y: o.y, w: o.w || 8, h: o.h || 40,
     vx: o.vx || 0, vy: o.vy || 0, blue: !!o.blue, blueBone: !!o.blue,
@@ -3106,7 +3253,15 @@ function addBone(o) {
   if (G.sound) AU.sfx('bone');
   return b;
 }
-function addRiseBone(x, floorY, h, blue, hold) {
+function addRiseBone(x, floorY, h, blue, hold, silent) {
+  // 바닥에서 솟는 뼈 — 바닥에 얇은 기둥 자국을 먼저 남긴다
+  if (silent !== true) {
+    teleAdd(0.44, [
+      { k: 'rect', x: x - 1, y: floorY - h, w: 11, h },
+      { k: 'point', x: x + 4.5, y: floorY - 2, r: 9 }
+    ], () => addRiseBone(x, floorY, h, blue, hold, true), blue ? 'blu' : 'cy');
+    return null;
+  }
   const b = addBullet({
     type: 'bone', kind: 'v', x, y: floorY, w: 9, h, blue: !!blue, blueBone: !!blue,
     grow: 0, hold: hold == null ? 0.9 : hold, keep: true
@@ -3128,21 +3283,32 @@ function addRiseBone(x, floorY, h, blue, hold) {
   if (G.sound) AU.sfx('bone');
   return b;
 }
-function addBoneWall(box, gapY, vx, gap) {
+function addBoneWall(box, gapY, vx, gap, silent) {
   gap = gap || 34;
   const topH = (gapY - gap) - box.y;
   const botY = gapY + gap;
   const botH = (box.y + box.h) - botY;
   const x0 = vx > 0 ? box.x - 26 : box.x + box.w + 18;
   const life = (box.w + 60) / Math.abs(vx);
-  if (topH > 2) addBone({ x: x0, y: box.y, w: 10, h: topH, vx, life });
-  if (botH > 2) addBone({ x: x0, y: botY, w: 10, h: botH, vx, life });
+  // 좌우에서 밀려오는 뼈벽 — 지나갈 틈(안전한 줄)까지 같이 표시한다
+  if (silent !== true) {
+    const dir = vx > 0 ? 1 : -1;
+    const shapes = [
+      topH > 2 ? { k: 'band', x1: box.x + 2, x2: box.x + box.w - 2, y: box.y + 1, h: topH, dir } : null,
+      botH > 2 ? { k: 'band', x1: box.x + 2, x2: box.x + box.w - 2, y: botY, h: botH, dir } : null,
+      { k: 'gap', x1: box.x + 2, x2: box.x + box.w - 2, y: gapY, half: gap }
+    ].filter(Boolean);
+    teleAdd(0.52, shapes, () => addBoneWall(box, gapY, vx, gap, true), 'cy');
+    return;
+  }
+  if (topH > 2) addBone({ x: x0, y: box.y, w: 10, h: topH, vx, life, tele: false });
+  if (botH > 2) addBone({ x: x0, y: botY, w: 10, h: botH, vx, life, tele: false });
 }
 function addBlaster(o) {
   const box = o.box || G.box;
   const a = o.angle || 0;
-  const scale = (o.scale || 2.35) * 0.62;
-  const startDist = o.dist || 190;
+  // 도트가 고르게 보이도록 0.25 단위로 맞춘다
+  const scale = Math.round((o.scale || 2.35) * 0.75 * 4) / 4;
   let cx = o.x, cy = o.y;
   if (cx == null) {
     const dx = Math.cos(a), dy = Math.sin(a);
@@ -3152,28 +3318,36 @@ function addBlaster(o) {
     cx = box.x + box.w / 2 - dx * t;
     cy = box.y + box.h / 2 - dy * t;
   }
-  // 상자 밖에서 오는 블래스터가 화면 끝에서 잘리지 않게 — 자리가 모자라면 상자 안쪽으로 붙인다
-  const halfW = 22 * scale;
-  if (cx > box.x + box.w) cx = Math.min(cx, box.x + box.w - halfW * 0.55);
-  else if (cx < box.x) cx = Math.max(cx, box.x + halfW * 0.55);
-  if (cy > box.y + box.h) cy = Math.min(cy, box.y + box.h - halfW * 0.55);
-  cx = clamp(cx, halfW + 6, W - halfW - 6);
-  cy = clamp(cy, 20, H - 130);
+  // 화면 안에 해골 전체가 들어오도록 — 상자 테두리에 살짝 걸치되 잘리지 않는다
+  const e = blasterExtent(scale, a);
+  const xLo = 5 + e.x, xHi = W - 5 - e.x;
+  const yLo = Math.min(40 + e.y, box.y + box.h + 8 - e.y);
+  const yHi = Math.max(yLo, box.y + box.h + 8 - e.y);
+  cx = xLo > xHi ? W / 2 : clamp(cx, xLo, xHi);
+  cy = clamp(cy, yLo, yHi);
+  const R = (BLASTER_MOUTH_Y - BLASTER_H / 2) * scale + 2;
+  // 예고 — 나타날 자리와 쏠 방향을 먼저 보여 준다 (화면 밖에서 불쑥 나오지 않게)
+  if (o.silent !== true && o.warn !== false) {
+    teleAdd(o.warnDur == null ? 0.5 : o.warnDur, [
+      { k: 'point', x: cx, y: cy, r: Math.max(e.x, e.y) * 0.8 + 5 },
+      { k: 'ray', x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R, angle: a, len: Math.min(box.w, box.h) * 0.8, w: o.width || 46 }
+    ], () => addBlaster(Object.assign({}, o, { x: cx, y: cy, silent: true })), 'cy');
+    return null;
+  }
   const b = addBullet({
     type: 'blaster', x: cx, y: cy, dx: cx, dy: cy, w: 40, h: 40, angle: a,
     state: 'in', t: 0, charge: o.charge == null ? 1.0 : o.charge,
     fireT: o.fireT == null ? 0.42 : o.fireT, len: o.len || 900,
     width: o.width || 46, scale, hitType: 'beam', noHit: true, keep: true
   });
-  b.sx = cx - Math.cos(a) * 220; b.sy = cy - Math.sin(a) * 220;
-  b.dx = b.sx; b.dy = b.sy;
+  b.sx = cx; b.sy = cy;
+  b.dx = cx; b.dy = cy;
   b.update = (dt) => {
     b.t += dt;
     if (b.state === 'in') {
-      const k = Math.min(1, b.t / 0.45);
-      b.dx = lerp(b.sx, b.x, easeOut(k));
-      b.dy = lerp(b.sy, b.y, easeOut(k));
-      if (k >= 1) { b.state = 'charge'; b.t = 0; if (G.sound) AU.sfx('blaster_charge'); }
+      // 화면 안 그 자리에서 빛을 모아 나타난다
+      b.dx = b.x; b.dy = b.y;
+      if (b.t >= 0.34) { b.state = 'charge'; b.t = 0; if (G.sound) AU.sfx('blaster_charge'); }
     } else if (b.state === 'charge') {
       if (b.t >= b.charge) {
         b.state = 'fire'; b.t = 0; b.noHit = false;
@@ -3187,13 +3361,23 @@ function addBlaster(o) {
       if (b.t > 0.4) b.dead = true;
     }
     // 정면 해골은 주둥이(아래)가 향한 쪽으로 빔이 나간다
-    const R = 22 * b.scale - 4;
+    const R = (BLASTER_MOUTH_Y - BLASTER_H / 2) * b.scale + 2;
     b.ox = b.dx + Math.cos(b.angle) * R;
     b.oy = b.dy + Math.sin(b.angle) * R;
   };
   return b;
 }
-function addSpider(x, y, vx, vy, dmg) {
+function addSpider(x, y, vx, vy, dmg, silent) {
+  if (silent !== true) {
+    const box = G.box;
+    const px = clamp(x, box.x + 8, box.x + box.w - 8);
+    const py = clamp(y, box.y + 8, box.y + box.h - 8);
+    teleAdd(0.40, [
+      { k: 'point', x: px, y: py, r: 15 },
+      { k: 'line', x1: px, y1: py, x2: px + (vx || 0) * 0.20, y2: py + (vy || 0) * 0.20, arrow: true }
+    ], () => addSpider(x, y, vx, vy, dmg, true), 'pur');
+    return null;
+  }
   const b = addBullet({
     type: 'spider', x, y, vx, vy: vy || 0, r: 8, hitType: 'circle',
     dmg: dmg || 3, life: 8, keep: true, wig: rnd(0, TAU)
@@ -3207,7 +3391,12 @@ function addSpider(x, y, vx, vy, dmg) {
   };
   return b;
 }
-function addWebBounce(o) {
+function addWebBounce(o, silent) {
+  if (silent !== true) {
+    teleAdd(0.40, [{ k: 'point', x: o.x, y: o.y, r: (o.r || 12) + 5 }],
+      () => addWebBounce(Object.assign({}, o, { silent: true }), true), 'pur');
+    return null;
+  }
   const b = addBullet({
     type: o.type || 'donut', x: o.x, y: o.y, vx: o.vx, vy: o.vy, r: o.r || 12,
     hitType: 'circle', dmg: 3, life: o.life || 9, keep: true, spin: 0, angle: 0
@@ -3225,7 +3414,15 @@ function addWebBounce(o) {
   };
   return b;
 }
-function addBoomerang(o) {
+function addBoomerang(o, silent) {
+  if (silent !== true) {
+    const px = clamp(o.x, 8, W - 8), py = clamp(o.y, 40, H - 60);
+    teleAdd(0.44, [
+      { k: 'point', x: px, y: py, r: 16 },
+      { k: 'line', x1: px, y1: py, x2: px + (o.tx - o.x) * 0.22, y2: py + (o.ty - o.y) * 0.22, arrow: true }
+    ], () => addBoomerang(Object.assign({}, o, { silent: true }), true), 'pur');
+    return null;
+  }
   const b = addBullet({
     type: 'croissant', x: o.x, y: o.y, r: 12, hitType: 'circle', dmg: 3,
     life: o.life || 6, keep: true, angle: o.angle || 0, t: 0
@@ -3414,7 +3611,7 @@ function pSansFinal() {
       const b = addBullet({
         type: 'blaster', x: 0, y: 0, dx: 0, dy: 0, angle: a + Math.PI, state: 'idle', t: 0,
         charge: 0.7, fireT: 0.42, delay: 1.2 + i * 1.9,
-        len: 980, width: 40, scale: 2.1 * 0.55, hitType: 'beam', noHit: true, keep: true, orbit: a, wheel: true
+        len: 980, width: 40, scale: Math.round(2.1 * 0.68 * 4) / 4, hitType: 'beam', noHit: true, keep: true, orbit: a, wheel: true
       });
       b.update = (dt) => {
         b.t += dt;
@@ -3422,7 +3619,7 @@ function pSansFinal() {
         b.dx = cx + Math.cos(ang) * (box.w / 2 - 26);
         b.dy = cy + Math.sin(ang) * (box.h / 2 - 26);
         b.angle = ang + Math.PI;
-        const R = 22 * b.scale - 4;
+        const R = (BLASTER_MOUTH_Y - BLASTER_H / 2) * b.scale + 2;
         b.ox = b.dx + Math.cos(b.angle) * R;
         b.oy = b.dy + Math.sin(b.angle) * R;
         if (b.state === 'idle') { if (b.t > b.delay) { b.state = 'charge'; b.t = 0; if (G.sound) AU.sfx('blaster_charge'); } }
@@ -3671,7 +3868,14 @@ function addStarBurst(cx, cy, n, speed) {
   }
   if (G.sound) AU.sfx('star');
 }
-function addBigStar(x, y, box) {
+function addBigStar(x, y, box, silent) {
+  if (silent !== true) {
+    teleAdd(0.48, [
+      { k: 'point', x, y: box.y + 14, r: 16 },
+      { k: 'line', x1: x, y1: box.y + 2, x2: x, y2: box.y + box.h * 0.55, arrow: true }
+    ], () => addBigStar(x, y, box, true), 'yel');
+    return null;
+  }
   const b = addBullet({ type: 'bigstar', x, y, vy: 175, r: 15, hitType: 'circle', life: 6, keep: true, spin: 0, dmg: 4 });
   b.update = (dt) => {
     b.y += b.vy * dt; b.spin += dt * 1.4; b.life -= dt;
@@ -3703,9 +3907,16 @@ function addBolt(x, box) {
   };
   return b;
 }
-function addSaber(side, box) {
+function addSaber(side, box, silent) {
   // 좌우에서 날아오는 초승달 칼날
   const y = box.y + rnd(box.h * 0.25, box.h * 0.7);
+  if (silent !== true) {
+    const dir = side > 0 ? 1 : -1;
+    teleAdd(0.46, [
+      { k: 'line', x1: dir > 0 ? box.x + 2 : box.x + box.w - 2, y1: y + 13, x2: dir > 0 ? box.x + box.w - 2 : box.x + 2, y2: y + 13, arrow: true, band: 26 }
+    ], () => addSaber(side, box, true), 'cy');
+    return null;
+  }
   const b = addBullet({ type: 'saber', x: side > 0 ? box.x - 40 : box.x + box.w + 40, y, w: 54, h: 26, hitType: 'rect', dmg: 4, keep: true, vx: side > 0 ? 330 : -330, side });
   b.hitBox = { x: b.x, y: b.y, w: b.w, h: b.h };
   b.update = (dt) => {
@@ -3893,7 +4104,22 @@ function pPapyrusSpecial() {
 /* =====================================================================
    OMEGA FLOWEY — 덩굴 · 손가락 미사일 · 눈알 레이저 · 파리떼 · 화염
    ===================================================================== */
-function addVine(o) {
+function addVine(o, silent) {
+  if (silent !== true) {
+    const box = G.box;
+    const vx = o.vx || 0, vy = o.vy || 0;
+    const shapes = [
+      { k: 'rect', x: clamp(o.x, box.x + 2, box.x + box.w - Math.min(o.w, box.w)) + (vx > 0 ? 0 : 0), y: clamp(o.y, box.y + 2, box.y + box.h - Math.min(o.h, box.h)), w: Math.min(o.w, box.w), h: Math.min(o.h, box.h) }
+    ];
+    if (Math.abs(vy) > 4 || Math.abs(vx) > 4) {
+      const cx = clamp(o.x + o.w / 2, box.x + 6, box.x + box.w - 6);
+      const cy = clamp(o.y + o.h / 2, box.y + 6, box.y + box.h - 6);
+      const sp = Math.hypot(vx, vy) || 1;
+      shapes.push({ k: 'line', x1: cx, y1: cy, x2: cx + (vx / sp) * (o.h + 40), y2: cy + (vy / sp) * (o.h + 40), arrow: true });
+    }
+    teleAdd(0.46, shapes, () => addVine(Object.assign({}, o, { silent: true }), true), 'grn');
+    return null;
+  }
   const b = addBullet({
     type: 'vine', x: o.x, y: o.y, w: o.w, h: o.h, vx: o.vx || 0, vy: o.vy || 0,
     hitType: 'rect', dmg: 4, keep: true, life: o.life || 4, grow: 0
@@ -3907,9 +4133,18 @@ function addVine(o) {
   };
   return b;
 }
-function addFinger(box) {
+function addFinger(box, silent) {
   const s = G.soul;
-  const b = addBullet({ type: 'finger', x: s.x + rnd(-70, 70), y: box.y - 24, w: 16, h: 26, vy: 240, hitType: 'rect', dmg: 4, keep: true, life: 4 });
+  const fx = s.x + rnd(-70, 70);
+  if (silent !== true) {
+    const px = clamp(fx, box.x + 8, box.x + box.w - 8);
+    teleAdd(0.42, [
+      { k: 'point', x: px, y: box.y + 12, r: 14 },
+      { k: 'line', x1: px, y1: box.y + 2, x2: px, y2: box.y + box.h * 0.6, arrow: true }
+    ], () => addFinger(box, true), 'grn');
+    return null;
+  }
+  const b = addBullet({ type: 'finger', x: fx, y: box.y - 24, w: 16, h: 26, vy: 240, hitType: 'rect', dmg: 4, keep: true, life: 4 });
   b.hitBox = { x: b.x, y: b.y, w: b.w, h: b.h };
   b.update = (dt) => {
     const dx = G.soul.x - b.x;
@@ -3922,9 +4157,14 @@ function addFinger(box) {
   if (G.sound) AU.sfx('vine');
   return b;
 }
-function addFlyRing(box, n, speed) {
+function addFlyRing(box, n, speed, silent) {
   const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const r0 = Math.min(box.w, box.h) / 2 + 14;
+  if (silent !== true) {
+    teleAdd(0.48, [{ k: 'ring', x: cx, y: cy, r: Math.min(r0, Math.min(W, H) / 2 - 14), inward: true }],
+      () => addFlyRing(box, n, speed, true), 'grn');
+    return;
+  }
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU;
     const b = addBullet({
@@ -3941,8 +4181,15 @@ function addFlyRing(box, n, speed) {
   }
   if (G.sound) AU.sfx('pellet');
 }
-function addFlame(box) {
+function addFlame(box, silent) {
   const x = rnd(box.x + 20, box.x + box.w - 20);
+  if (silent !== true) {
+    teleAdd(0.40, [
+      { k: 'point', x, y: box.y + box.h - 8, r: 13 },
+      { k: 'line', x1: x, y1: box.y + box.h - 4, x2: x, y2: box.y + box.h * 0.45, arrow: true }
+    ], () => addFlame(box, true), 'yel');
+    return;
+  }
   for (let i = 0; i < 3; i++) {
     const b = addBullet({
       type: 'flame', x: x + rnd(-6, 6), y: box.y + box.h - 4, r: 8, vy: -rnd(190, 250), hitType: 'circle', dmg: 3, keep: true, life: 3, ph: rnd(0, TAU)
@@ -4122,7 +4369,7 @@ function addHand(x, y, opts) {
   return b;
 }
 
-/* 0턴 — 첫 공격이 빗나간 뒤: 가슴이 베이고, 두개골에 금이 가고, 눈이 타오른다 */
+/* 0턴 — 첫 공격이 빗나간 뒤: 가슴이 베이고, 눈이 타오르고, 초사이언 블루가 올라온다 */
 function pAweIntro() {
   const box = boxIn(18, 12, 38);
   const floorY = box.y + box.h - 9;
@@ -4142,7 +4389,7 @@ function pAweIntro() {
   P.events.push({ t: 1.35, fn: () => { G.awe.cut = 1; G.shake = 10; } });
   P.events.push({
     t: 2.55, fn: () => {
-      G.awe.crack = 0.01; G.awe.eye = 0.01; G.awe.cut = 0;
+      G.awe.eye = 0.01; G.awe.cut = 0;
       G.flash = 1; G.flashCol = '#9fe7ff'; G.shake = 22;
       if (G.sound) AU.sfx('crack');
     }
@@ -4318,7 +4565,7 @@ function pAweWheel() {
       const b = addBullet({
         type: 'blaster', x: 0, y: 0, dx: 0, dy: 0, angle: a0 + Math.PI, state: 'idle', t: 0,
         charge: 0.62, fireT: 0.40, delay: 0.9 + i * 1.6,
-        len: 980, width: 40, scale: 2.05 * 0.55, hitType: 'beam', noHit: true, keep: true, orbit: a0
+        len: 980, width: 40, scale: Math.round(2.05 * 0.68 * 4) / 4, hitType: 'beam', noHit: true, keep: true, orbit: a0
       });
       b.update = (dt) => {
         b.t += dt;
@@ -4326,7 +4573,7 @@ function pAweWheel() {
         b.dx = cx + Math.cos(ang) * (box.w / 2 - 24);
         b.dy = cy + Math.sin(ang) * (box.h / 2 - 24);
         b.angle = ang + Math.PI;
-        const R = 22 * b.scale - 4;
+        const R = (BLASTER_MOUTH_Y - BLASTER_H / 2) * b.scale + 2;
         b.ox = b.dx + Math.cos(b.angle) * R;
         b.oy = b.dy + Math.sin(b.angle) * R;
         if (b.state === 'idle') { if (b.t > b.delay) { b.state = 'charge'; b.t = 0; if (G.sound) AU.sfx('blaster_charge'); } }
@@ -4390,7 +4637,7 @@ function pAweLastWheel() {
       const b = addBullet({
         type: 'blaster', x: 0, y: 0, dx: 0, dy: 0, angle: a0 + Math.PI, state: 'idle', t: 0,
         charge: 0.80, fireT: 0.40, delay: 1.1 + i * 1.35,
-        len: 1000, width: 42, scale: 2.1 * 0.55, hitType: 'beam', noHit: true, keep: true, orbit: a0
+        len: 1000, width: 42, scale: Math.round(2.1 * 0.68 * 4) / 4, hitType: 'beam', noHit: true, keep: true, orbit: a0
       });
       b.update = (dt) => {
         b.t += dt;
@@ -4398,7 +4645,7 @@ function pAweLastWheel() {
         b.dx = cx + Math.cos(ang) * (box.w / 2 - 22);
         b.dy = cy + Math.sin(ang) * (box.h / 2 - 22);
         b.angle = ang + Math.PI;
-        const R = 22 * b.scale - 4;
+        const R = (BLASTER_MOUTH_Y - BLASTER_H / 2) * b.scale + 2;
         b.ox = b.dx + Math.cos(b.angle) * R;
         b.oy = b.dy + Math.sin(b.angle) * R;
         if (b.state === 'idle') { if (b.t > b.delay) { b.state = 'charge'; b.t = 0; if (G.sound) AU.sfx('blaster_charge'); } }
@@ -4508,6 +4755,12 @@ function addCrystal(box, x, side, h, warn) {
 }
 function addKnifeRing(box, opts) {
   opts = opts || {};
+  // 사방에서 조여오는 칼날 링 — 상자 테두리를 따라 안쪽 화살표로 먼저 알린다
+  if (opts.silent !== true) {
+    teleAdd(0.55, [{ k: 'border', pad: 13, inward: true }],
+      () => addKnifeRing(box, Object.assign({}, opts, { silent: true })), 'red');
+    return;
+  }
   const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const n = opts.n || 16;
   const gapA = opts.gapA == null ? 0 : opts.gapA;
@@ -5270,33 +5523,6 @@ function drawAwakenedBoss(s, atk) {
   if (A.ph >= 2) ssbAuraFront(s, A, t);
 
   const X = (v) => s.x + v * s.sc, Y = (v) => s.y + v * s.sc;
-  // 두개골에 번진 금
-  if (A.crack > 0.02) {
-    const crackPath = () => {
-      ctx.beginPath();
-      ctx.moveTo(X(31.5), Y(0.5));
-      ctx.lineTo(X(28), Y(7));
-      ctx.lineTo(X(30), Y(12));
-      ctx.lineTo(X(25.5), Y(18.5));
-      ctx.lineTo(X(27), Y(23));
-      ctx.moveTo(X(28), Y(7));
-      ctx.lineTo(X(22), Y(5));
-      ctx.moveTo(X(30), Y(12));
-      ctx.lineTo(X(34), Y(15));
-    };
-    ctx.save();
-    ctx.lineCap = 'round';
-    crackPath();
-    ctx.strokeStyle = 'rgba(4,6,14,0.95)';
-    ctx.lineWidth = 1.5 * s.sc;
-    ctx.stroke();
-    ctx.globalCompositeOperation = 'lighter';
-    crackPath();
-    ctx.strokeStyle = 'rgba(120,235,255,' + (0.55 * A.crack).toFixed(3) + ')';
-    ctx.lineWidth = 0.6 * s.sc;
-    ctx.stroke();
-    ctx.restore();
-  }
   // 가슴이 베인 상처 (연출 후 서서히 아문다)
   if (A.chest > 0.02) {
     ctx.save();
@@ -5677,6 +5903,14 @@ function drawBlasters() {
     drawBlaster(b);
   }
 }
+/* 공격 예고 — 상자 밖(블래스터 자리)까지 보이도록 클립 없이 따로 그린다 */
+function drawTeles() {
+  if (G.phase !== 'enemy') return;
+  for (const b of G.bullets) {
+    if (b.dead || b.type !== 'tele') continue;
+    drawTeleB(b);
+  }
+}
 
 function drawDialogue() {
   const b = G.box, d = G.dialogue;
@@ -5906,59 +6140,109 @@ function drawBone(b) {
 }
 
 /* --------------------------------------------------- 가스터 블래스터 */
-/* 정면 해골 + 차오르는 시안 에너지, 발사 시 바깥 기운 → 몸통 → 심 3단 빔 */
+/* 원작의 뾰족한 드래곤 해골. 아래턱이 경첩처럼 벌어지며 차오른 에너지가
+   입 안에서 타오르다가 3단 빔으로 터진다. 나타날 때는 짧게 빛을 모아 나타나
+   (화면 밖에서 날아오지 않는다) 어느 방향에서든 해골 전체가 보인다. */
 function drawBlaster(b) {
   const sc = b.scale;
-  const W0 = SPR.blaster.w, H0 = SPR.blaster.h;
+  const W0 = BLASTER_W, H0 = BLASTER_H;
+  const SPLIT = BLASTER_SPLIT;
   const k = b.state === 'fire' ? 1
     : b.state === 'charge' ? Math.min(1, b.t / Math.max(0.001, b.charge))
-      : b.state === 'out' ? 0.4 : 0.12;
+      : b.state === 'out' ? 0.4 : 0.10;
   const flick = 0.9 + 0.1 * Math.sin(G.t * 22 + (b.t || 0) * 7);
+  // 나타나는 중 — 화면 안 그 자리에서 빛을 모아 형태를 드러낸다
+  const inn = b.state === 'in' ? Math.min(1, b.t / 0.34) : 1;
+  const appear = easeOut(inn);
+  const alpha = 0.22 + 0.78 * appear;
+  const grow = 0.84 + 0.16 * appear;
+  // 턱 벌림 — 충전하며 크게 벌어지고 발사 순간 최대
+  const open = b.state === 'fire' ? 1
+    : b.state === 'charge' ? Math.min(1, 0.12 + (b.t / Math.max(0.001, b.charge)) * 0.88)
+      : b.state === 'out' ? 0.3 : 0.0;
+  const my = BLASTER_MOUTH_Y - H0 / 2;                 // 입(발사구) 로컬 y
+  const jawY = -H0 / 2 + SPLIT + open * 11;            // 아래턱 로컬 y
+  const ex1 = BLASTER_EYE.x - W0 / 2, ex2 = (W0 - BLASTER_EYE.x) - W0 / 2;
+  const ey = BLASTER_EYE.y - H0 / 2;
 
   // 몸체 뒤 큰 시안 후광 — 어디서 오는지 한눈에 보이게
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  blobGlow(b.dx, b.dy, (30 + k * 18) * sc * 0.6, 'rgba(80,195,255,' + (0.10 + 0.16 * k).toFixed(2) + ')', 'rgba(0,80,255,0)');
+  blobGlow(b.dx, b.dy, (30 + k * 20) * sc * 0.62 * grow, 'rgba(80,195,255,' + ((0.09 + 0.17 * k) * alpha).toFixed(3) + ')', 'rgba(0,80,255,0)');
+  if (b.state === 'in') {
+    const rr = (16 + (1 - appear) * 40) * sc * 0.7;
+    ctx.strokeStyle = 'rgba(190,245,255,' + (0.55 * (1 - appear)).toFixed(3) + ')';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(b.dx, b.dy, rr, 0, TAU); ctx.stroke();
+  }
   ctx.restore();
+
+  // 빔은 해골 뒤에 깔아 해골 실루엣이 항상 또렷하게 보이게 한다
+  if (b.state === 'fire') drawBlasterBeam(b);
 
   ctx.save();
   ctx.translate(b.dx, b.dy);
-  ctx.rotate(b.angle - Math.PI / 2);   // 주둥이가 쏘는 방향을 향한다
-  const ox = -W0 * sc / 2, oy = -H0 * sc / 2;
-  const my = (H0 * 0.30) * sc;
+  ctx.rotate(b.angle - Math.PI / 2);   // 입이 쏘는 방향을 향한다
+  ctx.scale(grow * sc, grow * sc);
+  ctx.globalAlpha = alpha;
 
-  // 본체 뒤 발광: 주둥이 + 두 눈구멍
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  blobGlow(0, my, (9 + k * 18) * sc * 0.8, 'rgba(200,255,255,' + (0.26 + 0.44 * k).toFixed(2) + ')', 'rgba(0,160,255,0)');
-  for (const ex of [-8.5 * sc, 7.5 * sc]) {
-    const ey = -7 * sc;
-    blobGlow(ex, ey, 6.0 * sc * flick, 'rgba(190,250,255,' + (0.20 + 0.38 * k).toFixed(2) + ')', 'rgba(0,140,255,0)');
-    blobGlow(ex, ey, 2.8 * sc, 'rgba(140,245,255,' + (0.34 + 0.45 * k).toFixed(2) + ')', 'rgba(0,160,255,0)');
-    blobGlow(ex, ey, 1.2 * sc, 'rgba(255,255,255,' + (0.62 + 0.38 * k).toFixed(2) + ')', 'rgba(200,255,255,0)');
+  // 벌어진 입 안쪽 어둠 — 턱이 내려간 만큼 검은 목구멍이 드러난다
+  if (open > 0.02) {
+    ctx.fillStyle = 'rgba(0,0,0,0.96)';
+    ctx.fillRect(-10, my - 9, 20, 7 + open * 9);
   }
-  ctx.restore();
+  // 해골 뒤 어두운 테 — 흰 빔을 등지고도 실루엣이 또렷하게
+  const halo = ctx.createRadialGradient(0, 0, 6, 0, 0, 32);
+  halo.addColorStop(0, 'rgba(0,0,0,0.85)');
+  halo.addColorStop(0.7, 'rgba(0,0,0,0.55)');
+  halo.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath(); ctx.arc(0, 0, 32, 0, TAU); ctx.fill();
 
-  // 본체
-  ctx.drawImage(SPR.blaster.c, 0, 0, W0, H0, ox, oy, W0 * sc, H0 * sc);
+  // 위 해골 + 아래턱
+  ctx.drawImage(SPR.blaster.c, 0, 0, SPR.blaster.w, SPR.blaster.h, -W0 / 2, -H0 / 2, W0, SPLIT);
+  ctx.drawImage(SPR.blasterJaw.c, 0, 0, SPR.blasterJaw.w, SPR.blasterJaw.h,
+    -W0 / 2, jawY, W0, H0 - SPLIT);
 
-  // 입 안에서 차오르는 에너지와 눈구멍 동공
+  // 눈구멍 안의 시안 빛 — 충전·발사 때 타오른다
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const mg = ctx.createRadialGradient(0, my - 2 * sc, 0, 0, my, (7 + 5 * k) * sc);
-  mg.addColorStop(0, 'rgba(240,255,255,' + (0.30 + 0.62 * k).toFixed(2) + ')');
-  mg.addColorStop(0.4, 'rgba(120,240,255,' + (0.18 + 0.48 * k).toFixed(2) + ')');
+  for (const ex of [ex1, ex2]) {
+    blobGlow(ex, ey, (3.0 + 2.0 * k) * sc, 'rgba(140,245,255,' + (0.30 + 0.5 * k).toFixed(3) + ')', 'rgba(0,160,255,0)');
+    blobGlow(ex, ey, 1.5 * sc, 'rgba(255,255,255,' + (0.55 + 0.45 * k).toFixed(3) + ')', 'rgba(200,255,255,0)');
+  }
+  // 입 안에서 차오르는 에너지
+  const rad = (6 + 6 * k) * sc;
+  const mg = ctx.createRadialGradient(0, my, 0, 0, my, rad);
+  mg.addColorStop(0, 'rgba(245,255,255,' + (0.22 + 0.68 * k).toFixed(3) + ')');
+  mg.addColorStop(0.4, 'rgba(120,240,255,' + (0.14 + 0.5 * k).toFixed(3) + ')');
   mg.addColorStop(1, 'rgba(0,120,255,0)');
   ctx.fillStyle = mg;
-  ctx.beginPath(); ctx.arc(0, my, (7 + 5 * k) * sc, 0, TAU); ctx.fill();
-  for (const ex of [-8.5 * sc, 7.5 * sc]) {
-    blobGlow(ex, -7 * sc, 2.1 * sc, 'rgba(150,250,255,' + (0.42 + 0.5 * k).toFixed(2) + ')', 'rgba(0,160,255,0)');
-    blobGlow(ex, -7 * sc, 0.9 * sc, 'rgba(255,255,255,' + (0.7 + 0.3 * k).toFixed(2) + ')', 'rgba(200,255,255,0)');
-  }
+  ctx.beginPath(); ctx.arc(0, my, rad, 0, TAU); ctx.fill();
   ctx.restore();
   ctx.restore();
 
-  if (b.state === 'fire') drawBlasterBeam(b);
+  // 회전 휠의 대기 상태 — 곧 쏜다는 것을 얇은 조준선으로 미리 보여 준다
+  if (b.state === 'idle' && b.delay != null) {
+    const eta = b.delay - b.t;
+    if (eta > 0 && eta < 0.6) {
+      const a = (1 - eta / 0.6);
+      ctx.save();
+      ctx.translate(b.dx, b.dy);
+      ctx.rotate(b.angle);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(170,240,255,' + (0.18 + 0.42 * a).toFixed(3) + ')';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([7, 7]);
+      ctx.lineDashOffset = -(G.t * 40) % 14;
+      ctx.beginPath();
+      ctx.moveTo(12, 0); ctx.lineTo(26 + 70 * a, 0);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+  }
+
 }
 
 function drawBlasterBeam(b) {
@@ -6000,7 +6284,7 @@ function drawBlasterBeam(b) {
   ctx.fillStyle = 'rgba(255,255,255,0.98)';
   ctx.fillRect(0, -w0 * 0.20, L, w0 * 0.40);
   // 주둥이 섬광
-  blobGlow(0, 0, w0 * 1.0, 'rgba(255,255,255,0.95)', 'rgba(120,230,255,0)');
+  blobGlow(0, 0, w0 * 0.55, 'rgba(240,255,255,0.85)', 'rgba(120,230,255,0)');
   ctx.restore();
   ctx.globalCompositeOperation = 'source-over';
 }
@@ -6254,6 +6538,173 @@ function drawBigStarB(b) {
   ctx.restore();
 }
 /* 번개 예고 — 위아래로 흐르는 보랏빛 띠 + 점선 */
+/* ------------------------------------------------ 공격 예고(텔레그래프)
+   실제 탄이 나오기 0.45~0.6초 전에만 그린다. 점선 · 화살표 · 링만 써서
+   화면을 어지르지 않고 '어디서 무엇이 오는지'만 알려 준다. */
+const TELE_COL = {
+  cy: [150, 228, 255], blu: [110, 210, 255], red: [255, 86, 112],
+  pur: [226, 160, 255], grn: [150, 255, 175], yel: [255, 224, 120], white: [240, 248, 255]
+};
+function drawTeleB(b) {
+  const rgb = TELE_COL[b.col] || TELE_COL.cy;
+  const k = Math.min(1, Math.max(0, 1 - b.life / Math.max(0.001, b.dur)));
+  const flick = 0.74 + 0.26 * Math.abs(Math.sin(G.t * 15 + (b.seed || 0)));
+  const A = (0.28 + 0.42 * k) * flick;
+  const col = (x) => 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + Math.max(0, Math.min(1, x)).toFixed(3) + ')';
+  const dash = (sp) => { ctx.setLineDash([8, 7]); ctx.lineDashOffset = -(G.t * 54 + (sp || 0)) % 15; };
+  const head = (x, y, ang, sz, a) => {
+    ctx.fillStyle = col(a);
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(ang) * sz, y + Math.sin(ang) * sz);
+    ctx.lineTo(x + Math.cos(ang + 2.5) * sz, y + Math.sin(ang + 2.5) * sz);
+    ctx.lineTo(x + Math.cos(ang - 2.5) * sz, y + Math.sin(ang - 2.5) * sz);
+    ctx.closePath(); ctx.fill();
+  };
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const s of b.shapes) {
+    if (s.k === 'line') {
+      const dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+      const ang = Math.atan2(dy, dx), len = Math.hypot(dx, dy);
+      if (s.band) {
+        ctx.strokeStyle = col(A * 0.28);
+        ctx.lineWidth = s.band;
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+      }
+      dash(len * 0.3);
+      ctx.strokeStyle = col(A);
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+      ctx.setLineDash([]);
+      if (s.arrow !== false) head(s.x2, s.y2, ang, Math.min(11, 6 + len * 0.04), A * 1.1);
+      // 출발점 표시
+      ctx.fillStyle = col(A * 0.9);
+      ctx.beginPath(); ctx.arc(s.x1, s.y1, 3.0, 0, TAU); ctx.fill();
+    } else if (s.k === 'rect') {
+      ctx.setLineDash([]);
+      ctx.fillStyle = col(A * 0.13);
+      ctx.fillRect(s.x, s.y, s.w, s.h);
+      dash(s.x * 0.7);
+      ctx.strokeStyle = col(A);
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(s.x + 0.5, s.y + 0.5, s.w - 1, s.h - 1);
+      ctx.setLineDash([]);
+      // 모서리 틱
+      ctx.strokeStyle = col(A * 1.1);
+      ctx.lineWidth = 2.4;
+      const t = Math.min(7, Math.max(3, Math.min(s.w, s.h) * 0.35));
+      for (const [cx, cy, sx, sy] of [[s.x, s.y, 1, 1], [s.x + s.w, s.y, -1, 1], [s.x, s.y + s.h, 1, -1], [s.x + s.w, s.y + s.h, -1, -1]]) {
+        ctx.beginPath(); ctx.moveTo(cx + sx * t, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + sy * t); ctx.stroke();
+      }
+    } else if (s.k === 'point') {
+      ctx.setLineDash([]);
+      dash(s.x * 0.4);
+      ctx.strokeStyle = col(A);
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = col(A * 0.8);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r * (0.45 + 0.5 * k), 0, TAU); ctx.stroke();
+      // 가운데 십자
+      ctx.strokeStyle = col(A * 1.2);
+      ctx.lineWidth = 2.2;
+      const c = Math.min(6, s.r * 0.4);
+      ctx.beginPath(); ctx.moveTo(s.x - c, s.y); ctx.lineTo(s.x + c, s.y);
+      ctx.moveTo(s.x, s.y - c); ctx.lineTo(s.x, s.y + c); ctx.stroke();
+    } else if (s.k === 'ray') {
+      const nx = -Math.sin(s.angle), ny = Math.cos(s.angle);
+      const half = (s.w || 44) * 0.5;
+      ctx.setLineDash([]);
+      ctx.strokeStyle = col(A * 0.10);
+      ctx.lineWidth = (s.w || 44) * 0.7;
+      ctx.beginPath(); ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x + Math.cos(s.angle) * s.len, s.y + Math.sin(s.angle) * s.len); ctx.stroke();
+      dash(s.x);
+      ctx.strokeStyle = col(A * 0.85);
+      ctx.lineWidth = 1.8;
+      for (const sg of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(s.x + nx * half * sg, s.y + ny * half * sg);
+        ctx.lineTo(s.x + Math.cos(s.angle) * s.len + nx * half * sg, s.y + Math.sin(s.angle) * s.len + ny * half * sg);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      const ex = s.x + Math.cos(s.angle) * s.len, ey = s.y + Math.sin(s.angle) * s.len;
+      head(ex, ey, s.angle, 10, A * 1.1);
+    } else if (s.k === 'ring') {
+      ctx.setLineDash([]);
+      dash(s.x * 0.3);
+      ctx.strokeStyle = col(A);
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      if (s.inward) {
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * TAU + Math.PI / 8;
+          const x0 = s.x + Math.cos(a) * (s.r + 8), y0 = s.y + Math.sin(a) * (s.r + 8);
+          const x1 = s.x + Math.cos(a) * (s.r - 12), y1 = s.y + Math.sin(a) * (s.r - 12);
+          ctx.strokeStyle = col(A * 0.9);
+          ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+          head(x1, y1, a + Math.PI, 6, A);
+        }
+      }
+    } else if (s.k === 'border') {
+      const bx = G.box.x - s.pad, by = G.box.y - s.pad;
+      const bw = G.box.w + s.pad * 2, bh = G.box.h + s.pad * 2;
+      dash(0);
+      ctx.strokeStyle = col(A * 0.9);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx, by, bw, bh);
+      ctx.setLineDash([]);
+      if (s.inward) {
+        const spots = [[bx + bw * 0.25, by, Math.PI / 2], [bx + bw * 0.75, by, Math.PI / 2],
+          [bx + bw * 0.25, by + bh, -Math.PI / 2], [bx + bw * 0.75, by + bh, -Math.PI / 2],
+          [bx, by + bh * 0.3, 0], [bx, by + bh * 0.7, 0],
+          [bx + bw, by + bh * 0.3, Math.PI], [bx + bw, by + bh * 0.7, Math.PI]];
+        for (const [x, y, a] of spots) {
+          const x1 = x + Math.cos(a) * 14, y1 = y + Math.sin(a) * 14;
+          ctx.strokeStyle = col(A * 0.85);
+          ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x1, y1); ctx.stroke();
+          head(x1, y1, a, 6, A);
+        }
+      }
+    } else if (s.k === 'band') {
+      const dir = s.dir || 1;
+      ctx.setLineDash([]);
+      ctx.fillStyle = col(A * 0.10);
+      ctx.fillRect(Math.min(s.x1, s.x2), s.y, Math.abs(s.x2 - s.x1), s.h);
+      dash(0);
+      ctx.strokeStyle = col(A * 0.8);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(s.x1, s.y); ctx.lineTo(s.x2, s.y);
+      ctx.moveTo(s.x1, s.y + s.h); ctx.lineTo(s.x2, s.y + s.h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (let i = 1; i <= 3; i++) {
+        const x = s.x1 + (s.x2 - s.x1) * (i / 4);
+        head(x, s.y + s.h / 2, dir > 0 ? 0 : Math.PI, 6, A * 0.95);
+      }
+    } else if (s.k === 'gap') {
+      ctx.setLineDash([3, 7]);
+      ctx.strokeStyle = col(A * 0.45);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(s.x1, s.y - s.half); ctx.lineTo(s.x2, s.y - s.half);
+      ctx.moveTo(s.x1, s.y + s.half); ctx.lineTo(s.x2, s.y + s.half);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+  ctx.restore();
+}
+
 function drawWarnB(b) {
   const a = 0.5 + 0.5 * Math.abs(Math.sin(G.t * 14));
   ctx.save();
@@ -6598,6 +7049,30 @@ function drawSoul() {
 /* 단검 — 흰 심이 타오르는 붉은 칼날, 가드·손잡이·폼멜, 날아갈 때 잔상 꼬리 */
 function drawKnifeB(b) {
   const ang = b.ang || 0;
+  // 조준 중 — 날아갈 길을 점선으로 먼저 보여 준다 (단검은 상자 밖에 있어도 길은 보인다)
+  if (b.state === 'aim' && b.a != null) {
+    const fa = 0.26 + 0.34 * Math.abs(Math.sin(G.t * 13));
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(255,96,124,' + fa.toFixed(3) + ')';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([8, 7]);
+    ctx.lineDashOffset = -(G.t * 46) % 15;
+    const L = 260;
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y);
+    ctx.lineTo(b.x + Math.cos(b.a) * L, b.y + Math.sin(b.a) * L);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,150,170,' + (fa * 1.2).toFixed(3) + ')';
+    ctx.beginPath();
+    const hx = b.x + Math.cos(b.a) * L, hy = b.y + Math.sin(b.a) * L;
+    ctx.moveTo(hx + Math.cos(b.a) * 9, hy + Math.sin(b.a) * 9);
+    ctx.lineTo(hx + Math.cos(b.a + 2.5) * 9, hy + Math.sin(b.a + 2.5) * 9);
+    ctx.lineTo(hx + Math.cos(b.a - 2.5) * 9, hy + Math.sin(b.a - 2.5) * 9);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
   if (b.state !== 'aim' && b.vx != null) {
     const sp = Math.hypot(b.vx, b.vy) || 1;
     const ux = b.vx / sp, uy = b.vy / sp;
@@ -7098,6 +7573,25 @@ function drawFleeOverlay() {
 }
 
 /* --------------------------------------------------------- 배틀 전체 */
+/* 검증 전용 — 스프라이트 하나를 화면 가득 크게 그려 모양을 본다 */
+function drawSpriteProbe() {
+  ctx.fillStyle = '#05060a';
+  ctx.fillRect(0, 0, W, H);
+  ctx.imageSmoothingEnabled = false;
+  const sc = G.probeScale || 5;
+  const s = SPR[G.probeSprite];
+  if (!s) { txt('no sprite ' + G.probeSprite, W / 2, H / 2, 14, '#f66', { align: 'center' }); return; }
+  const w = s.w * sc, h = s.h * sc;
+  const x0 = (W - w) / 2, y0 = Math.max(10, (H - h) / 2 - 40);
+  ctx.drawImage(s.c, 0, 0, s.w, s.h, x0, y0, w, h);
+  if (G.probeSprite === 'blaster' && SPR.blasterJaw) {
+    const j = SPR.blasterJaw;
+    const jw = j.w * sc, jh = j.h * sc;
+    ctx.drawImage(j.c, 0, 0, j.w, j.h, (W - jw) / 2, y0 + h + 24, jw, jh);
+  }
+  txt(G.probeSprite + '  ' + s.w + 'x' + s.h, W / 2, H - 24, 11, 'rgba(255,255,255,0.6)', { align: 'center' });
+}
+
 function drawBattle() {
   const b = G.box;
   ctx.save();
@@ -7115,11 +7609,13 @@ function drawBattle() {
   ctx.fillStyle = 'rgba(0,0,0,0.9)';
   ctx.fillRect(0, sy, W, 40);
   drawStats();
-  // 블래스터는 보스 뒤에 — 보스가 앞에 서 있는 원작 구도
-  drawBlasters();
-  drawBoss();
-  drawBubble();
+  // 상자 테두리 → 예고 → 블래스터 → 보스 순서. 테두리가 해골을 가르지 않는다.
   drawBoxBorder();
+  // 보스 → 예고 → 블래스터 순서. 블래스터 해골이 보스에 가리지 않고 항상 온전히 보인다.
+  drawBoss();
+  drawTeles();
+  drawBlasters();
+  drawBubble();
   if (G.phase === 'menu' || G.phase === 'sub' || G.phase === 'dialog') {
     drawMenuOrSub();
   }
@@ -7243,6 +7739,7 @@ function drawTitle() {
   ctx.globalAlpha = 1;
 
   txt('FAN  MADE  ·  UNDERTALE  BY  TOBY  FOX', TCX, 812, 8, 'rgba(255,255,255,0.28)', { align: 'center' });
+  txt(BUILD_TAG, W - 8, 830, 8, 'rgba(255,255,255,0.22)', { align: 'right' });
 }
 function drawBossCard(idx, y, id) {
   const B = BOSSES[id];
@@ -7414,6 +7911,7 @@ function updateFx(dt) {
 function draw() {
   ctx.setTransform(cvs.width / W, 0, 0, cvs.height / H, 0, 0);
   ctx.imageSmoothingEnabled = false;
+  if (G.probeSprite) { drawSpriteProbe(); return; }
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
   UI.rects.length = 0;
@@ -7869,12 +8367,29 @@ function frame(ts) {
 }
 document.addEventListener('visibilitychange', () => {
   lastT = 0;
-  // 앱을 벗어나면 소리도 멈춘다 — 백그라운드 재생 금지
+  // 앱을 벗어나면 소리도 즉시 멈춘다 (스케줄러·지연 타이머 취소 + master 음소거 + suspend)
   if (document.hidden) AU.pause();
-  else AU.resumeAudio();
+  else restoreAudio();
 });
 window.addEventListener('pagehide', () => { AU.pause(); });
-window.addEventListener('pageshow', () => { lastT = 0; AU.resumeAudio(); });
+window.addEventListener('pageshow', () => { lastT = 0; restoreAudio(); });
+// WebView/모바일 — 탭 숨김 이벤트가 와도 창 포커스만 잃는 경우가 있어 같이 잠근다
+window.addEventListener('blur', () => { AU.pause(); });
+document.addEventListener('freeze', () => { AU.pause(); });
+window.addEventListener('focus', () => { lastT = 0; restoreAudio(); });
+/* 돌아왔을 때 — 화면이 보이고 포커스가 있을 때만 소리를 되살린다.
+   포커스 없이 돌아온 경우(다른 앱 위·알림 창 등)는 다음 조작까지 조용히 둔다. */
+function restoreAudio() {
+  if (document.hidden) return;
+  if (document.hasFocus && !document.hasFocus()) return;
+  AU.resumeAudio();
+}
+function resumeOnInput() {
+  if (document.hidden) return;
+  AU.resumeAudio();
+}
+window.addEventListener('pointerdown', resumeOnInput, { passive: true });
+window.addEventListener('keydown', resumeOnInput);
 
 /* ------------------------------------------------------------ 부팅 */
 resize();
@@ -7912,6 +8427,7 @@ window.__ut = {
   peak() { return AU.peak; },
   spectrum() { return AU.spectrum(); },
   resetPeak() { AU.resetPeak(); },
+  AU,
   errors() { return ERRORS.concat(AU.errors); },
   audioTest() {
     AU.unlock();
@@ -7937,11 +8453,46 @@ window.__ut = {
   blasterTest(angle, x, y, sc) {
     return addBlaster({ box: G.box, angle: angle == null ? Math.PI / 2 : angle, x, y, scale: sc || 2.35, charge: 0.9, fireT: 0.8 });
   },
+  /* 검증용 — 예고 없이 지정 방향의 상자 테두리에 블래스터를 세우고 바로 쏘게 한다 */
+  probeBlaster(ang, x, y, sc) {
+    const box = G.box;
+    const d = Math.min(box.w, box.h) / 2 + 40;
+    const cx = x == null ? box.x + box.w / 2 - Math.cos(ang) * d : x;
+    const cy = y == null ? box.y + box.h / 2 - Math.sin(ang) * d : y;
+    return addBlaster({ box, angle: ang, x: cx, y: cy, charge: 0.5, fireT: 2.0, width: 40, scale: sc || 2.15, warn: false });
+  },
   choose(i) { chooseMain(i); },
   endTurn() { endEnemyTurn(); },
   sub(kind) { openSub(kind); },
   flee() { askFlee(); },
   LAY,
+  spriteProbe(name, sc) { G.probeSprite = name; G.probeScale = sc || 5; },
+  /* 검증용 — 예고(텔레그래프)만 확인하기 위해 공격 하나를 직접 부른다 */
+  probeTele(kind) {
+    const box = G.box;
+    const mid = box.y + box.h / 2;
+    const floor = box.y + box.h - 9;
+    G.bullets.length = 0;
+    if (kind === 'boneWall') addBoneWall(box, mid, 200, 46);
+    else if (kind === 'bones') {
+      addBone({ x: box.x - 24, y: floor - 34, w: 9, h: 34, vx: 200, life: 2 });
+      addBone({ x: box.x + box.w * 0.6, y: box.y - 40, w: 9, h: 40, vy: 300, life: 2 });
+      addBone({ x: box.x + box.w * 0.3, y: box.y + 40, w: 60, h: 9, kind: 'h', vx: 210, life: 2 });
+    } else if (kind === 'rise') addRiseBone(box.x + box.w * 0.35, floor + 9, 40, false, 0.7);
+    else if (kind === 'blaster') addAweBlaster(box, 'L');
+    else if (kind === 'knife') addCharaKnife(box, { side: 0, spd: 240, aim: 0.5 });
+    else if (kind === 'ring') addKnifeRing(box, { n: 16, gapA: 0, gapW: 1.3, spd: 100 });
+    else if (kind === 'saber') addSaber(1, box);
+    else if (kind === 'star') addBigStar(box.x + box.w * 0.5, box.y + 20, box);
+    else if (kind === 'vine') addVine({ x: box.x + 60, y: box.y - 10, w: 26, h: 90, vy: 150, life: 3 });
+    else if (kind === 'flame') addFlame(box);
+    else if (kind === 'pillar') {
+      addCrystal(box, box.x + box.w * 0.25, 1, box.h * 0.8, 0.62);
+      addCrystal(box, box.x + box.w * 0.72, 1, box.h * 0.7, 0.62);
+      addCharaKnife(box, { side: 1, spd: 240, aim: 0.5 });
+    }
+    return G.bullets.map(b => b.type);
+  },
   title() { toTitle(); },
   god(v) { G.god = v !== false; },
   bot(v) { G.bot = v !== false; },
