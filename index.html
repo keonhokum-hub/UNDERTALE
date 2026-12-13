@@ -1681,6 +1681,8 @@ function computeLayout() {
   LAY.tips = { y: 632 };
   // 배틀 상단 왼쪽의 상시 '도망' 버튼
   LAY.flee = { x: Math.round(boxX - 4), y: 4, w: Math.round(76 * ui), h: Math.round(27 * ui) };
+  // 메뉴/선택창에서는 하단 버튼과 겹치지 않는 오른쪽 아래에 X를 둔다
+  LAY.xb2 = { cx: Math.round(boxX + boxW - 40 * ui), cy: Math.round(H - 46 * ui), r: Math.round(30 * ui) };
   LAY.ready = true;
   // 타이틀 등 배틀 밖 화면은 새 배치를 바로 반영
   if (typeof G !== 'undefined' && G.box && G.scene !== 'battle') {
@@ -7002,8 +7004,11 @@ function drawControls() {
 }
 
 /* 가상 X 버튼 — 서브메뉴·대사·대기 어느 단계에서도 보이고 '취소/뒤로'로 동작한다 */
+function xAnchor() {
+  return (G.phase === 'enemy' || G.phase === 'fightresult') ? LAY.xb : LAY.xb2;
+}
 function drawXButton() {
-  const xb = LAY.xb;
+  const xb = xAnchor();
   const hot = G.phase === 'sub';
   ctx.fillStyle = hot ? 'rgba(255,255,0,0.12)' : 'rgba(255,255,255,0.05)';
   ctx.beginPath(); ctx.arc(xb.cx, xb.cy, xb.r, 0, TAU); ctx.fill();
@@ -7608,7 +7613,7 @@ cvs.addEventListener('pointerdown', (e) => {
       const fid = hitUI(p.x, p.y);
       if (fid === 'flee_yes') { fleeBattle(); return; }
       if (fid === 'flee_no') { cancelFlee(); return; }
-      if (inCircle(p, LAY.xb, LAY.xb.r + 14)) { cancelFlee(); return; }
+      if (inCircle(p, LAY.xb, LAY.xb.r + 14) || inCircle(p, LAY.xb2, LAY.xb2.r + 14)) { cancelFlee(); return; }
       return;
     }
     // 상단 '도망' 버튼 — 어느 단계에서든 가장 먼저 받는다
@@ -7617,7 +7622,7 @@ cvs.addEventListener('pointerdown', (e) => {
       askFlee(); return;
     }
     // 가상 X 버튼 — 모든 단계에서 '취소/뒤로'
-    if (inCircle(p, LAY.xb, LAY.xb.r + 14)) { cancelAction(); return; }
+    if (inCircle(p, LAY.xb, LAY.xb.r + 14) || inCircle(p, LAY.xb2, LAY.xb2.r + 14)) { cancelAction(); return; }
     if (G.phase === 'enemy' || G.phase === 'fightresult') {
       // D-패드 판정을 넉넉하게 — 원 밖으로 살짝 벗어나도 드래그로 이어진다
       if (inCircle(p, LAY.pad, LAY.pad.r + 26)) {
