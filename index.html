@@ -46,7 +46,30 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v6.4 · 2026-12-19';
+const BUILD_TAG = 'v6.5 · 2026-12-19';
+
+/* ------------------------------------------------------------------
+   v6.5 — 난이도: normal(일반) / hardcore(하드코어)
+   · 기본값은 'normal' (처음 열어도 환영하듯 쉽게!)
+   · 선택은 localStorage 에 남는다.
+   · hardcore 는 v6.4 와 같은 경험(억까/불가능 겹침만 수정)
+   ------------------------------------------------------------------ */
+const DIFF_KEY = 'ut_difficulty_v1';
+function loadDifficulty() {
+  try { return localStorage.getItem(DIFF_KEY) === 'hardcore' ? 'hardcore' : 'normal'; }
+  catch (e) { return 'normal'; }
+}
+let DIFFICULTY = loadDifficulty();
+function isNormal() { return DIFFICULTY !== 'hardcore'; }
+function setDifficulty(v) {
+  DIFFICULTY = v === 'hardcore' ? 'hardcore' : 'normal';
+  try { localStorage.setItem(DIFF_KEY, DIFFICULTY); } catch (e) { /* 저장 불가 환경 무시 */ }
+}
+/* 모드별 값 고르기 — 하드코어는 v6.4 값 그대로, 일반은 완화값 */
+function modeVal(hardcore, normal) { return isNormal() ? normal : hardcore; }
+/* 일반 모드: 탄 속도 ~0.82배 / 틈·간격 넓히기 */
+function spdMul() { return isNormal() ? 0.82 : 1; }
+function gapMul() { return isNormal() ? 1.35 : 1; }
 const ERRORS = [];
 window.addEventListener('error', (e) => { ERRORS.push('ERR ' + (e.message || e.error)); });
 window.addEventListener('unhandledrejection', (e) => { ERRORS.push('REJ ' + (e.reason && e.reason.message || e.reason)); });
@@ -3108,6 +3131,19 @@ const BOSSES = {
   }
 };
 
+/* ------------------------------------------------------- v6.5 난이도별 보스 HP
+   일반 모드는 v6.4 보스 HP 의 0.55~0.65배 (샌즈 계열은 HP 1 그대로 — 턴 수로 완화) */
+const NORMAL_BOSS_HP = {
+  sans: 1, awakened: 1, asriel: Infinity,
+  papyrus: 24, muffet: 520, flowey: 60, chara: 144,
+  undyne: 756, undying: 1080, mettaton: 1680, dragon: 1600
+};
+function bossHpFor(id, base) {
+  if (!isNormal()) return base;
+  const v = NORMAL_BOSS_HP[id];
+  return v == null ? base : v;
+}
+
 /* ------------------------------------------------------------ 대사 */
 function say(pages, onDone) {
   if (typeof pages === 'string') pages = [pages];
@@ -3176,7 +3212,9 @@ function startBattle(bossId, practice) {
   G.player.maxhp = practice ? B.hp * 2 : B.hp;
   G.player.hp = G.player.maxhp;
   G.items = B.items.map(it => ({ ...it, count: 1 }));
-  G.boss.hp = B.bossHp; G.boss.maxhp = B.bossHp;
+  // v6.5 — 일반 모드 보스 HP 완화 (하드코어는 v6.4 그대로)
+  const bhp = bossHpFor(bossId, B.bossHp);
+  G.boss.hp = bhp; G.boss.maxhp = bhp;
   G.boss.dead = false; G.boss.tired = false;
   setBox(LAY.box);
   G.box.x = LAY.box.x; G.box.y = LAY.box.y; G.box.w = LAY.box.w; G.box.h = LAY.box.h;
@@ -3672,7 +3710,7 @@ function triggerDodge() {
 function showMissHint(text, dur) {
   G.missHint = { text, t: 0, dur: dur == null ? 2.6 : dur };
 }
-function sansDodgeTotal() { return G.bossId === 'awakened' ? 10 : 8; }
+function sansDodgeTotal() { return G.bossId === 'awakened' ? modeVal(10, 7) : modeVal(8, 6); }
 function sansTurnsLeft() { return Math.max(0, sansDodgeTotal() - (G.turn + 1)); }
 function dodgeOffset() {
   if (!(G.dodgeT > 0)) return 0;
@@ -3863,7 +3901,8 @@ function endEnemyTurn() {
   G.bullets.length = 0;
   G.turn++;
   if (G.bossId === 'sans') {
-    if (G.turn >= 8) {
+    // v6.5 — 지칠 때까지: 하드코어 8턴 / 일반 6턴
+    if (G.turn >= modeVal(8, 6)) {
       G.finale = true;
       G.boss.tired = true;
       G.phase = 'dialog';
@@ -3892,7 +3931,8 @@ function endEnemyTurn() {
       return;
     }
   } else if (G.bossId === 'awakened') {
-    if (G.turn >= 10 && !G.awe.tired) {
+    // v6.5 — 지칠 때까지: 하드코어 10턴 / 일반 7턴
+    if (G.turn >= modeVal(10, 7) && !G.awe.tired) {
       G.awe.tired = true; G.boss.tired = true; G.awe.fake = 0;
       G.phase = 'dialog';
       setBox(LAY.box);
@@ -3932,13 +3972,17 @@ function endEnemyTurn() {
    · 용(Dragon King)을 뺀 보스: v6.3 ×1.6의 약 0.675배 → ×1.08 (반올림)
    · 피격 무적: 드래곤 킹 0.65초 · 나머지 0.75초 (겹치는 콤보에 한 프레임에 녹지 않게) */
 function v64DmgScale(n) { return Math.max(1, Math.round(n * 1.08)); }
+/* v6.5 — 일반 모드 피해량: v6.4 값의 0.62배 (예: 드래곤 브레스 16→10 · 피어스 13→8 · 아이스 10/20→6/12) */
+function v65DmgScale(n) { return isNormal() ? Math.max(1, Math.round(n * 0.62)) : n; }
 function hurtPlayer(n, kind, status) {
   if (G.player.hp <= 0) return false;
   if (G.god) return false;
   if (G.invuln > 0) return false;
   if (G.bossId !== 'dragon' && kind !== 'kr' && kind !== 'sans') n = v64DmgScale(n);
-  // v6.4 — 피격 무적: 드래곤 0.34 → 0.65초, 비(非)드래곤 0.40 → 0.75초
-  G.invuln = kind === 'kr' ? 0.18 : (G.bossId === 'dragon' ? 0.65 : 0.75);
+  if (kind !== 'kr') n = v65DmgScale(n);
+  // v6.4 — 피격 무적: 드래곤 0.65초, 비(非)드래곤 0.75초
+  // v6.5 일반 — 드래곤 0.95초, 비(非)드래곤 1.05초 (하드코어는 v6.4 그대로)
+  G.invuln = kind === 'kr' ? 0.18 : (G.bossId === 'dragon' ? modeVal(0.65, 0.95) : modeVal(0.75, 1.05));
   G.player.hp = Math.max(0, G.player.hp - n);
   G.statsAnim.flash = 1;
   G.shake = Math.max(G.shake, 5);
@@ -3956,8 +4000,9 @@ function applySansHit() {
   // v4 — 적 턴(탄막) 밖에서는 절대 피해가 들어오지 않는다
   if (G.phase !== 'enemy') return;
   // v6.4 — 카르마 누적 완화 (샌즈 18→12·상한 60→40, 각성 8→5·상한 34→22)
-  const krGain = G.bossId === 'awakened' ? 5 : 12;
-  const krCap = G.bossId === 'awakened' ? 22 : 40;
+  // v6.5 일반 — 샌즈 12→6·상한 40→20, 각성 5→3·상한 22→12
+  const krGain = G.bossId === 'awakened' ? modeVal(5, 3) : modeVal(12, 6);
+  const krCap = G.bossId === 'awakened' ? modeVal(22, 12) : modeVal(40, 20);
   G.kr = Math.min(krCap, G.kr + krGain);
   hurtPlayer(1, 'sans');
   if (G.sound) AU.sfx('kr');
@@ -4413,7 +4458,14 @@ function beamHit(b, s) {
   return along > 4 && along < b.len && perp < b.width * 0.5 + 5;
 }
 
-function addBullet(o) { o.dead = false; G.bullets.push(o); return o; }
+function addBullet(o) {
+  // v6.5 — 일반 모드: 모든 탄의 이동 속도(vx·vy)를 0.82배로 살짝 느리게
+  if (isNormal()) {
+    if (typeof o.vx === 'number' && o.vx) o.vx *= 0.82;
+    if (typeof o.vy === 'number' && o.vy) o.vy *= 0.82;
+  }
+  o.dead = false; G.bullets.push(o); return o;
+}
 
 /* =====================================================================
    v5 LOGIC — 초록 영혼(방패) · 노랑 영혼(슈터) · 메타톤 EX 시청률
@@ -4782,7 +4834,8 @@ function pressFrozenX() {
   if (G.sound) AU.sfx('crack');
   if (s.frozen.hits >= s.frozen.need) {
     soulUnfreeze();
-    G.invuln = Math.max(G.invuln, G.bossId === 'dragon' ? 0.60 : 0.55);
+    // v6.5 — 빙결 해제 직후 무적: 하드코어 0.60초 / 일반 0.85초
+    G.invuln = Math.max(G.invuln, G.bossId === 'dragon' ? modeVal(0.60, 0.85) : 0.55);
     addFx('빙결 해제!', s.x, s.y - 24, '#ffffff', 1.0);
     G.shake = Math.max(G.shake, 5);
     if (G.sound) AU.sfx('shatter');
@@ -5140,18 +5193,20 @@ function addRiseBone(x, floorY, h, blue, hold, silent) {
 }
 function addBoneWall(box, gapY, vx, gap, silent) {
   gap = gap || 34;
-  const topH = (gapY - gap) - box.y;
-  const botY = gapY + gap;
+  // v6.5 — 일반 모드: 뼈벽 틈을 1.35배 넓게 (예고→본체 재호출 때 두 번 곱해지지 않게 원본 gap 은 그대로 넘긴다)
+  const g2 = isNormal() ? Math.round(gap * 1.35) : gap;
+  const topH = (gapY - g2) - box.y;
+  const botY = gapY + g2;
   const botH = (box.y + box.h) - botY;
   const x0 = vx > 0 ? box.x - 26 : box.x + box.w + 18;
-  const life = (box.w + 60) / Math.abs(vx);
+  const life = (box.w + 60) / (Math.abs(vx) * spdMul()) + 0.05;
   // 좌우에서 밀려오는 뼈벽 — 지나갈 틈(안전한 줄)까지 같이 표시한다
   if (silent !== true) {
     const dir = vx > 0 ? 1 : -1;
     const shapes = [
       topH > 2 ? { k: 'band', x1: box.x + 2, x2: box.x + box.w - 2, y: box.y + 1, h: topH, dir } : null,
       botH > 2 ? { k: 'band', x1: box.x + 2, x2: box.x + box.w - 2, y: botY, h: botH, dir } : null,
-      { k: 'gap', x1: box.x + 2, x2: box.x + box.w - 2, y: gapY, half: gap }
+      { k: 'gap', x1: box.x + 2, x2: box.x + box.w - 2, y: gapY, half: g2 }
     ].filter(Boolean);
     teleAdd(0.52, shapes, () => addBoneWall(box, gapY, vx, gap, true), 'cy');
     return;
@@ -5159,19 +5214,31 @@ function addBoneWall(box, gapY, vx, gap, silent) {
   if (topH > 2) addBone({ x: x0, y: box.y, w: 10, h: topH, vx, life, tele: false });
   if (botH > 2) addBone({ x: x0, y: botY, w: 10, h: botH, vx, life, tele: false });
 }
+/* v6.5 — 샌즈·각성 샌즈 블래스터의 최소 충전 시간 (실제 충전 = charge×0.88)
+   하드코어 ≥ 0.75초, 일반 ≥ 0.95초 — 예고(0.5초)·등장(0.34초)은 그 앞에 더해진다 */
+function v65BlasterCharge(v) {
+  const t = (v == null ? 1.0 : v) * 0.88;
+  if (G.bossId === 'sans' || G.bossId === 'awakened') {
+    const need = modeVal(0.75, 0.95);
+    if (t < need) return need;
+  }
+  return t;
+}
+/* 바퀴형 블래스터(자체 charge 값을 직접 쓰는 탄)용 최소 충전 */
+function sansWheelCharge(v) { return Math.max(v, modeVal(0.75, 0.95)); }
 function addBlaster(o) {
   const box = o.box || G.box;
   const a = o.angle || 0;
   // 도트가 고르게 보이도록 0.25 단위로 맞춘다
   const scale = Math.round((o.scale || 2.35) * 0.75 * 4) / 4;
   let cx = o.x, cy = o.y;
-  if (cx == null) {
+  if (cx == null || cy == null) {
     const dx = Math.cos(a), dy = Math.sin(a);
     const tx = Math.abs(dx) > 0.001 ? (box.w / 2) / Math.abs(dx) : 1e9;
     const ty = Math.abs(dy) > 0.001 ? (box.h / 2) / Math.abs(dy) : 1e9;
     const t = Math.min(tx, ty) + 58;
-    cx = box.x + box.w / 2 - dx * t;
-    cy = box.y + box.h / 2 - dy * t;
+    if (cx == null) cx = box.x + box.w / 2 - dx * t;
+    if (cy == null) cy = box.y + box.h / 2 - dy * t;
   }
   // 화면 안에 해골 전체가 들어오도록 — 상자 테두리에 살짝 걸치되 잘리지 않는다
   const e = blasterExtent(scale, a);
@@ -5191,7 +5258,7 @@ function addBlaster(o) {
   }
   const b = addBullet({
     type: 'blaster', x: cx, y: cy, dx: cx, dy: cy, w: 40, h: 40, angle: a,
-    state: 'in', t: 0, charge: (o.charge == null ? 1.0 : o.charge) * 0.88,
+    state: 'in', t: 0, charge: v65BlasterCharge(o.charge == null ? 1.0 : o.charge),
     fireT: (o.fireT == null ? 0.42 : o.fireT) * 1.15, len: o.len || 900,
     width: Math.round((o.width || 46) * 1.22), scale, hitType: 'beam', noHit: true, keep: true
   });
@@ -5332,14 +5399,14 @@ function pSansOpen() {
   P.events.push({ t: 2.6, fn: () => { addBone({ x: box.x + box.w * 0.3, y: box.y - 40, w: 9, h: 40, vy: 320, life: 2.2 }); } });
   P.events.push({ t: 2.9, fn: () => { addBone({ x: box.x + box.w * 0.72, y: box.y - 40, w: 9, h: 40, vy: 320, life: 2.2 }); } });
   P.events.push({ t: 4.6, fn: () => { addBone({ x: box.x + box.w * 0.5, y: box.y - 40, w: 9, h: 40, vy: 320, life: 2.2 }); } });
-  // 첫 블래스터
+  // 첫 블래스터 — v6.5: 파란 하트 점프 궤도(바닥 106px 위)보다 위의 안전 차선에서 수평으로 지나간다
   P.events.push({
     t: 4.4, fn: () => {
-      addBlaster({ box, angle: Math.PI, charge: 0.95, fireT: 0.5, y: box.y + box.h * 0.55, x: box.x + box.w + 52 });
+      addBlaster({ box, angle: Math.PI, charge: 0.95, fireT: 0.5, y: box.y + 34, x: box.x + box.w + 52 });
     }
   });
   P.events.push({ t: 5.8, fn: () => { for (let i = 0; i < 4; i++) addRiseBone(box.x + 36 + i * 42, floorY + 9, 32, false, 0.7); } });
-  P.events.push({ t: 7.2, fn: () => addBlaster({ box, angle: 0, charge: 0.8, fireT: 0.45 }) });
+  P.events.push({ t: 7.2, fn: () => addBlaster({ box, angle: 0, charge: 0.8, fireT: 0.45, y: box.y + 34 }) });
   return P;
 }
 
@@ -5417,7 +5484,9 @@ function pSansBlaster() {
   for (let i = 0; i < 5; i++) {
     P.events.push({
       t: 2.0 + i * 2.3, fn: () => {
-        addBoneWall(box, box.y + box.h * (0.3 + Math.random() * 0.4), i % 2 ? 195 : -195, 36);
+        // v6.5 — 틈을 중심 수평선(블래스터 빔이 지나는 자리)에서 멀리 떨어진 위·아래 띠로만 고른다
+        const band = Math.random() < 0.5 ? (0.18 + Math.random() * 0.10) : (0.72 + Math.random() * 0.10);
+        addBoneWall(box, box.y + box.h * band, i % 2 ? 195 : -195, 36);
       }
     });
   }
@@ -5454,8 +5523,9 @@ function pSansSlam() {
       t: 2.2 + i * 1.7, fn: () => { addBone({ x: box.x + box.w - 10, y: box.y + 20 + i * 14, w: 50, h: 9, kind: 'h', vx: -255, life: 1.6, blue: i % 2 === 0 }); }
     });
   }
-  P.events.push({ t: 8.4, fn: () => addBlaster({ box, angle: Math.PI, charge: 0.7, fireT: 0.4 }) });
-  P.events.push({ t: 10.2, fn: () => addBlaster({ box, angle: 0, charge: 0.65, fireT: 0.4 }) });
+  // v6.5 — 파란 하트 점프 궤도와 겹치지 않는 위쪽 차선에서 수평 빔 (바닥 뼈를 넘을 때 빔에 걸리는 억까 제거)
+  P.events.push({ t: 8.4, fn: () => addBlaster({ box, angle: Math.PI, charge: 0.7, fireT: 0.4, y: box.y + 34 }) });
+  P.events.push({ t: 10.2, fn: () => addBlaster({ box, angle: 0, charge: 0.65, fireT: 0.4, y: box.y + 34 }) });
   return P;
 }
 
@@ -5471,7 +5541,7 @@ function pSansFinal() {
       const a = (i / 4) * TAU;
       const b = addBullet({
         type: 'blaster', x: 0, y: 0, dx: 0, dy: 0, angle: a + Math.PI, state: 'idle', t: 0,
-        charge: 0.7, fireT: 0.42, delay: 1.2 + i * 1.9,
+        charge: sansWheelCharge(0.7), fireT: 0.42, delay: 1.2 + i * 1.9,
         len: 980, width: 48, scale: Math.round(2.1 * 0.68 * 4) / 4, hitType: 'beam', noHit: true, keep: true, orbit: a, wheel: true
       });
       b.update = (dt) => {
@@ -5497,7 +5567,9 @@ function pSansFinal() {
   for (let i = 0; i < 8; i++) {
     P.events.push({
       t: 1.2 + i * 1.7, fn: () => {
-        const gapY = box.y + box.h * (0.3 + Math.random() * 0.4);
+        // v6.5 — 회전 블래스터 빔이 중심을 지나므로, 뼈벽 틈은 중심에서 위·아래로 충분히 떨어진 띠에서만 고른다
+        const band = Math.random() < 0.5 ? (0.18 + Math.random() * 0.10) : (0.72 + Math.random() * 0.10);
+        const gapY = box.y + box.h * band;
         addBoneWall(box, gapY, i % 2 ? 205 : -205, 34);
       }
     });
@@ -5694,6 +5766,8 @@ function pMuffetMix() {
    ===================================================================== */
 function addV63Layers(bossId, P, turn) {
   if (!P || !P.box || !P.dur) return;
+  // v6.5 — 일반 모드는 보조 위험층(억까 콤보)을 끈다: 단일하고 깔끔한 공격 파도만
+  if (isNormal()) return;
   const box = P.box, dur = P.dur;
   if (P.name === 'aweintro' || P.name === 'pspecial' || dur < 4.2) return;
   const push = (t, fn) => { if (t > 0.45 && t < dur - 0.5) P.events.push({ t, fn }); };
@@ -5721,21 +5795,27 @@ function addV63Layers(bossId, P, turn) {
       for (let t = 1.1; t < dur - 0.8; t += 1.05) push(t, () => addBone({ x: box.x - 26, y: floorY - 34, w: 10, h: 34, vx: 242, life: 2.2 }));
       for (let t = 1.8; t < dur - 0.8; t += 1.85) push(t, () => { const x = clamp(G.soul.x + rnd(-24, 24), box.x + 26, box.x + box.w - 26); addRiseBone(x, floorY + 9, 34, false, 0.55); });
       let k = 0;
-      for (let t = 2.8; t < dur - 1.0; t += 2.6) { const sd = (k++ % 2) ? 'L' : 'R'; push(t, () => addAweBlaster(box, sd, { charge: 0.8, width: 42, aim: false })); }
+      // v6.5 — 파란 하트는 점프로 바닥 뼈를 넘어야 한다. 엄호 블래스터는 항상 점프 궤도보다 위의
+      //  안전 차선(y = box.y + 34)만 수평으로 지나가게 해서 '점프 중 빔 피격' 억까를 없앤다.
+      const laneY = box.y + 34;
+      for (let t = 2.8; t < dur - 1.0; t += 2.6) { const sd = (k++ % 2) ? 'L' : 'R'; push(t, () => addAweBlaster(box, sd, { charge: 0.8, width: 42, aim: false, y: laneY })); }
     } else if (kind === 'red') {
       const sides = ['L', 'R', 'T', 'B'];
       const heavy = (P.name === 'final' || P.name === 'awewheel' || P.name === 'awelast');
       let k = 0;
       for (let t = 1.4; t < dur - 0.9; t += (bossId === 'awakened' ? (heavy ? 2.0 : 1.6) : (heavy ? 2.4 : 2.0))) {
-        const sd = sides[k++ % 4];
+        const sd = sides[k % 4];
         if (bossId === 'awakened') push(t, () => addAweBlaster(box, sd, { charge: 0.76, width: 42, aim: true }));
-        else push(t, () => addBlaster({ box, angle: sd === 'L' ? 0 : sd === 'R' ? Math.PI : sd === 'T' ? Math.PI / 2 : -Math.PI / 2, charge: 0.9, fireT: 0.46, width: 46 }));
+        else {
+          // v6.5 — 샌즈 원판 뼈벽의 가로 틈을 빔이 통째로 덮지 못하도록, 레이어 블래스터는 비스듬한 각도로 쏜다
+          const base = sd === 'L' ? 0 : sd === 'R' ? Math.PI : sd === 'T' ? Math.PI / 2 : -Math.PI / 2;
+          const tilt = (k % 2 ? 0.5 : -0.5);
+          push(t, () => addBlaster({ box, angle: base + tilt, charge: 0.9, fireT: 0.46, width: 46 }));
+        }
+        k++;
       }
-      let w = 0;
-      for (let t = 2.0; t < dur - 0.9; t += 2.35) {
-        const flip = w++ % 2;
-        push(t, () => { const gapY = G.box.y + G.box.h * (0.28 + 0.44 * Math.abs(Math.sin(t * 1.3 + 0.7))); addBoneWall(G.box, gapY, flip ? 218 : -218, bossId === 'awakened' ? 48 : 40); });
-      }
+      // v6.5 — 레이어 뼈벽 제거: 샌즈·각성 샌즈의 빨간 턴은 이미 자기 뼈벽이 있고(교차·블래스터·최후 등),
+      //  레이어 뼈벽까지 겹치면 서로 다른 높이의 틈이 0.1~0.3초 간격으로 지나가며 탈출구를 봉쇄했다.
       if (bossId === 'awakened') {
         for (let t = 2.2; t < dur - 1.5; t += 3.0) push(t, () => { const s = G.soul; addHand(clamp(s.x + rnd(-30, 30), G.box.x + 30, G.box.x + G.box.w - 30), clamp(s.y + rnd(-26, 26), G.box.y + 30, G.box.y + G.box.h - 30), { warn: 1.0, r: 32, sc: 1.85 }); });
       }
@@ -6354,7 +6434,7 @@ function addAweBlaster(box, side, opts) {
   const aim = opts.aim !== false;
   let x, y, ang;
   if (side === 'L' || side === 'R') {
-    const ty = aim ? s.y + rnd(-34, 34) : box.y + box.h * rnd(0.25, 0.75);
+    const ty = aim ? s.y + rnd(-34, 34) : (opts.y != null ? opts.y : box.y + box.h * rnd(0.25, 0.75));
     y = clamp(ty, box.y + 34, box.y + box.h - 34);
     x = side === 'L' ? box.x - 62 : box.x + box.w + 62;
     ang = side === 'L' ? 0 : Math.PI;
@@ -6612,7 +6692,7 @@ function pAweWheel() {
       const a0 = (i / 3) * TAU;
       const b = addBullet({
         type: 'blaster', x: 0, y: 0, dx: 0, dy: 0, angle: a0 + Math.PI, state: 'idle', t: 0,
-        charge: 0.62, fireT: 0.40, delay: 0.9 + i * 1.6,
+        charge: sansWheelCharge(0.62), fireT: 0.40, delay: 0.9 + i * 1.6,
         len: 980, width: 48, scale: Math.round(2.05 * 0.68 * 4) / 4, hitType: 'beam', noHit: true, keep: true, orbit: a0
       });
       b.update = (dt) => {
@@ -6684,7 +6764,7 @@ function pAweLastWheel() {
       const a0 = (i / 4) * TAU + 0.4;
       const b = addBullet({
         type: 'blaster', x: 0, y: 0, dx: 0, dy: 0, angle: a0 + Math.PI, state: 'idle', t: 0,
-        charge: 0.80, fireT: 0.40, delay: 1.1 + i * 1.35,
+        charge: sansWheelCharge(0.80), fireT: 0.40, delay: 1.1 + i * 1.35,
         len: 1000, width: 50, scale: Math.round(2.1 * 0.68 * 4) / 4, hitType: 'beam', noHit: true, keep: true, orbit: a0
       });
       b.update = (dt) => {
@@ -6765,7 +6845,7 @@ function addCharaKnife(box, opts) {
   const b = addBullet({
     type: 'knife', x, y, ang: a + Math.PI / 2, hitType: 'circle', r: 10, dmg: 7,
     keep: true, life: 7, t: 0, state: 'aim', aim: opts.aim == null ? 0.46 : opts.aim,
-    spd: opts.spd || 290, noHit: true, a
+    spd: (opts.spd || 290) * spdMul(), noHit: true, a
   });
   b.update = (dt) => {
     b.t += dt;
@@ -6821,7 +6901,7 @@ function addKnifeRing(box, opts) {
     const b = addBullet({
       type: 'knife', x: cx + Math.cos(a) * r0, y: cy + Math.sin(a) * r0,
       ang: a + Math.PI / 2, hitType: 'circle', r: 9, dmg: 7, keep: true,
-      life: 7, t: 0, cx, cy, a, rr: r0, spd: opts.spd || 125
+      life: 7, t: 0, cx, cy, a, rr: r0, spd: (opts.spd || 125) * spdMul()
     });
     b.update = (dt) => {
       b.rr -= b.spd * dt;
@@ -7050,7 +7130,7 @@ function addGreenArrow(box, side, yellow, speed) {
   const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const vert = (side === 0 || side === 2);
   const start = (vert ? box.h / 2 : box.w / 2) + 18;
-  const sp = (speed || 150) * speedMod();
+  const sp = (speed || 150) * speedMod() * spdMul();
   const flipAt = yellow ? (sp > 175 ? 54 : 58) : -1;
   const b = addBullet({
     type: 'arrow', side, yellow: !!yellow, dist: start, sp, flipAt, flipped: false,
@@ -7172,7 +7252,7 @@ function addSpearRing(box, opts) {
   opts = opts || {};
   const s = G.soul;
   const cx = opts.cx != null ? opts.cx : s.x, cy = opts.cy != null ? opts.cy : s.y;
-  const n = opts.n || 9;
+  const n = isNormal() ? Math.max(3, Math.round((opts.n || 9) * 0.8)) : (opts.n || 9);
   const R0 = opts.R0 || Math.min(150, Math.min(box.w, box.h) / 2 - 12);
   const tHit = opts.time || 1.05;
   const rot0 = opts.rot0 != null ? opts.rot0 : rnd(0, TAU);
@@ -7181,7 +7261,7 @@ function addSpearRing(box, opts) {
   for (let i = 0; i < n; i++) {
     const th = rot0 + i * TAU / n;
     const b = addBullet({ type: 'spear', x: cx + Math.cos(th) * R0, y: cy + Math.sin(th) * R0, ang: th + Math.PI, len: opts.len || 54, wid: 12, dmg: opts.dmg || 6, hitType: 'rect', keep: true, life: tHit + 1.4, vx: 0, vy: 0, kind: 'ring' });
-    b.ring = { cx, cy, rad: R0, theta: th, thetaSpd: rotSpd, radV: -(R0 - 6) / (tHit / spdMul) };
+    b.ring = { cx, cy, rad: R0, theta: th, thetaSpd: rotSpd, radV: -(R0 - 6) / (tHit / spdMul) * spdMul() };
     b.update = (dt) => {
       const r = b.ring;
       r.theta += r.thetaSpd * dt;
@@ -7786,7 +7866,7 @@ function addFireBreath(box, opts) {
   const s = G.soul;
   const side = opts.side != null ? opts.side : rndi(0, 3);
   const o = opts.ox != null ? { x: opts.ox, y: opts.oy } : fireBreathOrigin(box, side, s);
-  const warn = opts.warn == null ? 0.50 : opts.warn, fireT = opts.fire || 0.86;
+  const warn = opts.warn == null ? modeVal(0.50, 0.65) : opts.warn, fireT = opts.fire || 0.86;
   const ang0 = Math.atan2(s.y - o.y, s.x - o.x);
   const sweep = opts.sweep != null ? opts.sweep : (Math.random() < 0.5 ? -1 : 1) * rnd(0.16, 0.30);
   const b = addBullet({
@@ -7820,7 +7900,7 @@ function addFireBreath(box, opts) {
         if (G.sound) AU.sfx('fireblast');
       }
     } else {
-      b.angle += b.sweep * dt;
+      b.angle += b.sweep * dt * spdMul();   // v6.5 — 일반 모드는 회전도 0.82배로 살짝 느리게
       b.hitDone = false;             // 무적 시간이 끝나면 머무는 동안 다시 피격
       if (b.t >= b.fireT) b.dead = true;
     }
@@ -7834,7 +7914,7 @@ function scheduleFireBreathPair(P, box, t0, opts) {
   opts = opts || {};
   const pairs = [[0, 2], [3, 1], [0, 3], [0, 1], [2, 3], [2, 1]];
   const pair = opts.sides || pick(pairs);
-  const warn = opts.warn == null ? 0.50 : opts.warn, fireT = opts.fire || 0.86, dmg = opts.dmg || 16;
+  const warn = opts.warn == null ? modeVal(0.50, 0.65) : opts.warn, fireT = opts.fire || 0.86, dmg = opts.dmg || 16;
   pushEv(P, t0, () => {
     const soul = G.soul;
     const a = fireBreathOrigin(box, pair[0], soul);
@@ -7859,7 +7939,7 @@ function addFireMine(box, x, y, opts) {
   opts = opts || {};
   let n = 0;
   for (const q of G.bullets) if (!q.dead && q.type === 'fmine') n++;
-  if (n >= 12) return null;            // 한 번에 최대 12개 (v6.2 사용자 지정: 5 → 12)
+  if (n >= (isNormal() ? 7 : 12)) return null;   // v6.5 — 하드코어 최대 12개 / 일반 최대 7개
   const blastR = opts.blastR || 25, fuse = opts.fuse == null ? 0.66 : opts.fuse;   // v6.4 — 폭발 반경 29 → 25 (피할 틈 확보)
   const b = addBullet({
     type: 'fmine', x, y, r: 8, w: 16, h: 16, blastR, fuse, fuse0: fuse, t: 0,
@@ -7894,6 +7974,23 @@ function mineWaveTargets(box) {
   const cxp = (v) => clamp(v, box.x + pad, box.x + box.w - pad);
   const cyp = (v) => clamp(v, box.y + pad, box.y + box.h - pad);
   const ax = cxp(s.x), ay = cyp(s.y);
+  if (isNormal()) {
+    // v6.5 일반 — 정조준 1개 + 격자에서 고른 6개 = 한 파도 7개 (넓은 탈출 통로)
+    const cols = 4, rows = 3, cw = box.w / cols, ch = box.h / rows;
+    const cells = [];
+    for (let i = 0; i < cols * rows; i++) {
+      const cx = box.x + ((i % cols) + 0.5) * cw, cy = box.y + (Math.floor(i / cols) + 0.5) * ch;
+      cells.push({ i, cx, cy, d: Math.hypot(cx - ax, cy - ay) });
+    }
+    cells.sort((p, q) => p.d - q.d);
+    const far = cells.slice(3);
+    const list = [{ x: ax, y: ay, aimed: true }];
+    for (let k = 0; k < 6 && far.length; k++) {
+      const c = far[Math.floor(k * far.length / 6)];
+      list.push({ x: clamp(c.cx + rnd(-5, 5), box.x + 16, box.x + box.w - 16), y: clamp(c.cy + rnd(-4, 4), box.y + 16, box.y + box.h - 16) });
+    }
+    return list;
+  }
   const ang = rnd(0, TAU), off = rnd(7, 15);
   const list = [
     { x: ax, y: ay, aimed: true },
@@ -7920,8 +8017,10 @@ function mineWaveTargets(box) {
 function schedFireMineWave(P, box, tMines) {
   let tgt = null;
   pushEv(P, tMines, () => { tgt = mineWaveTargets(box); });
-  for (let i = 0; i < 12; i++) {
-    const fuse = 0.80 + (i % 3) * 0.06;   // v6.4 — 도화선 0.80~0.92초 (정조준 마인을 피할 반응 시간)
+  // v6.5 — 하드코어: 12개 · 도화선 0.80~0.92초 / 일반: 7개 · 도화선 1.00~1.10초
+  const count = isNormal() ? 7 : 12;
+  for (let i = 0; i < count; i++) {
+    const fuse = isNormal() ? 1.00 + (i % 3) * 0.05 : 0.80 + (i % 3) * 0.06;
     pushEv(P, tMines + 0.02 + i * 0.05, () => {
       if (!tgt) tgt = mineWaveTargets(box);
       const p = tgt[i] || tgt[tgt.length - 1];
@@ -7963,7 +8062,8 @@ function addElectricPierce(box, opts) {
   opts = opts || {};
   const ang = opts.ang != null ? opts.ang + rnd(-0.05, 0.05) : rnd(0, Math.PI);
   const seg = lineClipBox(box, ang, opts.ox, opts.oy);
-  const warn = opts.warn == null ? 0.32 : opts.warn, fireT = opts.fire || 0.18, width = opts.width || 13;
+  // v6.5 — 일반 모드는 가이드라인을 1.3배 더 길게 (0.32→0.416초)
+  const warn = (opts.warn == null ? 0.32 : opts.warn) * (isNormal() ? 1.3 : 1), fireT = opts.fire || 0.18, width = opts.width || 13;
   const b = addBullet({
     type: 'epierce', x1: seg.x1, y1: seg.y1, x2: seg.x2, y2: seg.y2, cx: seg.cx, cy: seg.cy,
     ang, state: 'warn', t: 0, warnT: warn, fireT, width, dmg: opts.dmg || 13, seed: rnd(0, 10),
@@ -8125,8 +8225,11 @@ function dragonHoverY(kind, box) { return box.y - (kind === 'fire' ? 52 : 64); }
 /* 0) 불 — 드래곤 파이어 브레스: 동시 2줄기 × 7번 (그리오크식 조준·스윕, v6.3 — 6→7번·더 빠른 예고 0.42초) */
 function pDragonFireBlast() {
   const box = dragonBox();
-  const P = { name: 'dFireBlast', dur: 10.9, box, soulMode: 'red', events: [] };
-  for (let i = 0; i < 7; i++) scheduleFireBreathPair(P, box, 0.34 + i * 1.42);
+  // v6.5 — 하드코어: 예고 0.50초 × 7쌍 / 일반: 예고 0.65초 × 4쌍 (간격도 여유 있게)
+  const pairs = isNormal() ? 4 : 7;
+  const step = isNormal() ? 1.95 : 1.42;
+  const P = { name: 'dFireBlast', dur: isNormal() ? 8.1 : 10.9, box, soulMode: 'red', events: [] };
+  for (let i = 0; i < pairs; i++) scheduleFireBreathPair(P, box, 0.34 + i * step);
   return sortEv(P);
 }
 /* 1) 불 — 파이어 마인: 12개 × 7파도, 플레이어 정조준 3개 + 격자 9개, 도화선 0.62~0.72초, 폭발 반경 29 */
@@ -10889,8 +10992,9 @@ function drawFleeButton() {
    (v6.3 — 우상단은 미니앱의 동그란 버튼이 덮어서 상단 중앙으로 옮겼다) */
 function drawSansStamina() {
   let total = 0;
-  if (G.bossId === 'sans') total = 8;
-  else if (G.bossId === 'awakened') total = 10;
+  // v6.5 — 지칠 때까지: 샌즈 하드코어 8 / 일반 6, 각성 샌즈 하드코어 10 / 일반 7
+  if (G.bossId === 'sans') total = modeVal(8, 6);
+  else if (G.bossId === 'awakened') total = modeVal(10, 7);
   else return;
   const tired = G.bossId === 'sans' ? G.finale : G.awe.tired;
   const left = Math.max(0, total - G.turn);
@@ -11950,22 +12054,63 @@ function drawTitle() {
   }
   const after = y0 + Math.ceil(TITLE_CARDS.length / cols) * (ch + gapY) - gapY + 12;
 
-  drawToggle('sound', after, '♪  사운드', G.sound ? 'ON' : 'OFF', G.sound);
-  drawToggle('practice', after + 46, '연습 모드', G.practice ? 'HP 2배' : 'OFF', G.practice);
+  // v6.5 — 난이도 알약 토글 (일반 / 하드코어) + 아래 줄에 사운드·연습 모드 반반 토글
+  drawDiffPill(after);
+  drawToggleHalf('sound', after + 46, '♪ 사운드', G.sound ? 'ON' : 'OFF', G.sound, 0);
+  drawToggleHalf('practice', after + 46, '연습 모드', G.practice ? 'HP 2배' : 'OFF', G.practice, 1);
 
-  txt('카드를 탭하면 바로 시작합니다', TCX, after + 98, 13, 'rgba(255,255,255,0.55)', { align: 'center', kfont: true });
-  txt('이동 : 방향키 / 드래그     확인 : Z     취소 : X', TCX, after + 120, 11, 'rgba(255,255,255,0.35)', { align: 'center', kfont: true });
+  txt('카드를 탭하면 바로 시작합니다', TCX, after + 88, 13, 'rgba(255,255,255,0.55)', { align: 'center', kfont: true });
+  txt('이동 : 방향키 / 드래그     확인 : Z     취소 : X', TCX, after + 108, 11, 'rgba(255,255,255,0.35)', { align: 'center', kfont: true });
 
   const cardW = Math.min(W - 44, 460);
   const cL = (W - cardW) / 2;
   ctx.globalAlpha = 0.45;
-  blit(SPR.spider, cL - 4, after + 148, 1.5);
-  blit(SPR.chara, cL + cardW - 16, after + 138, 0.85);
-  blit(SPR.spider, cL + cardW + 2, after + 200, 1.25);
+  blit(SPR.spider, cL - 4, after + 134, 1.5);
+  blit(SPR.chara, cL + cardW - 16, after + 124, 0.85);
+  blit(SPR.spider, cL + cardW + 2, after + 186, 1.25);
   ctx.globalAlpha = 1;
 
   txt('FAN  MADE  ·  UNDERTALE  BY  TOBY  FOX', TCX, 812, 8, 'rgba(255,255,255,0.28)', { align: 'center' });
   txt(BUILD_TAG, W - 8, 830, 8, 'rgba(255,255,255,0.22)', { align: 'right' });
+}
+
+/* v6.5 — 난이도 토글: 바깥 알약 안에 [일반] [하드코어] 두 조각. 선택된 쪽은 금색 굵은 테두리 */
+function drawDiffPill(y) {
+  const w = Math.min(W - 44, 420), x = Math.round((W - w) / 2), h = 42;
+  const pad = 4, innerY = y + pad, innerH = h - pad * 2;
+  const labelW = 76, segGap = 6;
+  const segW = Math.floor((w - pad * 2 - labelW - segGap * 2) / 2);
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+  ctx.lineWidth = 2;
+  roundRect(x, y, w, h, h / 2); ctx.stroke();
+  txt('난이도', x + 16, y + 14, 12, 'rgba(255,255,255,0.8)', { kfont: true });
+  const xN = x + pad + labelW + segGap;
+  const xH = xN + segW + segGap;
+  drawDiffSeg(xN, innerY, segW, innerH, '일반', 'NORMAL', isNormal());
+  drawDiffSeg(xH, innerY, segW, innerH, '하드코어', 'HARDCORE', !isNormal());
+  uiRect('diff_normal', xN, innerY - 3, segW, innerH + 6);
+  uiRect('diff_hardcore', xH, innerY - 3, segW, innerH + 6);
+}
+function drawDiffSeg(x, y, w, h, label, sub, on) {
+  roundRect(x, y, w, h, h / 2);
+  if (on) { ctx.fillStyle = 'rgba(255,255,0,0.16)'; ctx.fill(); ctx.strokeStyle = C.yellow; ctx.lineWidth = 2.5; }
+  else { ctx.fillStyle = 'rgba(255,255,255,0.03)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.5; }
+  ctx.stroke();
+  txt(label, x + w / 2, y + 3, on ? 14 : 12, on ? C.yellow : 'rgba(255,255,255,0.55)', { align: 'center', kfont: true });
+  txt(sub, x + w / 2, y + 22, 6, on ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.3)', { align: 'center', kfont: false });
+}
+function drawToggleHalf(id, y, label, value, on, col) {
+  const gap = 8;
+  const w = Math.floor((Math.min(W - 44, 420) - gap) / 2);
+  const total = w * 2 + gap;
+  const x = Math.round((W - total) / 2) + col * (w + gap);
+  const h = 34;
+  ctx.strokeStyle = on ? 'rgba(255,255,0,0.7)' : 'rgba(255,255,255,0.25)';
+  ctx.lineWidth = 2;
+  roundRect(x, y, w, h, 6); ctx.stroke();
+  txt(label, x + 12, y + 10, 12, '#fff', { kfont: true });
+  txt(value, x + w - 12, y + 10, 11, on ? C.yellow : 'rgba(255,255,255,0.5)', { align: 'right', kfont: true });
+  uiRect(id, x, y, w, h);
 }
 
 function drawBossCardV6(idx, x, y, w, h, id, centered) {
@@ -13570,7 +13715,8 @@ cvs.addEventListener('pointerdown', (e) => {
     if (idx >= 0) { G.hoverCard = idx; startSelected(); }
     return;
   }
-  if (id === 'sound') { G.sound = !G.sound; AU.setEnabled(G.sound); if (G.sound) AU.sfx('select'); }
+  if (id === 'diff_normal' || id === 'diff_hardcore') { setDifficulty(id === 'diff_hardcore' ? 'hardcore' : 'normal'); if (G.sound) AU.sfx('select'); }
+  else if (id === 'sound') { G.sound = !G.sound; AU.setEnabled(G.sound); if (G.sound) AU.sfx('select'); }
   else if (id === 'practice') { G.practice = !G.practice; if (G.sound) AU.sfx('select'); }
   else if (id === 'retry') { startBattle(G.bossId, G.practice); }
   else if (id === 'title') { toTitle(); }
@@ -13928,10 +14074,12 @@ window.__ut = {
         document.documentElement.scrollHeight - document.documentElement.clientHeight],
       canvas: [cvs.width, cvs.height, cvs.style.width, cvs.style.height],
       errors: ERRORS.slice(), audioErrors: AU.errors.slice(), peak: AU.peak,
-      sound: G.sound, practice: G.practice, finale: G.finale, spareReady: G.spareReady
+      sound: G.sound, practice: G.practice, finale: G.finale, spareReady: G.spareReady,
+      difficulty: DIFFICULTY, addV63: (typeof addV63Layers === 'function') ? 'fn' : 'none'
     };
   },
   start(boss, practice) { G.practice = !!practice; startBattle(boss || 'sans', !!practice); },
+  difficulty(v) { if (v === 'normal' || v === 'hardcore') setDifficulty(v); return DIFFICULTY; },
   enemy(n) { G.turn = n == null ? G.turn : n; startEnemyTurn(true); },
   turn(n) { G.turn = n; playerTurn(); },
   hp(v, max) { G.player.hp = v; if (max) G.player.maxhp = max; },
