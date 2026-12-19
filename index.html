@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v6.3 · 2026-12-19';
+const BUILD_TAG = 'v6.4 · 2026-12-19';
 const ERRORS = [];
 window.addEventListener('error', (e) => { ERRORS.push('ERR ' + (e.message || e.error)); });
 window.addEventListener('unhandledrejection', (e) => { ERRORS.push('REJ ' + (e.reason && e.reason.message || e.reason)); });
@@ -3910,7 +3910,7 @@ function endEnemyTurn() {
   } else if (G.bossId === 'dragon') {
     // 드래곤 킹 — 턴이 끝나면 빙결·동상·감전·화상 상태는 초기화된다
     G.soul.frozen = null; G.soul.frostT = 0;
-    if (G.dragon) { G.dragon.shockT = 0; G.dragon.shockStunT = 0; G.dragon.burnT = 0; G.dragon.burnTickT = 0; }
+    if (G.dragon) { G.dragon.shockT = 0; G.dragon.shockStunT = 0; G.dragon.burnT = 0; G.dragon.burnTickT = 0; G.dragon.burnTicks = 0; }
   } else if (G.bossId === 'flowey') {
     if (G.turn === 3 && G.floweyPhase === 1) {
       G.floweyPhase = 2;
@@ -3928,16 +3928,17 @@ function endEnemyTurn() {
 }
 
 /* -------------------------------------------------------- 피해/회복 */
-/* v6.3 — 용(Dragon King)을 뺀 모든 보스는 피해·무적 시간이 더 매섭다 (원작 몰살급)
-   · 들어오는 피해 ×1.6 (반올림)  · 피격 무적 0.55 → 0.40초 */
-function v63DmgScale(n) { return Math.max(1, Math.round(n * 1.6)); }
+/* v6.4 — 밸런스 완화 (패턴은 그대로, 무적 시간·피해량만)
+   · 용(Dragon King)을 뺀 보스: v6.3 ×1.6의 약 0.675배 → ×1.08 (반올림)
+   · 피격 무적: 드래곤 킹 0.65초 · 나머지 0.75초 (겹치는 콤보에 한 프레임에 녹지 않게) */
+function v64DmgScale(n) { return Math.max(1, Math.round(n * 1.08)); }
 function hurtPlayer(n, kind, status) {
   if (G.player.hp <= 0) return false;
   if (G.god) return false;
   if (G.invuln > 0) return false;
-  if (G.bossId !== 'dragon' && kind !== 'kr' && kind !== 'sans') n = v63DmgScale(n);
-  // v6.2 — 드래곤 킹전은 무적 시간 0.34초, v6.3 — 나머지 보스도 0.55 → 0.40초로 죄어든다
-  G.invuln = kind === 'kr' ? 0.18 : (G.bossId === 'dragon' ? 0.34 : 0.40);
+  if (G.bossId !== 'dragon' && kind !== 'kr' && kind !== 'sans') n = v64DmgScale(n);
+  // v6.4 — 피격 무적: 드래곤 0.34 → 0.65초, 비(非)드래곤 0.40 → 0.75초
+  G.invuln = kind === 'kr' ? 0.18 : (G.bossId === 'dragon' ? 0.65 : 0.75);
   G.player.hp = Math.max(0, G.player.hp - n);
   G.statsAnim.flash = 1;
   G.shake = Math.max(G.shake, 5);
@@ -3954,9 +3955,9 @@ function applySansHit() {
   if (G.invuln > 0) return;
   // v4 — 적 턴(탄막) 밖에서는 절대 피해가 들어오지 않는다
   if (G.phase !== 'enemy') return;
-  // v6.3 — 카르마 누적을 더 맵게 (샌즈 15→18, 찬 각성 6→8)
-  const krGain = G.bossId === 'awakened' ? 8 : 18;
-  const krCap = G.bossId === 'awakened' ? 34 : 60;
+  // v6.4 — 카르마 누적 완화 (샌즈 18→12·상한 60→40, 각성 8→5·상한 34→22)
+  const krGain = G.bossId === 'awakened' ? 5 : 12;
+  const krCap = G.bossId === 'awakened' ? 22 : 40;
   G.kr = Math.min(krCap, G.kr + krGain);
   hurtPlayer(1, 'sans');
   if (G.sound) AU.sfx('kr');
@@ -4577,9 +4578,10 @@ const FROST_SLOW = 0.5;          // 동상 이동 속도 배율 (-50%)
 /* v6.3 — 원소 피격 상태: 감전(번개) · 화상(불) */
 const SHOCK_DUR = 0.95;          // 감전 상태 지속(초)
 const SHOCK_STUN = 0.15;         // 감전 직후 짧은 경련(조작 정지)
-const BURN_DUR = 2.4;            // 화상 지속(초)
-const BURN_TICK = 0.6;           // 화상 피해 간격(초)
-const BURN_DMG = 2;              // 화상 1회 피해 (HP 1 미만으로는 내려가지 않는다)
+const BURN_DUR = 2.4;            // v6.4 — 화상 지속(초)
+const BURN_TICK = 0.8;           // v6.4 — 화상 피해 간격(초): 정확히 0.8초마다 1틱
+const BURN_DMG = 1;              // v6.4 — 화상 1회 피해 1 (HP 1 미만으로는 내려가지 않는다)
+const BURN_MAX_TICKS = 3;        // v6.4 — 화상 한 번에 최대 3틱(총 3 HP). 재피격해도 틱은 쌓이지 않는다
 
 /* ---------------------------------------------------------- 초기화 */
 function initDragonBattle() {
@@ -4591,7 +4593,7 @@ function initDragonBattle() {
   G.dragon = {
     shadowT: 1.5, shadowFx: false, flashDone: true,
     trail: [], trailAcc: 0,
-    shockT: 0, shockStunT: 0, burnT: 0, burnTickT: 0, burnFxT: 0,
+    shockT: 0, shockStunT: 0, burnT: 0, burnTickT: 0, burnTicks: 0, burnFxT: 0,
     orbs
   };
   G.soul.frozen = null;
@@ -4693,8 +4695,11 @@ function updateDragon(dt) {
     if (D.burnT > 0) {
       D.burnT = Math.max(0, D.burnT - dt);
       D.burnTickT -= dt;
-      if (D.burnTickT <= 0 && D.burnT > 0.01) {
+      // v6.4 — 화상 도트: 0.8초마다 정확히 1, 한 번의 화상에 최대 3틱(총 3 HP)까지만.
+      //  남은 시간을 이월(+=)해 간격이 프레임 단위로 밀리지 않게 하고, 틱 수 상한으로 과다 피해를 막는다.
+      if (D.burnTickT <= 0 && (D.burnTicks || 0) < BURN_MAX_TICKS) {
         D.burnTickT += BURN_TICK;
+        D.burnTicks = (D.burnTicks || 0) + 1;
         if (G.player.hp > 1) {
           G.player.hp = Math.max(1, G.player.hp - BURN_DMG);
           G.statsAnim.flash = Math.max(G.statsAnim.flash || 0, 0.6);
@@ -4709,6 +4714,8 @@ function updateDragon(dt) {
         D.burnFxT = 0.06;
         G.parts.push({ x: s.x + rnd(-9, 9), y: s.y + rnd(-7, 7), vx: rnd(-16, 16), vy: rnd(-78, -38), life: rnd(0.35, 0.75), max: 0.75, color: pick(['#ff5a1e', '#ffb830', '#ffd24a', '#fff0b0']), size: rnd(2, 4), noGrav: true });
       }
+      // 화상이 끝나면 틱 기록 초기화 — 다음에 새로 화상을 입으면 다시 0.8초 간격으로
+      if (D.burnT <= 0) { D.burnTicks = 0; D.burnTickT = 0; }
     }
   } else {
     D.shockStunT = 0;
@@ -4740,9 +4747,10 @@ function applyBurn() {
   const D = G.dragon;
   if (!D) return;
   const s = G.soul;
+  // v6.4 — 화상 중 재피격은 지속 시간만 갱신한다 (틱 타이머·틱 수를 추가하지 않아 도트가 겹치지 않는다)
   const fresh = D.burnT <= 0;
   D.burnT = BURN_DUR;
-  if (fresh) D.burnTickT = BURN_TICK;
+  if (fresh) { D.burnTickT = BURN_TICK; D.burnTicks = 0; }
   addFx('화상!', s.x, s.y - 44, '#ffb347', 1.08);
   for (let i = 0; i < 8; i++) G.parts.push({ x: s.x + rnd(-10, 10), y: s.y + rnd(-6, 8), vx: rnd(-30, 30), vy: rnd(-120, -50), life: rnd(0.3, 0.7), max: 0.7, color: pick(['#ff5a1e', '#ffb830', '#ffd24a']), size: rnd(2, 4), noGrav: true });
   if (G.sound) AU.sfx('burn');
@@ -4774,7 +4782,7 @@ function pressFrozenX() {
   if (G.sound) AU.sfx('crack');
   if (s.frozen.hits >= s.frozen.need) {
     soulUnfreeze();
-    G.invuln = Math.max(G.invuln, G.bossId === 'dragon' ? 0.35 : 0.55);
+    G.invuln = Math.max(G.invuln, G.bossId === 'dragon' ? 0.60 : 0.55);
     addFx('빙결 해제!', s.x, s.y - 24, '#ffffff', 1.0);
     G.shake = Math.max(G.shake, 5);
     if (G.sound) AU.sfx('shatter');
@@ -7778,13 +7786,13 @@ function addFireBreath(box, opts) {
   const s = G.soul;
   const side = opts.side != null ? opts.side : rndi(0, 3);
   const o = opts.ox != null ? { x: opts.ox, y: opts.oy } : fireBreathOrigin(box, side, s);
-  const warn = opts.warn == null ? 0.42 : opts.warn, fireT = opts.fire || 0.86;
+  const warn = opts.warn == null ? 0.50 : opts.warn, fireT = opts.fire || 0.86;
   const ang0 = Math.atan2(s.y - o.y, s.x - o.x);
   const sweep = opts.sweep != null ? opts.sweep : (Math.random() < 0.5 ? -1 : 1) * rnd(0.16, 0.30);
   const b = addBullet({
     type: 'fbeam', ox: o.x, oy: o.y, side, state: 'warn', t: 0, warnT: warn, fireT,
     lockT: Math.max(0.08, warn - 0.14), angle: ang0, aimX: s.x, aimY: s.y, sweep, locked: false,
-    len: 300, dmg: opts.dmg || 23, hitType: 'custom', keep: true, hitDone: false, hitElem: 'fire',
+    len: 300, dmg: opts.dmg || 16, hitType: 'custom', keep: true, hitDone: false, hitElem: 'fire',
     seed: rnd(0, 10), x: o.x, y: o.y, w: 12, h: 12
   });
   b.halfAt = (d) => 10.5 + d * 0.115;
@@ -7826,7 +7834,7 @@ function scheduleFireBreathPair(P, box, t0, opts) {
   opts = opts || {};
   const pairs = [[0, 2], [3, 1], [0, 3], [0, 1], [2, 3], [2, 1]];
   const pair = opts.sides || pick(pairs);
-  const warn = opts.warn == null ? 0.42 : opts.warn, fireT = opts.fire || 0.86, dmg = opts.dmg || 23;
+  const warn = opts.warn == null ? 0.50 : opts.warn, fireT = opts.fire || 0.86, dmg = opts.dmg || 16;
   pushEv(P, t0, () => {
     const soul = G.soul;
     const a = fireBreathOrigin(box, pair[0], soul);
@@ -7852,10 +7860,10 @@ function addFireMine(box, x, y, opts) {
   let n = 0;
   for (const q of G.bullets) if (!q.dead && q.type === 'fmine') n++;
   if (n >= 12) return null;            // 한 번에 최대 12개 (v6.2 사용자 지정: 5 → 12)
-  const blastR = opts.blastR || 29, fuse = opts.fuse == null ? 0.66 : opts.fuse;   // v6.3 — 26 → 29, 도화선 0.75 → 0.66
+  const blastR = opts.blastR || 25, fuse = opts.fuse == null ? 0.66 : opts.fuse;   // v6.4 — 폭발 반경 29 → 25 (피할 틈 확보)
   const b = addBullet({
     type: 'fmine', x, y, r: 8, w: 16, h: 16, blastR, fuse, fuse0: fuse, t: 0,
-    boom: false, boomT: 0, dmg: opts.dmg || 23, hitType: 'rect', keep: true, hitDone: false, hitElem: 'fire'
+    boom: false, boomT: 0, dmg: opts.dmg || 16, hitType: 'rect', keep: true, hitDone: false, hitElem: 'fire'
   });
   b.hitCheck = (sb, s) => b.boom && Math.hypot(s.x - b.x, s.y - b.y) < b.blastR + 5;
   b.update = (dt) => {
@@ -7913,7 +7921,7 @@ function schedFireMineWave(P, box, tMines) {
   let tgt = null;
   pushEv(P, tMines, () => { tgt = mineWaveTargets(box); });
   for (let i = 0; i < 12; i++) {
-    const fuse = 0.62 + (i % 3) * 0.05;
+    const fuse = 0.80 + (i % 3) * 0.06;   // v6.4 — 도화선 0.80~0.92초 (정조준 마인을 피할 반응 시간)
     pushEv(P, tMines + 0.02 + i * 0.05, () => {
       if (!tgt) tgt = mineWaveTargets(box);
       const p = tgt[i] || tgt[tgt.length - 1];
@@ -7958,7 +7966,7 @@ function addElectricPierce(box, opts) {
   const warn = opts.warn == null ? 0.32 : opts.warn, fireT = opts.fire || 0.18, width = opts.width || 13;
   const b = addBullet({
     type: 'epierce', x1: seg.x1, y1: seg.y1, x2: seg.x2, y2: seg.y2, cx: seg.cx, cy: seg.cy,
-    ang, state: 'warn', t: 0, warnT: warn, fireT, width, dmg: opts.dmg || 20, seed: rnd(0, 10),
+    ang, state: 'warn', t: 0, warnT: warn, fireT, width, dmg: opts.dmg || 13, seed: rnd(0, 10),
     travelT: opts.travel || 0.075,
     hitType: 'none', keep: true, hitDone: false, hitElem: 'bolt', x: seg.cx, y: seg.cy, w: width, h: width
   });
@@ -7997,7 +8005,7 @@ function addVoltBlade(box, opts) {
   const curve = opts.curve != null ? opts.curve : (Math.random() < 0.5 ? -1 : 1) * rnd(1.25, 1.75);
   const b = addBullet({
     type: 'vblade', x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, ang, r, w: r * 2, h: r * 2,
-    curve, spin: rnd(0, TAU), spinSpd: 20, dmg: opts.dmg || 20, hitType: 'circle', keep: true, hitElem: 'bolt',
+    curve, spin: rnd(0, TAU), spinSpd: 20, dmg: opts.dmg || 14, hitType: 'circle', keep: true, hitElem: 'bolt',
     life: opts.life || 4.0, t: 0, seed: rnd(0, 10)
   });
   b.update = (dt) => {
@@ -8038,7 +8046,7 @@ function addIceCrystal(box, x, opts) {
   const w = 40, h = 56;                  // v6.2 — 26×36 → 40×56 (훨씬 거대한 얼음 수정)
   const b = addBullet({
     type: 'icecrystal', x, y: box.y - 10, w, h, r: 15, vy, vx: 0, baseX: x, t: 0,
-    seed: rnd(0, 10), spin: rnd(-2, 2), dmg: opts.dmg || 14, hitType: 'custom', keep: true,
+    seed: rnd(0, 10), spin: rnd(-2, 2), dmg: opts.dmg || 10, hitType: 'custom', keep: true,
     life: 3.0, hitDone: false
   });
   // 타원 판정 — 외곽 가시의 ~74% 안쪽(관대한 판정) + 영혼 크기 보정
@@ -8083,7 +8091,7 @@ function addIceBall(box, opts) {
   const sp = opts.speed || rnd(300, 322);   // v6.2 — 255~278 → 300~322
   const b = addBullet({
     type: 'iceball', x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r, w: r * 2, h: r * 2,
-    spin: 0, dmg: opts.dmg || 22, hitType: 'custom', keep: true, life: opts.life || 8.4,
+    spin: 0, dmg: opts.dmg || 16, hitType: 'custom', keep: true, life: opts.life || 8.4,
     t: 0, seed: rnd(0, 10), bounces: 0
   });
   // 판정: 몸통 안쪽 (r × 0.78 + 6 = 31 → 외곽 가시 끝 42의 ~74%)
