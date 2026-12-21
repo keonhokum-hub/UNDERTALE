@@ -11400,7 +11400,23 @@ function mineWaveTargets(box, prev) {
   const cyp = (v) => clamp(v, box.y + pad, box.y + box.h - pad);
   const ax = cxp(s.x), ay = cyp(s.y);
   // 정조준 마인 — 제자리여도 매 파도 좌표가 살짝씩 달라지게(+-9px) 이동 선행을 살짝 반영
-  const out = [{ x: cxp(ax + (s.vx || 0) * 0.10 + rnd(-9, 9)), y: cyp(ay + (s.vy || 0) * 0.10 + rnd(-9, 9)), aimed: true }];
+  // 정조준 마인도 직전 파도 자리(18px 이내)는 피한다 — 제자리에 서 있어도 매 파도 다른 자리에 깔림
+  let aimX = cxp(ax + (s.vx || 0) * 0.10 + rnd(-9, 9)), aimY = cyp(ay + (s.vy || 0) * 0.10 + rnd(-9, 9));
+  if (prev && prev.length) {
+    const far = (x, y) => { let m = 1e9; for (const p of prev) m = Math.min(m, Math.hypot(p.x - x, p.y - y)); return m; };
+    if (far(aimX, aimY) < 18) {
+      let bestD = far(aimX, aimY), bx = aimX, by = aimY;
+      for (let t = 0; t < 24; t++) {
+        const a = rnd(0, TAU), r = rnd(20, 34);
+        const nx = cxp(aimX + Math.cos(a) * r), ny = cyp(aimY + Math.sin(a) * r);
+        const d = far(nx, ny);
+        if (d > bestD) { bestD = d; bx = nx; by = ny; }
+        if (d >= 20) break;
+      }
+      aimX = bx; aimY = by;
+    }
+  }
+  const out = [{ x: aimX, y: aimY, aimed: true }];
   const ok = (x, y) => {
     for (const p of out) if (Math.hypot(p.x - x, p.y - y) < minSep) return false;
     if (prev) for (const p of prev) if (Math.hypot(p.x - x, p.y - y) < 18) return false;
