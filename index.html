@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v11.4.1 · 2026-12-22';
+const BUILD_TAG = 'v11.5 · 2026-12-22';
 
 /* ------------------------------------------------------------------
    v6.5 — 난이도: normal(일반) / hardcore(하드코어)
@@ -1216,69 +1216,122 @@ const AU = (function () {
 const ORB_RARITY_ORDER = ['common', 'rare', 'epic', 'legendary'];
 const ORB_RARITY = {
   common: {
-    key: 'common', label: '커먼', en: 'COMMON', stars: '★', col: '#d5dae4',
-    bg: ['#9aa1ad', '#6a707c', '#3a3f49'], border: '#d7dce6', glow: 'rgba(210,216,228,0.55)'
+    key: 'common', label: '커먼', en: 'COMMON', stars: '★', col: '#f0e2cb',
+    bg: ['#faf6f0', '#e8e0d4', '#d6cbb9'], border: '#d9c8b0', glow: 'rgba(240,226,203,0.55)'
   },
   rare: {
-    key: 'rare', label: '레어', en: 'RARE', stars: '★★', col: '#9fe9ff',
-    bg: ['#8ee6ff', '#2a9df0', '#0e4f9e'], border: '#c9f3ff', glow: 'rgba(120,220,255,0.7)'
+    key: 'rare', label: '레어', en: 'RARE', stars: '★★', col: '#a6e4ff',
+    bg: ['#e9f7ff', '#bfe5fb', '#8fd0f0'], border: '#8fd8ff', glow: 'rgba(140,220,255,0.7)'
   },
   epic: {
-    key: 'epic', label: '에픽', en: 'EPIC', stars: '★★★', col: '#ff9aa2',
-    bg: ['#ff7f8a', '#d6263f', '#6d0d24'], border: '#ffd3d8', glow: 'rgba(255,110,125,0.75)'
+    key: 'epic', label: '에픽', en: 'EPIC', stars: '★★★', col: '#ffb3c8',
+    bg: ['#ffe4ec', '#ffc4d5', '#f58ab0'], border: '#ff9fbb', glow: 'rgba(255,140,175,0.72)'
   },
   legendary: {
-    key: 'legendary', label: '레전더리', en: 'LEGENDARY', stars: '★★★★', col: '#ffe27a',
-    bg: ['#081a56', '#1248c6', '#2fa3ff', '#8fe9ff'], border: '#ffe58a', glow: 'rgba(255,226,122,0.85)'
+    key: 'legendary', label: '레전더리', en: 'LEGENDARY', stars: '★★★★', col: '#a8f2d8',
+    bg: ['#dfb0f5', '#7fc9fb', '#6fe5e4', '#7ef0c2'], border: '#ffffff', glow: 'rgba(150,240,225,0.85)'
   }
 };
 
 /* =====================================================================
-   v11.4.1 — 구슬(orb sphere) 등급별 통일 팔레트
-   · 같은 등급의 오브는 모두 같은 색감으로 그려진다 (개별 hue 없음).
-   · 문양(sigil)·장식(accent) 조합 150종의 고유함은 그대로 유지.
-   · common    : 실버·슬레이트 그레이 유리 구슬
-   · rare      : 스카이 블루 / 아쿠아 블루 유리 구슬
-   · epic      : 루비 / 크림슨 레드 유리 구슬
-   · legendary : 딥 로열 사파이어 → 시안/아이스 블루 코어 + 샴페인 골드/화이트 림 + 별빛
+   v11.5 — 쿠킹덤 토핑 타르트풍 등급 카드 배경 팔레트
+   · common    : 흰 테두리 + 따뜻한 크림/아이보리 안쪽 프레임 + 토프/브라운 육각 배지
+   · rare      : 연하늘/아이스 화이트 테두리 + 파스텔 스카이 블루 안쪽 프레임 + 스카이 블루 배지
+   · epic      : 연핑크 테두리 + 화사한 로즈 핑크 안쪽 프레임 + 다이아 반짝이 + 핑크~마젠타 배지
+   · legendary : 라벤더-핑크 → 스카이 블루 → 민트/아쿠아 오로라 + 화이트/민트 반짝이 + 딥블루→시안→에메랄드 배지
+   ===================================================================== */
+const ORB_TART = {
+  common: {
+    line: '#232326',
+    outerTop: '#fdfbf8', outerBot: '#ece5db',
+    innerStops: [[0, '#f3ece3'], [1, '#e2d8c9']],
+    centerStops: [[0, '#faf5ee'], [1, '#e7dfd2']],
+    innerEdge: 'rgba(255,255,255,0.85)', centerEdge: 'rgba(150,130,105,0.42)',
+    sheen: 'rgba(255,255,255,0.72)', sparkle: null,
+    badge: [[0, '#bfab94'], [0.5, '#a38f78'], [1, '#8c7863']],
+    badgeDir: 'v', badgeEdge: '#5c4a3a', badgeStroke: '#4a3a2c'
+  },
+  rare: {
+    line: '#20242c',
+    outerTop: '#f4fbff', outerBot: '#dff2ff',
+    innerStops: [[0, '#d2eefd'], [1, '#aedcf7']],
+    centerStops: [[0, '#e9f7ff'], [1, '#c0e6fb']],
+    innerEdge: 'rgba(255,255,255,0.88)', centerEdge: 'rgba(90,160,205,0.40)',
+    sheen: 'rgba(255,255,255,0.80)', sparkle: null,
+    badge: [[0, '#7fd2f4'], [0.5, '#6cc3ec'], [1, '#4ca2cf']],
+    badgeDir: 'v', badgeEdge: '#2b7aa5', badgeStroke: '#1c5778'
+  },
+  epic: {
+    line: '#26202a',
+    outerTop: '#fff5f9', outerBot: '#ffe3ee',
+    innerStops: [[0, '#ffcbd9'], [1, '#ffa4c0']],
+    centerStops: [[0, '#ffe4ec'], [1, '#ffc4d5']],
+    innerEdge: 'rgba(255,255,255,0.88)', centerEdge: 'rgba(215,90,135,0.42)',
+    sheen: 'rgba(255,255,255,0.74)', sparkle: 'diamond', sparkleCol: 'rgba(255,255,255,0.88)',
+    badge: [[0, '#f792b6'], [0.5, '#ef6f9c'], [1, '#d84b84']],
+    badgeDir: 'v', badgeEdge: '#9e2d5c', badgeStroke: '#6e1d40'
+  },
+  legendary: {
+    line: '#252a3a',
+    outerTop: '#ffffff', outerBot: '#ece6ff',
+    innerStops: [[0, '#e2a6f4'], [0.24, '#a9a8ff'], [0.50, '#6ec4fb'], [0.74, '#5be0e2'], [0.92, '#6ef0ba'], [1, '#a2f8d0']],
+    centerStops: [[0, 'rgba(255,255,255,0.22)'], [0.5, 'rgba(255,255,255,0.08)'], [1, 'rgba(255,255,255,0.02)']],
+    innerEdge: 'rgba(255,255,255,0.85)', centerEdge: 'rgba(255,255,255,0.62)',
+    sheen: 'rgba(255,255,255,0.60)', sparkle: 'aurora', sparkleCol: 'rgba(255,255,255,0.92)',
+    badge: [[0, '#4b6ad8'], [0.5, '#2db4c9'], [1, '#22b56c']],
+    badgeDir: 'h', badgeEdge: '#1b5a78', badgeStroke: '#173a63'
+  }
+};
+
+/* =====================================================================
+   v11.5 — 투명 유색 유리 구슬 팔레트 (내부 문양은 모든 등급 순수 블랙)
+   · 몸통은 alpha 0.4~0.65의 반투명 틴트 유리 → 뒤쪽 파스텔 카드 배경이 은근히 비친다.
+   · 중심부(lens)는 밝고 맑게 유지해 순수 블랙 문양의 가독성을 최대로.
+   · common    : 투명 슬레이트/베이지-실버 유리 + 실버·브라운 림
+   · rare      : 투명 스카이 블루 유리 + 선명한 스카이 블루 림
+   · epic      : 투명 로즈 핑크/루비 유리 + 핑크-레드 림
+   · legendary : 투명 오로라 시안-블루 유리 + 샴페인 골드~화이트~시안/블루~에메랄드 광택 림 + 별빛
    ===================================================================== */
 const ORB_BALL = {
   common: {
-    c3: '#f4f7fc', c1: '#aeb9cc', c2: '#4a5468', core: '#151a25',
-    halo: [[0, 'rgba(232,238,248,0.52)'], [0.55, 'rgba(150,164,188,0.20)'], [1, 'rgba(0,0,0,0)']],
-    rim: [[0, '#ffffff'], [0.34, '#e6ecf6'], [0.68, '#a9b5c9'], [1, '#7c879b']],
-    rimW: 0.075,
-    sigil: '#ffffff', sigilShadow: 'rgba(255,255,255,0.92)', accent: 'rgba(255,255,255,0.94)',
-    inner: 'rgba(255,255,255,0.34)', depth: 'rgba(5,8,16,0.62)', shadow: 'rgba(6,8,16,0.55)',
-    innerRim: 'rgba(255,255,255,0.36)', spark: false
+    c3: '#f7efe2', c1: '#cdbba0', c2: '#8c7863', core: '#4a3d30', crisp: '#c9b294',
+    halo: [[0, 'rgba(255,244,224,0.46)'], [0.55, 'rgba(200,178,148,0.16)'], [1, 'rgba(0,0,0,0)']],
+    body: [[0, 'rgba(255,253,248,0.62)'], [0.30, 'rgba(250,242,230,0.40)'], [0.62, 'rgba(214,196,170,0.40)'], [0.86, 'rgba(146,122,94,0.52)'], [1, 'rgba(96,78,58,0.62)']],
+    lens: [[0, 'rgba(255,255,255,0.76)'], [0.48, 'rgba(255,255,255,0.42)'], [0.84, 'rgba(255,255,255,0.07)'], [1, 'rgba(255,255,255,0)']],
+    rim: [[0, '#ffffff'], [0.30, '#f7ebda'], [0.62, '#c9b294'], [1, '#8c7863']],
+    rimW: 0.085, innerRim: 'rgba(255,248,236,0.66)',
+    edgeShade: 'rgba(70,54,36,0.30)', highlight: 'rgba(255,255,255,0.90)', arc: 'rgba(255,255,255,0.46)',
+    shadow: 'rgba(40,30,18,0.26)', spark: false
   },
   rare: {
-    c3: '#e4faff', c1: '#3fc4ff', c2: '#0a58bf', core: '#041f56',
-    halo: [[0, 'rgba(140,232,255,0.58)'], [0.55, 'rgba(40,160,240,0.22)'], [1, 'rgba(0,0,0,0)']],
-    rim: [[0, '#ffffff'], [0.30, '#d8f8ff'], [0.64, '#63d4ff'], [1, '#1a86e0']],
-    rimW: 0.078,
-    sigil: '#f4feff', sigilShadow: 'rgba(210,248,255,0.95)', accent: 'rgba(235,252,255,0.95)',
-    inner: 'rgba(255,255,255,0.36)', depth: 'rgba(2,16,48,0.62)', shadow: 'rgba(2,12,40,0.60)',
-    innerRim: 'rgba(220,250,255,0.40)', spark: false
+    c3: '#e4f8ff', c1: '#6cc3ec', c2: '#2f8fc4', core: '#1a5d86', crisp: '#5fbfe8',
+    halo: [[0, 'rgba(140,228,255,0.50)'], [0.55, 'rgba(70,180,240,0.18)'], [1, 'rgba(0,0,0,0)']],
+    body: [[0, 'rgba(244,253,255,0.62)'], [0.30, 'rgba(214,244,255,0.42)'], [0.62, 'rgba(108,196,240,0.42)'], [0.86, 'rgba(46,136,200,0.54)'], [1, 'rgba(20,84,140,0.62)']],
+    lens: [[0, 'rgba(255,255,255,0.78)'], [0.48, 'rgba(255,255,255,0.44)'], [0.84, 'rgba(255,255,255,0.08)'], [1, 'rgba(255,255,255,0)']],
+    rim: [[0, '#ffffff'], [0.30, '#d8f6ff'], [0.62, '#6cc3ec'], [1, '#2f8fc4']],
+    rimW: 0.09, innerRim: 'rgba(228,250,255,0.66)',
+    edgeShade: 'rgba(10,60,100,0.30)', highlight: 'rgba(255,255,255,0.92)', arc: 'rgba(255,255,255,0.50)',
+    shadow: 'rgba(10,40,70,0.28)', spark: false
   },
   epic: {
-    c3: '#ffe6e9', c1: '#ff4a64', c2: '#a30e2f', core: '#3e0414',
-    halo: [[0, 'rgba(255,120,140,0.62)'], [0.55, 'rgba(225,40,75,0.24)'], [1, 'rgba(0,0,0,0)']],
-    rim: [[0, '#fff6dc'], [0.32, '#ffffff'], [0.64, '#ffd0d6'], [1, '#ff8a9a']],
-    rimW: 0.082,
-    sigil: '#fff5f6', sigilShadow: 'rgba(255,228,214,0.95)', accent: 'rgba(255,240,235,0.94)',
-    inner: 'rgba(255,255,255,0.36)', depth: 'rgba(40,2,12,0.64)', shadow: 'rgba(30,2,10,0.62)',
-    innerRim: 'rgba(255,230,220,0.40)', spark: false
+    c3: '#ffe4ec', c1: '#ef6f9c', c2: '#c43a72', core: '#7e1c44', crisp: '#f07ca6',
+    halo: [[0, 'rgba(255,150,185,0.50)'], [0.55, 'rgba(230,90,140,0.18)'], [1, 'rgba(0,0,0,0)']],
+    body: [[0, 'rgba(255,246,250,0.62)'], [0.30, 'rgba(255,226,236,0.42)'], [0.62, 'rgba(245,124,164,0.42)'], [0.86, 'rgba(196,58,114,0.54)'], [1, 'rgba(126,28,68,0.62)']],
+    lens: [[0, 'rgba(255,255,255,0.78)'], [0.48, 'rgba(255,255,255,0.44)'], [0.84, 'rgba(255,255,255,0.08)'], [1, 'rgba(255,255,255,0)']],
+    rim: [[0, '#fff6fa'], [0.30, '#ffd0de'], [0.62, '#ef6f9c'], [1, '#c43a72']],
+    rimW: 0.092, innerRim: 'rgba(255,240,246,0.66)',
+    edgeShade: 'rgba(110,20,55,0.30)', highlight: 'rgba(255,255,255,0.92)', arc: 'rgba(255,255,255,0.50)',
+    shadow: 'rgba(80,10,40,0.28)', spark: false
   },
   legendary: {
-    c3: '#e8fcff', c1: '#2fa6ff', c2: '#0b2c96', core: '#040b3d',
-    halo: [[0, 'rgba(120,212,255,0.60)'], [0.50, 'rgba(70,132,255,0.24)'], [0.80, 'rgba(255,226,140,0.16)'], [1, 'rgba(0,0,0,0)']],
-    rim: [[0, '#fff6c8'], [0.26, '#ffe27a'], [0.50, '#ffffff'], [0.74, '#aef2ff'], [1, '#ffe9a8']],
-    rimW: 0.09,
-    sigil: null, /* 레전더리 문양은 샴페인 화이트→순백→아이스 화이트 그라데이션으로 12c에서 생성 */
-    sigilShadow: 'rgba(255,236,170,0.98)', accent: 'rgba(255,246,214,0.96)',
-    inner: 'rgba(255,255,255,0.38)', depth: 'rgba(2,6,40,0.68)', shadow: 'rgba(2,6,30,0.68)',
-    innerRim: 'rgba(255,244,205,0.42)', spark: true
+    c3: '#e8faff', c1: '#6fd8f0', c2: '#4b6ad8', core: '#243a9a', crisp: '#8fe8f0',
+    halo: [[0, 'rgba(140,236,230,0.50)'], [0.45, 'rgba(110,160,255,0.22)'], [0.80, 'rgba(255,220,150,0.16)'], [1, 'rgba(0,0,0,0)']],
+    body: [[0, 'rgba(247,254,255,0.66)'], [0.30, 'rgba(216,246,255,0.44)'], [0.60, 'rgba(104,208,240,0.42)'], [0.84, 'rgba(84,136,232,0.52)'], [1, 'rgba(60,90,190,0.60)']],
+    lens: [[0, 'rgba(255,255,255,0.80)'], [0.48, 'rgba(255,255,255,0.46)'], [0.84, 'rgba(255,255,255,0.08)'], [1, 'rgba(255,255,255,0)']],
+    rim: [[0, '#fff4c2'], [0.22, '#ffd98a'], [0.45, '#ffffff'], [0.68, '#a8ecff'], [0.85, '#5fd8f0'], [1, '#6ff0b8']],
+    rimW: 0.10, innerRim: 'rgba(255,246,214,0.70)',
+    edgeShade: 'rgba(20,40,120,0.30)', highlight: 'rgba(255,255,255,0.94)', arc: 'rgba(255,255,255,0.54)',
+    shadow: 'rgba(20,30,70,0.30)', spark: true
   }
 };
 
@@ -1562,6 +1615,80 @@ _orb('legendary', 'leg_sunheart', '태양의 심장', { atkMul: 0.1 },
 _orb('legendary', 'leg_moonchalice', '달의 성배', { hpMul: 0.1, healMul: 0.2 },
   { active: _active('달의 축복', 'heal', 1, { pct: 0.4, bonus: { kind: 'regen', per: 4, turns: 3 } }, _vfx('moon', '#d8f0ff', '#8aa8ff')) });
 
+/* =====================================================================
+   v11.5 — 성능 별점 (0.5★ ~ 6.0★, 0.5 단위 · 반개 별 포함)
+   · 모든 오브의 실제 수치(패시브 · 액티브 효과 · 트리거)를 점수로 환산해
+     등급별 밴드 안에서 0.5 단위로 산정한다.
+       common 0.5~2.0 / rare 2.0~3.5 / epic 3.5~4.5 / legendary 4.5~6.0
+   ===================================================================== */
+function _orbEffectScore(e) {
+  if (!e) return 0;
+  switch (e.kind) {
+    case 'slow': return (1 - e.mul) * e.dur * 1.15;
+    case 'stop': return e.dur * 1.35;
+    case 'shield': return e.hits * 1.15;
+    case 'purify': return e.count * 0.55;
+    case 'heal': return e.pct * 11;
+    case 'defUp': return e.pct * Math.max(1, Math.min(e.turns || 1, 3)) * 3.4;
+    case 'atkUp': return e.pct * e.attacks * 3.1;
+    case 'cleanse': return 1.4 + e.invuln * 0.9;
+    case 'invuln': return e.dur * 1.45;
+    case 'strike': return e.dmg / 42 + (e.stop ? e.stop * 0.8 : 0);
+    case 'strikeStop': return e.dmg / 42 + (e.stop || 0) * 0.8;
+    case 'siphon': return e.dmg / 45 + e.healPct * 9;
+    case 'regen': return e.per * e.turns * 0.1;
+    case 'critNext': return e.attacks * ((e.mult || 2.0) - 0.8) * 1.45;
+    case 'reflect': return e.hits * e.dmg / 55;
+    case 'haste': return e.pct * e.turns * 1.55;
+    case 'overload': return e.atkPct * e.attacks * 1.75 - e.hpCost * 4.5;
+    case 'reviveGuard': return 2.2 + e.pct * 3.5;
+    case 'mega_guard': return 6.5;
+    case 'fullHeal': return 5.2;
+    case 'balance': return e.pct * 10 + e.invuln * 1.2;
+    default: return 0;
+  }
+}
+function _orbScore(o) {
+  const p = o.pass || {};
+  let s = 0;
+  if (p.hpMul) s += p.hpMul * 18;
+  if (p.defMul) s += p.defMul * 20;
+  if (p.atkMul) s += p.atkMul * 18;
+  if (p.spdMul) s += p.spdMul * 16;
+  if (p.invulnAdd) s += p.invulnAdd * 13;
+  if (p.regen) s += p.regen * 0.55;
+  if (p.krRes) s += p.krRes * 3.0;
+  if (p.burnRes) s += p.burnRes * 2.4;
+  if (p.critAdd) s += p.critAdd * 20;
+  if (p.healMul) s += p.healMul * 5;
+  if (p.startHeal) s += p.startHeal * 0.11;
+  if (p.startShield) s += p.startShield * 0.8;
+  if (p.firstTurnShield) s += p.firstTurnShield * 0.7;
+  if (p.lowHpDef) s += p.lowHpDef * 7;
+  if (p.vs) for (const g in p.vs) s += p.vs[g] * 9;
+  if (o.active) {
+    const a = o.active;
+    s += _orbEffectScore(a) * (a.charges || 1);
+    if (a.bonus) s += _orbEffectScore(a.bonus) * (a.charges || 1) * 0.8;
+  }
+  if (o.trigger === 'phoenix') s += 11.0;   /* 치명타 1회 버티고 35% 부활 */
+  return s;
+}
+function _orbRating(o) {
+  /* 기획서 시그니처 3종 — 최상위 티어 */
+  if (o.id === 'leg_time_shard' || o.id === 'leg_mega_guard') return 6.0;
+  if (o.id === 'leg_rage') return 5.5;
+  const s = _orbScore(o);
+  let r;
+  if (o.rarity === 'common') r = 0.5 + clamp((s - 0.22) / (1.10 - 0.22), 0, 1) * 1.5;
+  else if (o.rarity === 'rare') r = 2.0 + clamp((s - 1.08) / (2.60 - 1.08), 0, 1) * 1.5;
+  else if (o.rarity === 'epic') r = 3.5 + clamp((s - 1.89) / (7.06 - 1.89), 0, 1) * 1.0;
+  else r = 4.5 + clamp((s - 4.40) / (11.50 - 4.40), 0, 1) * 1.0;
+  r = Math.round(r * 2) / 2;
+  const band = { common: [0.5, 2.0], rare: [2.0, 3.5], epic: [3.5, 4.5], legendary: [4.5, 6.0] }[o.rarity] || [0.5, 6.0];
+  return clamp(r, band[0], band[1]);
+}
+
 /* ---- 문양(기본+장식) 자동 배정 — 150종 모두 서로 다른 조합 ---- */
 for (let i = 0; i < ORB_LIST.length; i++) {
   const o = ORB_LIST[i];
@@ -1573,6 +1700,8 @@ for (let i = 0; i < ORB_LIST.length; i++) {
   o.c1 = P.c1;
   o.c2 = P.c2;
   o.c3 = P.c3;
+  /* 성능 별점 (v11.5) — 0.5★ ~ 6.0★ */
+  o.rating = _orbRating(o);
 }
 
 const ORB_BY_ID = {};
@@ -2042,8 +2171,8 @@ const ORB_DEBUG = {
   },
   addFreeRare(n) { orbStore.freeRareDraws = Math.max(0, (orbStore.freeRareDraws || 0) + (n == null ? 1 : n)); orbSave(); return orbStore.freeRareDraws; },
   stats() { return orbPassiveStats(); },
-  list() { return ORB_LIST.map(o => ({ id: o.id, name: o.name, rarity: o.rarity, sigil: o.sigil, accent: o.accent, active: o.active ? o.active.kind : null, trigger: o.trigger || null, pass: o.pass })); },
-  def(id) { const o = ORB_BY_ID[id]; if (!o) return null; return { id: o.id, name: o.name, rarity: o.rarity, pass: o.pass, active: o.active || null, trigger: o.trigger || null, desc: o.desc || null, lines: orbEffectLines(o) }; },
+  list() { return ORB_LIST.map(o => ({ id: o.id, name: o.name, rarity: o.rarity, sigil: o.sigil, accent: o.accent, active: o.active ? o.active.kind : null, trigger: o.trigger || null, pass: o.pass, rating: o.rating })); },
+  def(id) { const o = ORB_BY_ID[id]; if (!o) return null; return { id: o.id, name: o.name, rarity: o.rarity, pass: o.pass, active: o.active || null, trigger: o.trigger || null, desc: o.desc || null, lines: orbEffectLines(o), rating: o.rating }; },
   resetAll() {
     try { localStorage.removeItem(ORB_STORE_KEY); } catch (e) { }
     orbStore = orbDefaultState();
@@ -2098,7 +2227,7 @@ function drawOrbSigil(g, cx, cy, R, sig, color) {
       g.bezierCurveTo(cx + R * 0.48, cy + R * 0.94, cx - R * 0.48, cy + R * 0.94, cx - R * 0.62, cy + R * 0.5);
       g.bezierCurveTo(cx - R * 0.78, cy + R * 0.05, cx - R * 0.34, cy - R * 0.4, cx, cy - R * 0.96);
       g.fill();
-      g.fillStyle = 'rgba(255,255,255,0.55)';
+      g.fillStyle = 'rgba(0,0,0,0.32)';
       g.beginPath(); g.ellipse(cx - R * 0.22, cy + R * 0.2, R * 0.12, R * 0.24, 0.4, 0, TAU); g.fill();
       break;
     case 'flame':
@@ -2385,101 +2514,102 @@ function drawOrbAccent(g, cx, cy, R, acc, color) {
   g.restore();
 }
 
-/* 유리 구(球) 아이콘을 오프스크린 캔버스에 그린다 — v11.4.1 등급별 통일 색감 */
+/* ================================================================
+   v11.5 — 투명 유색 유리 구슬 아이콘
+   · 몸통: alpha 틴트 유리(뒤 파스텔 카드 배경이 은근히 비침) + 밝은 중심 렌즈
+   · 문양(sigil)·장식(accent): 예외 없이 순수 블랙(#000000)
+   · 림: 등급 컬러(레전더리는 샴페인 골드~화이트~시안~에메랄드) + 미세 별빛
+   ================================================================ */
 function drawOrbIconCanvas(g, cx, cy, R, def) {
-  const Rr = ORB_RARITY[def.rarity] || ORB_RARITY.common;
   const P = (typeof ORB_BALL !== 'undefined' && ORB_BALL[def.rarity]) ? ORB_BALL[def.rarity] : ORB_BALL.common;
+  const orbR = R * 0.94;
   g.save();
-  // 등급별 바깥 후광 (캔버스 가장자리에서 잘리지 않도록 1.22R 안에서 투명해짐)
-  g.save();
-  const halo = g.createRadialGradient(cx, cy, R * 0.62, cx, cy, R * 1.22);
+  // 1) 등급별 바깥 후광 (캔버스 가장자리에서 잘리지 않도록 1.22R 안에서 투명해짐)
+  const halo = g.createRadialGradient(cx, cy, orbR * 0.55, cx, cy, R * 1.22);
   for (let i = 0; i < P.halo.length; i++) halo.addColorStop(P.halo[i][0], P.halo[i][1]);
   g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, R * 1.22, 0, TAU); g.fill();
-  g.restore();
 
-  // 드롭 섀도 — 카드 배경 위에서 구슬이 묻히지 않도록 어두운 접지 그림자
+  // 2) 접지 드롭 섀도
   g.save();
-  g.shadowColor = P.shadow; g.shadowBlur = R * 0.20; g.shadowOffsetY = R * 0.075;
-  g.fillStyle = P.core;
-  g.beginPath(); g.arc(cx, cy, R * 0.94, 0, TAU); g.fill();
+  g.shadowColor = P.shadow; g.shadowBlur = R * 0.16; g.shadowOffsetY = R * 0.07;
+  g.fillStyle = P.edgeShade;
+  g.beginPath(); g.arc(cx, cy, orbR, 0, TAU); g.fill();
   g.restore();
 
-  // 구(球) 몸통 — 등급 통일 유리/크리스탈 (밝은 코어 → 등급색 → 깊은 바닥)
-  const body = g.createRadialGradient(cx - R * 0.36, cy - R * 0.42, R * 0.04, cx + R * 0.02, cy + R * 0.04, R * 1.02);
-  body.addColorStop(0, '#ffffff');
-  body.addColorStop(0.13, P.c3);
-  body.addColorStop(0.42, P.c1);
-  body.addColorStop(0.78, P.c2);
-  body.addColorStop(1, P.core);
-  g.beginPath(); g.arc(cx, cy, R * 0.94, 0, TAU);
+  // 3) 유리 몸통 — 반투명 등급 틴트 (뒤 배경이 비쳐 보인다)
+  const body = g.createRadialGradient(cx - R * 0.34, cy - R * 0.40, R * 0.03, cx + R * 0.02, cy + R * 0.04, R * 1.02);
+  for (let i = 0; i < P.body.length; i++) body.addColorStop(P.body[i][0], P.body[i][1]);
+  g.beginPath(); g.arc(cx, cy, orbR, 0, TAU);
   g.fillStyle = body; g.fill();
 
-  // 내부 문양 (빛나는 심볼)
+  // 4) 구슬 내부 (클립)
   g.save();
-  g.beginPath(); g.arc(cx, cy, R * 0.86, 0, TAU); g.clip();
-  // 내부 발광
-  const ig = g.createRadialGradient(cx, cy, 0, cx, cy, R * 0.78);
-  ig.addColorStop(0, P.inner);
-  ig.addColorStop(0.6, 'rgba(255,255,255,0.06)');
-  ig.addColorStop(1, 'rgba(0,0,0,0.20)');
-  g.fillStyle = ig; g.fillRect(cx - R, cy - R, R * 2, R * 2);
-  // 문양 색 — 등급 통일 (레전더리는 샴페인 화이트→순백→아이스 화이트 그라데이션)
-  let sigCol = P.sigil;
-  if (def.rarity === 'legendary') {
-    sigCol = g.createLinearGradient(cx, cy - R * 0.52, cx, cy + R * 0.52);
-    sigCol.addColorStop(0, '#fff7d6'); sigCol.addColorStop(0.5, '#ffffff'); sigCol.addColorStop(1, '#d8f6ff');
-  }
-  g.save();
-  g.shadowColor = P.sigilShadow;
-  g.shadowBlur = Math.max(4, R * (def.rarity === 'legendary' ? 0.30 : 0.22));
-  drawOrbSigil(g, cx, cy, R * 0.52, def.sigil, sigCol);
-  drawOrbAccent(g, cx, cy, R * 0.52, def.accent, P.accent);
-  g.restore();
-  // 깊이감 — 가장자리로 갈수록 등급 고유의 어두운 바닥색으로 가라앉아 문양 대비를 살림
-  const dg = g.createRadialGradient(cx - R * 0.08, cy - R * 0.10, R * 0.30, cx, cy, R * 0.94);
-  dg.addColorStop(0, 'rgba(0,0,0,0)');
-  dg.addColorStop(0.62, 'rgba(0,0,0,0)');
-  dg.addColorStop(1, P.depth);
-  g.fillStyle = dg; g.fillRect(cx - R, cy - R, R * 2, R * 2);
-  // 아래쪽 어두운 그라데이션 (입체감)
-  const sh = g.createLinearGradient(cx, cy - R * 0.2, cx, cy + R);
-  sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,10,0.5)');
-  g.fillStyle = sh; g.fillRect(cx - R, cy - R, R * 2, R * 2);
-  // 반사광 (위쪽 유리 하이라이트)
-  g.fillStyle = 'rgba(255,255,255,0.78)';
-  g.beginPath(); g.ellipse(cx - R * 0.36, cy - R * 0.48, R * 0.3, R * 0.16, -0.62, 0, TAU); g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.95)';
-  g.beginPath(); g.ellipse(cx - R * 0.52, cy - R * 0.56, R * 0.08, R * 0.05, -0.62, 0, TAU); g.fill();
+  g.beginPath(); g.arc(cx, cy, orbR * 0.995, 0, TAU); g.clip();
+  // 4a) 밝고 맑은 중심 렌즈 — 순수 블랙 문양 가독성 최대
+  const lens = g.createRadialGradient(cx, cy, 0, cx, cy, R * 0.80);
+  for (let i = 0; i < P.lens.length; i++) lens.addColorStop(P.lens[i][0], P.lens[i][1]);
+  g.fillStyle = lens; g.fillRect(cx - R, cy - R, R * 2, R * 2);
+
+  // 4b) 문양 + 장식 — 무조건 순수 블랙 (#000000)
+  const SIG = '#000000';
+  drawOrbSigil(g, cx, cy, R * 0.53, def.sigil, SIG);
+  drawOrbAccent(g, cx, cy, R * 0.53, def.accent, SIG);
+
+  // 4c) 가장자리 유리 두께 음영 (중심은 밝게 유지)
+  const eg = g.createRadialGradient(cx, cy, R * 0.68, cx, cy, orbR);
+  eg.addColorStop(0, 'rgba(0,0,0,0)');
+  eg.addColorStop(0.76, 'rgba(0,0,0,0)');
+  eg.addColorStop(1, P.edgeShade);
+  g.fillStyle = eg; g.fillRect(cx - R, cy - R, R * 2, R * 2);
+
+  // 4d) 아래쪽 바닥 반사 (아주 옅은 유리 반사)
+  const bot = g.createLinearGradient(cx, cy + R * 0.18, cx, cy + orbR);
+  bot.addColorStop(0, 'rgba(255,255,255,0)');
+  bot.addColorStop(1, 'rgba(255,255,255,0.26)');
+  g.fillStyle = bot; g.fillRect(cx - R, cy - R, R * 2, R * 2);
+
+  // 4e) 위쪽 유리 하이라이트
+  g.fillStyle = P.highlight;
+  g.beginPath(); g.ellipse(cx - R * 0.40, cy - R * 0.52, R * 0.25, R * 0.125, -0.62, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.96)';
+  g.beginPath(); g.ellipse(cx - R * 0.60, cy - R * 0.44, R * 0.065, R * 0.042, -0.62, 0, TAU); g.fill();
   // 아래쪽 반사 아크
-  g.strokeStyle = 'rgba(255,255,255,0.36)'; g.lineWidth = Math.max(1, R * 0.055);
-  g.beginPath(); g.arc(cx, cy, R * 0.78, Math.PI * 0.18, Math.PI * 0.56); g.stroke();
-  // 레전더리 — 별빛 광택 (샴페인 화이트 4갈래 별 + 반짝이 점)
+  g.strokeStyle = P.arc; g.lineWidth = Math.max(1, R * 0.045);
+  g.beginPath(); g.arc(cx, cy, R * 0.80, Math.PI * 0.20, Math.PI * 0.54); g.stroke();
+
+  // 4f) 레전더리 — 미세한 별빛 글린트 (샴페인/화이트/민트)
   if (P.spark) {
-    const drawGlint = (gx, gy, s) => {
-      const gg = g.createRadialGradient(gx, gy, 0, gx, gy, s * 1.6);
-      gg.addColorStop(0, 'rgba(255,250,220,0.75)'); gg.addColorStop(1, 'rgba(255,250,220,0)');
-      g.fillStyle = gg; g.beginPath(); g.arc(gx, gy, s * 1.6, 0, TAU); g.fill();
-      g.fillStyle = '#fffbe6';
+    const drawGlint = (gx, gy, s, col) => {
+      const gg = g.createRadialGradient(gx, gy, 0, gx, gy, s * 1.7);
+      gg.addColorStop(0, 'rgba(255,252,232,0.80)'); gg.addColorStop(1, 'rgba(255,252,232,0)');
+      g.fillStyle = gg; g.beginPath(); g.arc(gx, gy, s * 1.7, 0, TAU); g.fill();
+      g.fillStyle = col || '#fffbe6';
       g.beginPath();
       g.moveTo(gx, gy - s); g.lineTo(gx + s * 0.22, gy - s * 0.22); g.lineTo(gx + s, gy); g.lineTo(gx + s * 0.22, gy + s * 0.22);
-      g.lineTo(gx, gy + s); g.lineTo(gx - s * 0.22, gy + s * 0.22); g.lineTo(gx - s, gy); g.lineTo(gx - s * 0.22, gy - s * 0.22); g.closePath(); g.fill();
+      g.lineTo(gx, gy + s); g.lineTo(gx - s * 0.22, gy + s * 0.22); g.lineTo(gx - s, gy); g.lineTo(gx - s * 0.22, gy - s * 0.22);
+      g.closePath(); g.fill();
     };
-    drawGlint(cx + R * 0.44, cy - R * 0.42, R * 0.19);
-    drawGlint(cx + R * 0.58, cy - R * 0.10, R * 0.09);
-    g.fillStyle = 'rgba(255,250,225,0.9)';
-    g.beginPath(); g.arc(cx - R * 0.28, cy + R * 0.52, R * 0.055, 0, TAU); g.fill();
+    drawGlint(cx + R * 0.44, cy - R * 0.44, R * 0.17, '#fffbe6');
+    drawGlint(cx + R * 0.58, cy - R * 0.10, R * 0.08, '#d8fff0');
+    g.fillStyle = 'rgba(216,255,240,0.92)';
+    g.beginPath(); g.arc(cx - R * 0.30, cy + R * 0.52, R * 0.05, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(255,246,214,0.90)';
+    g.beginPath(); g.arc(cx + R * 0.24, cy + R * 0.56, R * 0.038, 0, TAU); g.fill();
   }
   g.restore();
 
-  // 등급 통일 림 라이트 (선명한 외곽 유리 테두리)
+  // 5) 등급 컬러 림 (유리 외곽 테두리)
   g.save();
   const rimG = g.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
   for (let i = 0; i < P.rim.length; i++) rimG.addColorStop(P.rim[i][0], P.rim[i][1]);
   g.strokeStyle = rimG; g.lineWidth = Math.max(1.8, R * P.rimW);
-  g.beginPath(); g.arc(cx, cy, R * 0.94, 0, TAU); g.stroke();
+  g.beginPath(); g.arc(cx, cy, orbR, 0, TAU); g.stroke();
   // 안쪽 얇은 림
-  g.strokeStyle = P.innerRim; g.lineWidth = Math.max(1, R * 0.03);
-  g.beginPath(); g.arc(cx, cy, R * 0.82, 0, TAU); g.stroke();
+  g.strokeStyle = P.innerRim; g.lineWidth = Math.max(1, R * 0.028);
+  g.beginPath(); g.arc(cx, cy, orbR * 0.86, 0, TAU); g.stroke();
+  // 바깥 얇은 다크 엣지 (밝은 파스텔 위에서도 윤곽이 살도록)
+  g.strokeStyle = 'rgba(24,26,34,0.30)'; g.lineWidth = Math.max(0.8, R * 0.018);
+  g.beginPath(); g.arc(cx, cy, orbR + Math.max(1.2, R * 0.045), 0, TAU); g.stroke();
   g.restore();
   g.restore();
 }
@@ -2493,9 +2623,9 @@ function orbIconCanvas(def, px) {
   orbIconCache[key] = c;
   return c;
 }
-/* 메인 캔버스에 오브 아이콘 그리기 */
+/* 메인 캔버스에 오브 아이콘 그리기 (큰 구슬은 더 높은 해상도로 캐시) */
 function drawOrbMini(cx, cy, r, def, alpha) {
-  const px = 96;
+  const px = r >= 34 ? 192 : (r >= 18 ? 128 : 96);
   const c = orbIconCanvas(def, px);
   ctx.save();
   if (alpha != null) ctx.globalAlpha *= alpha;
@@ -2506,11 +2636,11 @@ function drawOrbMini(cx, cy, r, def, alpha) {
 function drawOrbSilhouetteMini(cx, cy, r) {
   ctx.save();
   const g = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.1, cx, cy, r);
-  g.addColorStop(0, 'rgba(120,128,145,0.5)'); g.addColorStop(0.6, 'rgba(48,54,68,0.85)'); g.addColorStop(1, 'rgba(16,18,24,0.95)');
+  g.addColorStop(0, 'rgba(120,128,145,0.6)'); g.addColorStop(0.6, 'rgba(48,54,68,0.88)'); g.addColorStop(1, 'rgba(16,18,24,0.96)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = Math.max(1.4, r * 0.08);
+  ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = Math.max(1.4, r * 0.08);
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
   ctx.font = Math.round(r * 1.15) + 'px ' + KFONT;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('?', cx, cy + r * 0.06);
@@ -2518,53 +2648,255 @@ function drawOrbSilhouetteMini(cx, cy, r) {
   ctx.restore();
 }
 
-/* 등급 배경 카드 — 커먼 회색 / 레어 하늘색 / 에픽 붉은색 / 레전더리 파랑 그라데이션 */
+/* ================================================================
+   v11.5 — 쿠킹덤 토핑 타르트풍 등급 카드 배경
+   · 둥근 사각형 + 다크 아웃라인 + 밝은 외곽 프레임 + 등급 안쪽 베벨 + 중앙 패널
+   · legendary: 라벤더-핑크 → 스카이 블루 → 민트/아쿠아 오로라 + 다이아 반짝이 + 글로우 테두리
+   ================================================================ */
+function orbTart(rarity) { return ORB_TART[rarity] || ORB_TART.common; }
 function orbCardBg(x, y, w, h, rarity, rad, dim) {
   const r = rad == null ? 9 : rad;
+  const T = orbTart(rarity);
   const t = G.t;
-  roundRect(x, y, w, h, r);
-  const g = ctx.createLinearGradient(x, y, x + w * 0.9, y + h);
-  if (rarity === 'legendary') {
-    g.addColorStop(0, '#071a5e'); g.addColorStop(0.34, '#123fc0'); g.addColorStop(0.68, '#2b9cff'); g.addColorStop(1, '#a4f2ff');
-  } else if (rarity === 'epic') {
-    g.addColorStop(0, '#ff9099'); g.addColorStop(0.45, '#d92742'); g.addColorStop(1, '#6a0b22');
-  } else if (rarity === 'rare') {
-    g.addColorStop(0, '#9eeeff'); g.addColorStop(0.45, '#2a9df0'); g.addColorStop(1, '#0d4b98');
-  } else {
-    g.addColorStop(0, '#a7adb9'); g.addColorStop(0.5, '#6d7380'); g.addColorStop(1, '#3a3f49');
-  }
-  ctx.fillStyle = g; ctx.fill();
+  const m = Math.min(w, h);
   ctx.save();
-  roundRect(x, y, w, h, r); ctx.clip();
-  // 광택 대각선
-  ctx.globalAlpha = rarity === 'legendary' ? 0.5 : rarity === 'epic' ? 0.28 : rarity === 'rare' ? 0.3 : 0.16;
-  const sx = x + ((t * (rarity === 'legendary' ? 46 : 22) + (def0Hash(rarity) % 90)) % (w + 120)) - 60;
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath(); ctx.moveTo(sx, y - 4); ctx.lineTo(sx + 22, y - 4); ctx.lineTo(sx - 8, y + h + 4); ctx.lineTo(sx - 30, y + h + 4); ctx.closePath(); ctx.fill();
+  // 1) 밝은 외곽 프레임
+  roundRect(x, y, w, h, r);
+  const og = ctx.createLinearGradient(x, y + h * 0.1, x + w * 0.35, y + h);
+  og.addColorStop(0, T.outerTop); og.addColorStop(1, T.outerBot);
+  ctx.fillStyle = og; ctx.fill();
+  // 2) 안쪽 프레임 (등급 베벨)
+  const b1 = Math.max(2.6, m * 0.055);
+  roundRect(x + b1, y + b1, w - b1 * 2, h - b1 * 2, Math.max(1, r - b1 * 0.55));
+  const ig = ctx.createLinearGradient(x, y, x, y + h);
+  for (let i = 0; i < T.innerStops.length; i++) ig.addColorStop(T.innerStops[i][0], T.innerStops[i][1]);
+  ctx.fillStyle = ig; ctx.fill();
+  ctx.strokeStyle = T.innerEdge; ctx.lineWidth = Math.max(0.8, m * 0.011);
+  ctx.stroke();
+  // 3) 중앙 패널
+  const b2 = b1 + Math.max(2.2, m * 0.036);
+  const cr = Math.max(1, r - b2 * 0.72);
+  roundRect(x + b2, y + b2, w - b2 * 2, h - b2 * 2, cr);
+  const cg = ctx.createLinearGradient(x, y, x, y + h);
+  for (let i = 0; i < T.centerStops.length; i++) cg.addColorStop(T.centerStops[i][0], T.centerStops[i][1]);
+  ctx.fillStyle = cg; ctx.fill();
+  ctx.strokeStyle = T.centerEdge; ctx.lineWidth = Math.max(0.7, m * 0.009);
+  ctx.stroke();
+  // 4) 패널 내부 장식
+  ctx.save();
+  roundRect(x + b2, y + b2, w - b2 * 2, h - b2 * 2, cr);
+  ctx.clip();
+  // 왼쪽 위 매끈한 유리 광택
+  const sx = x + b2 + w * 0.05, sy = y + b2 + h * 0.03;
+  const glow = ctx.createRadialGradient(sx, sy, m * 0.02, sx, sy, m * 0.56);
+  glow.addColorStop(0, T.sheen); glow.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glow; ctx.fillRect(x + b2, y + b2, w * 0.72, h * 0.72);
   if (rarity === 'legendary') {
-    for (let i = 0; i < 7; i++) {
-      const px = x + 8 + ((i * 53 + 17) % Math.max(10, w - 16));
-      const py = y + 6 + ((i * 37 + 11) % Math.max(10, h - 12));
-      const a = 0.35 + 0.55 * Math.abs(Math.sin(t * 2.2 + i * 1.7));
-      ctx.globalAlpha = a * 0.85; ctx.fillStyle = '#ffffff';
-      ctx.fillRect(px, py, 2, 2);
-      if (i % 2 === 0) { ctx.fillRect(px - 2.5, py + 0.6, 7, 0.9); ctx.fillRect(px + 0.6, py - 2.5, 0.9, 7); }
+    // 오로라 사선 빛줄기
+    for (let i = 0; i < 4; i++) {
+      const bx = x + w * (0.10 + i * 0.13) + Math.sin(t * 1.1 + i * 1.7) * w * 0.02;
+      ctx.save();
+      ctx.globalAlpha = 0.16 + 0.10 * Math.abs(Math.sin(t * 1.5 + i * 2.1));
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(bx, y + b2); ctx.lineTo(bx + w * 0.10, y + b2);
+      ctx.lineTo(bx - w * 0.11, y + h); ctx.lineTo(bx - w * 0.21, y + h);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    // 화이트/민트 다이아 반짝이
+    const sp = [[0.16, 0.24, 0.050], [0.82, 0.16, 0.046], [0.88, 0.66, 0.056], [0.24, 0.80, 0.046], [0.60, 0.46, 0.030], [0.44, 0.12, 0.026]];
+    for (let i = 0; i < sp.length; i++) {
+      const px = x + w * sp[i][0], py = y + h * sp[i][1], sr = m * sp[i][2];
+      const a = 0.5 + 0.45 * Math.abs(Math.sin(t * 2.0 + i * 1.6));
+      ctx.save(); ctx.globalAlpha = a;
+      const gg = ctx.createRadialGradient(px, py, 0, px, py, sr * 1.9);
+      gg.addColorStop(0, 'rgba(255,255,255,0.85)'); gg.addColorStop(0.5, 'rgba(190,255,236,0.35)'); gg.addColorStop(1, 'rgba(190,255,236,0)');
+      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(px, py, sr * 1.9, 0, TAU); ctx.fill();
+      ctx.fillStyle = i % 2 ? '#ffffff' : '#d8fff0';
+      ctx.beginPath(); ctx.moveTo(px, py - sr); ctx.lineTo(px + sr * 0.6, py); ctx.lineTo(px, py + sr); ctx.lineTo(px - sr * 0.6, py); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  } else if (T.sparkle === 'diamond') {
+    // 에픽 — 은은한 다이아 반짝이
+    const sp = [[0.18, 0.22, 0.050], [0.80, 0.14, 0.040], [0.86, 0.72, 0.055], [0.22, 0.82, 0.042], [0.62, 0.52, 0.028]];
+    for (let i = 0; i < sp.length; i++) {
+      const px = x + w * sp[i][0], py = y + h * sp[i][1], sr = m * sp[i][2];
+      const a = 0.42 + 0.40 * Math.abs(Math.sin(t * 1.8 + i * 1.9));
+      ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = T.sparkleCol || '#ffffff';
+      ctx.beginPath(); ctx.moveTo(px, py - sr); ctx.lineTo(px + sr * 0.62, py); ctx.lineTo(px, py + sr); ctx.lineTo(px - sr * 0.62, py); ctx.closePath(); ctx.fill();
+      ctx.restore();
     }
   }
   ctx.restore();
-  // 테두리
+  // 5) 지나가는 대각선 광택
   ctx.save();
-  roundRect(x + 0.8, y + 0.8, w - 1.6, h - 1.6, Math.max(0, r - 0.8));
-  if (rarity === 'legendary') {
-    const bg = ctx.createLinearGradient(x, y, x + w, y + h);
-    bg.addColorStop(0, '#fff3b0'); bg.addColorStop(0.5, '#ffe27a'); bg.addColorStop(1, '#9ff0ff');
-    ctx.strokeStyle = bg; ctx.lineWidth = 2.2;
-  } else ctx.strokeStyle = ORB_RARITY[rarity].border; ctx.lineWidth = 1.4;
-  ctx.stroke();
+  roundRect(x, y, w, h, r); ctx.clip();
+  ctx.globalAlpha = rarity === 'legendary' ? 0.30 : 0.22;
+  const shx = x + ((t * 26 + (def0Hash(rarity) % 90)) % (w + 120)) - 60;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.moveTo(shx, y - 4); ctx.lineTo(shx + 15, y - 4); ctx.lineTo(shx - 15, y + h + 4); ctx.lineTo(shx - 30, y + h + 4); ctx.closePath(); ctx.fill();
   ctx.restore();
-  if (dim) { roundRect(x, y, w, h, r); ctx.fillStyle = 'rgba(4,6,12,0.55)'; ctx.fill(); }
+  // 6) 쿠킹덤 특유의 또렷한 다크 아웃라인
+  ctx.save();
+  roundRect(x + 0.9, y + 0.9, w - 1.8, h - 1.8, Math.max(0, r - 0.9));
+  ctx.strokeStyle = T.line; ctx.lineWidth = 1.8; ctx.stroke();
+  if (rarity === 'legendary') {
+    roundRect(x + 2.4, y + 2.4, w - 4.8, h - 4.8, Math.max(1, r - 2.4));
+    ctx.strokeStyle = 'rgba(255,255,255,0.88)'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  ctx.restore();
+  // 7) 미보유 — 어둡고 채도 낮게
+  if (dim) {
+    roundRect(x, y, w, h, r);
+    ctx.fillStyle = 'rgba(18,20,30,0.56)'; ctx.fill();
+  }
+  ctx.restore();
 }
 function def0Hash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 997; return h; }
+
+/* ================================================================
+   v11.5 — 오브 카드 부품: 타입 캡슐 · 육각 리본 배지 · 성능 별점
+   ================================================================ */
+function orbTypeTag(def) {
+  return def.active ? 'ACTIVE' : def.trigger ? 'TRIGGER' : 'PASSIVE';
+}
+/* 우상단 타입 캡슐 (xRight = 오른쪽 끝, yTop = 위쪽) */
+function drawOrbTypeTag(xRight, yTop, h, type) {
+  const fs = Math.max(5.0, h * 0.56);
+  ctx.save();
+  ctx.font = fs + 'px ' + KFONT;
+  const tw = ctx.measureText(type).width;
+  const w = tw + h * 0.78;
+  const x = xRight - w;
+  roundRect(x, yTop, w, h, h * 0.5);
+  ctx.fillStyle = 'rgba(22,24,34,0.82)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.34)'; ctx.lineWidth = Math.max(0.7, h * 0.065); ctx.stroke();
+  ctx.fillStyle = type === 'ACTIVE' ? '#ffe9a8' : type === 'TRIGGER' ? '#c8f2ff' : '#ffffff';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(type, x + w / 2, yTop + h / 2 + fs * 0.06);
+  ctx.restore();
+  return w;
+}
+/* 쿠킹덤풍 양끝 뾰족 육각 리본 배지  ⟨ LEGENDARY ⟩  */
+function drawOrbHexBadge(cx, cy, h, rarity, opts) {
+  opts = opts || {};
+  const T = orbTart(rarity);
+  const R0 = ORB_RARITY[rarity] || ORB_RARITY.common;
+  const en = opts.label || R0.en;
+  let fs = Math.max(5.0, h * 0.56);
+  const maxW = opts.maxW || 9999;
+  let tw = measure(en, fs, true);
+  let bw = tw + h * 1.20;
+  if (bw > maxW) {
+    const k = (maxW - h * 1.20) / Math.max(1, tw);
+    fs = Math.max(4.0, fs * k);
+    tw = measure(en, fs, true);
+    bw = Math.min(maxW, tw + h * 1.20);
+  }
+  const x0 = opts.align === 'left' ? cx : cx - bw / 2;
+  const x1 = x0 + bw, xc = x0 + bw / 2;
+  const tip = h * 0.44, hh = h / 2;
+  const alpha = opts.alpha == null ? 1 : opts.alpha;
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  const hexPath = (inset) => {
+    const i = inset || 0;
+    ctx.beginPath();
+    ctx.moveTo(x0 - i * 1.5, cy);
+    ctx.lineTo(x0 + tip - i, cy - hh + i);
+    ctx.lineTo(x1 - tip + i, cy - hh + i);
+    ctx.lineTo(x1 + i * 1.5, cy);
+    ctx.lineTo(x1 - tip + i, cy + hh - i);
+    ctx.lineTo(x0 + tip - i, cy + hh - i);
+    ctx.closePath();
+  };
+  // 그림자 + 본체 그라데이션
+  ctx.save();
+  ctx.shadowColor = 'rgba(20,20,30,0.38)'; ctx.shadowBlur = h * 0.24; ctx.shadowOffsetY = h * 0.10;
+  hexPath(0);
+  const horiz = T.badgeDir === 'h';
+  const bg = horiz
+    ? ctx.createLinearGradient(x0, cy, x1, cy)
+    : ctx.createLinearGradient(xc, cy - hh, xc, cy + hh);
+  for (let i = 0; i < T.badge.length; i++) bg.addColorStop(T.badge[i][0], T.badge[i][1]);
+  ctx.fillStyle = bg; ctx.fill();
+  ctx.restore();
+  // 베벨 하이라이트 · 음영 · 접힌 리본 선
+  ctx.save();
+  hexPath(0); ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,0.26)';
+  ctx.beginPath(); ctx.moveTo(x0 - 4, cy); ctx.lineTo(x0 + tip, cy - hh); ctx.lineTo(x1 - tip, cy - hh); ctx.lineTo(x1 + 4, cy); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.14)';
+  ctx.beginPath(); ctx.moveTo(x0 - 4, cy); ctx.lineTo(x0 + tip, cy + hh); ctx.lineTo(x1 - tip, cy + hh); ctx.lineTo(x1 + 4, cy); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = T.badgeEdge; ctx.lineWidth = Math.max(0.8, h * 0.055); ctx.globalAlpha *= 0.55;
+  ctx.beginPath(); ctx.moveTo(x0 + tip, cy - hh); ctx.lineTo(x0 + tip * 1.55, cy); ctx.lineTo(x0 + tip, cy + hh); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x1 - tip, cy - hh); ctx.lineTo(x1 - tip * 1.55, cy); ctx.lineTo(x1 - tip, cy + hh); ctx.stroke();
+  ctx.restore();
+  // 외곽선
+  hexPath(0);
+  ctx.strokeStyle = T.badgeEdge; ctx.lineWidth = Math.max(1.1, h * 0.085); ctx.lineJoin = 'round'; ctx.stroke();
+  // 배지 글자 — 흰색 + 짙은 외곽선
+  ctx.font = fs + 'px ' + KFONT;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = T.badgeStroke; ctx.lineWidth = Math.max(1.3, fs * 0.24);
+  ctx.strokeText(en, xc, cy + fs * 0.08);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(en, xc, cy + fs * 0.08);
+  ctx.restore();
+  return bw;
+}
+/* 성능 별점 — 6개 별 (꽉 찬 별 / 반개 별 / 빈 별) */
+function orbStarPath(g, cx, cy, r) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const rr = i % 2 === 0 ? r : r * 0.46;
+    const a = -Math.PI / 2 + i * Math.PI / 5;
+    const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
+    if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+  }
+  g.closePath();
+}
+function orbStarsWidth(r, gap) { return (r * 2 + gap) * 6 - gap; }
+function drawOrbStars(cx, cy, r, rating, opts) {
+  opts = opts || {};
+  const gap = opts.gap == null ? r * 0.42 : opts.gap;
+  const step = r * 2 + gap;
+  const total = step * 6 - gap;
+  const x0 = opts.align === 'left' ? cx : cx - total / 2;
+  ctx.save();
+  if (opts.alpha != null) ctx.globalAlpha *= opts.alpha;
+  for (let i = 0; i < 6; i++) {
+    const sx = x0 + i * step + r;
+    const frac = clamp((rating || 0) - i, 0, 1);
+    const lw = Math.max(0.8, r * 0.20);
+    // 빈 별
+    orbStarPath(ctx, sx, cy, r);
+    ctx.fillStyle = 'rgba(255,255,255,0.34)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(72,62,46,0.66)'; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke();
+    if (frac > 0) {
+      ctx.save();
+      if (frac < 1) {
+        ctx.beginPath(); ctx.rect(sx - r * 1.15, cy - r * 1.25, r * 1.15, r * 2.5); ctx.clip();
+      }
+      orbStarPath(ctx, sx, cy, r);
+      const sg = ctx.createLinearGradient(sx, cy - r, sx, cy + r);
+      sg.addColorStop(0, '#fff8be'); sg.addColorStop(0.45, '#ffd23e'); sg.addColorStop(1, '#f2980f');
+      ctx.fillStyle = sg; ctx.fill();
+      ctx.strokeStyle = '#7a4c00'; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath(); ctx.ellipse(sx - r * 0.26, cy - r * 0.34, r * 0.22, r * 0.11, -0.5, 0, TAU); ctx.fill();
+      ctx.restore();
+      if (frac < 1) {
+        orbStarPath(ctx, sx, cy, r);
+        ctx.strokeStyle = '#7a4c00'; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+  return total;
+}
 
 /* 작은 티켓 아이콘 (🎟 대신 어디서나 또렷하게) */
 function drawTicketIcon(cx, cy, s, col) {
@@ -2595,7 +2927,7 @@ const ORB_TABS = [
 const ORB_LIST_SORTED = ORB_LIST.slice().sort((a, b) =>
   (ORB_RARITY_ORDER.indexOf(b.rarity) - ORB_RARITY_ORDER.indexOf(a.rarity)) || (a.index - b.index));
 const ORB_TAB_Y = 42, ORB_TAB_H = 32, ORB_CONTENT_TOP = 84;
-const ORB_GRID = { top: 258, bot: 838, cols: 3, cw: 116, ch: 132, gapX: 6, gapY: 8 };
+const ORB_GRID = { top: 258, bot: 838, cols: 3, cw: 116, ch: 136, gapX: 6, gapY: 8 };
 const ORB_QUEST_AREA = { top: 284, bot: 838 };
 
 function openOrbs(tab) {
@@ -2773,33 +3105,28 @@ function drawOrbSlotCard(slot, x, y, w, h) {
     uiRect('orb_slot_' + slot, x, y, w, h);
     return;
   }
-  const R = ORB_RARITY[def.rarity];
-  roundRect(x, y, w, h, 10);
-  const g = ctx.createLinearGradient(x, y, x + w, y + h);
-  if (def.rarity === 'legendary') { g.addColorStop(0, 'rgba(10,36,110,0.96)'); g.addColorStop(0.6, 'rgba(24,84,200,0.94)'); g.addColorStop(1, 'rgba(70,180,255,0.9)'); }
-  else if (def.rarity === 'epic') { g.addColorStop(0, 'rgba(120,22,40,0.94)'); g.addColorStop(1, 'rgba(56,10,24,0.96)'); }
-  else if (def.rarity === 'rare') { g.addColorStop(0, 'rgba(16,72,120,0.94)'); g.addColorStop(1, 'rgba(8,32,62,0.96)'); }
-  else { g.addColorStop(0, 'rgba(70,76,90,0.92)'); g.addColorStop(1, 'rgba(30,34,42,0.96)'); }
-  ctx.fillStyle = g; ctx.fill();
-  ctx.save();
-  roundRect(x + 1, y + 1, w - 2, h - 2, 9);
-  if (def.rarity === 'legendary') {
-    const bg = ctx.createLinearGradient(x, y, x + w, y + h);
-    bg.addColorStop(0, '#fff3b0'); bg.addColorStop(0.5, '#ffe27a'); bg.addColorStop(1, '#9ff0ff');
-    ctx.strokeStyle = bg; ctx.lineWidth = 2.2;
-  } else { ctx.strokeStyle = R.border; ctx.lineWidth = 1.6; }
-  ctx.stroke();
-  ctx.restore();
-  drawOrbMini(x + 36, y + h / 2 + 2, 27, def, 1);
-  const tx = x + 70, avail = w - 70 - 8;
-  let ns = 10.4; if (measure(def.name, ns, true) > avail) ns = Math.max(7.2, ns * avail / measure(def.name, ns, true));
-  txt(def.name, tx, y + 8, ns, '#ffffff', { kfont: true });
-  txt(R.stars + ' ' + R.label + (def.active ? ' · 액티브' : def.trigger ? ' · 트리거' : ' · 패시브'), tx, y + 24, 7.4, R.col, { kfont: true });
-  // 효과 요약 — 2줄까지 (모자라면 글자를 줄이고 잘라냄)
+  // v11.5 — 쿠킹덤 타르트 등급 배경 + 투명 구슬 + 블랙 문양 + 육각 배지 + 별점
+  orbCardBg(x, y, w, h, def.rarity, 11);
+  // SLOT 표시 (구슬 아래)
+  txt('SLOT ' + (slot + 1), x + 8, y + h - 11.5, 6.2, 'rgba(34,38,50,0.74)', { kfont: true });
+  // 투명 유색 구슬 + 블랙 문양
+  drawOrbMini(x + 35, y + h / 2 - 1, 23, def, 1);
+  // 이름 — 밝은 파스텔 위 짙은 차콜
+  const tx = x + 64, avail = w - 64 - 8;
+  let ns = 10.2;
+  if (measure(def.name, ns, true) > avail) ns = Math.max(6.8, ns * avail / measure(def.name, ns, true));
+  txt(def.name, tx, y + 5, ns, '#1d2028', { kfont: true });
+  // 육각 등급 배지
+  drawOrbHexBadge(tx, y + 24, 14, def.rarity, { align: 'left', maxW: avail - 42 });
+  // 성능 별점 + 숫자
+  const sr = 4.3, sgap = 1.5;
+  drawOrbStars(tx + sr, y + 39.5, sr, def.rating || 0, { align: 'left', gap: sgap });
+  txt((def.rating || 0).toFixed(1), tx + orbStarsWidth(sr, sgap) + 8, y + 34.5, 7.6, '#3a2c12', { kfont: true });
+  // 효과 요약 2줄
   const short = orbEffectShort(def);
-  let efs = 7.2;
+  let efs = 6.3;
   let lines = wrapText(short, avail, efs, true);
-  if (lines.length > 2) { efs = 6.2; lines = wrapText(short, avail, efs, true); }
+  if (lines.length > 2) { efs = 5.6; lines = wrapText(short, avail, efs, true); }
   if (lines.length > 2) {
     lines = lines.slice(0, 2);
     let l2 = lines[1];
@@ -2807,18 +3134,15 @@ function drawOrbSlotCard(slot, x, y, w, h) {
     lines[1] = l2 + '…';
   }
   ctx.save();
-  ctx.beginPath(); ctx.rect(tx - 1, y + 34, avail + 8, h - 38); ctx.clip();
-  for (let i = 0; i < Math.min(2, lines.length); i++) {
-    txt(lines[i], tx, y + 38 + i * 10.5, efs, 'rgba(230,240,255,0.8)', { kfont: true });
-  }
+  ctx.beginPath(); ctx.rect(tx - 1, y + 48, avail + 6, 20); ctx.clip();
+  for (let i = 0; i < Math.min(2, lines.length); i++) txt(lines[i], tx, y + 48.5 + i * 9.6, efs, '#333a4a', { kfont: true });
   ctx.restore();
-  txt('SLOT ' + (slot + 1), x + 8, y + 7, 6.8, 'rgba(255,255,255,0.55)', { kfont: true });
-  // 해제 버튼 — 하단 오른쪽 (나중에 등록해서 우선권)
-  const ux = x + w - 40, uy = y + h - 24, uw = 34, uh = 19;
-  roundRect(ux, uy, uw, uh, 6);
-  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.2; ctx.stroke();
-  txt('해제', ux + uw / 2, uy + 5.4, 8, '#ffffff', { align: 'center', kfont: true });
+  // 해제 버튼 — 하단 오른쪽
+  const ux = x + w - 44, uy = y + h - 21, uw = 38, uh = 16;
+  roundRect(ux, uy, uw, uh, 8);
+  ctx.fillStyle = 'rgba(24,26,36,0.86)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.42)'; ctx.lineWidth = 1.1; ctx.stroke();
+  txt('해제', ux + uw / 2, uy + 4.4, 7.4, '#ffffff', { align: 'center', kfont: true });
   uiRect('orb_slot_' + slot, x, y, w, h);
   uiRect('orb_unequip_' + slot, ux, uy, uw, uh);
 }
@@ -2827,40 +3151,42 @@ function drawOrbCard(idx, x, y, w, h, def) {
   const n = orbStore.owned[def.id] || 0;
   const eq = orbIsEquipped(def.id);
   if (!owned) {
-    roundRect(x, y, w, h, 9);
-    ctx.fillStyle = '#11131a'; ctx.fill();
-    ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1.4;
-    roundRect(x + 1, y + 1, w - 2, h - 2, 8); ctx.stroke(); ctx.restore();
-    drawOrbSilhouetteMini(x + w / 2, y + 42, 26);
-    txt('???', x + w / 2, y + 82, 9.5, 'rgba(255,255,255,0.45)', { align: 'center', kfont: true });
-    txt('미보유', x + w / 2, y + 112, 7.6, 'rgba(255,255,255,0.35)', { align: 'center', kfont: true });
+    // 미보유 — 파스텔 배경을 어둡고 채도 낮게 + 실루엣
+    orbCardBg(x, y, w, h, def.rarity, 9, true);
+    drawOrbTypeTag(x + w - 4, y + 4, 12.5, 'LOCKED');
+    drawOrbSilhouetteMini(x + w / 2, y + 42, 24);
+    txt('???', x + w / 2, y + 71, 9.4, 'rgba(255,255,255,0.94)', { align: 'center', kfont: true });
+    drawOrbHexBadge(x + w / 2, y + 95, 17.5, def.rarity, { label: '???', alpha: 0.85, maxW: w - 16 });
+    txt('미보유', x + w / 2, y + 113, 8.2, 'rgba(255,255,255,0.84)', { align: 'center', kfont: true });
     uiRect('orb_card_' + def.id, x, y, w, h);
     return;
   }
-  const R = ORB_RARITY[def.rarity];
+  // v11.5 — 쿠킹덤 타르트 카드 (손그림 레이아웃)
   orbCardBg(x, y, w, h, def.rarity, 9);
-  drawOrbMini(x + w / 2, y + 42, 28, def, 1);
-  // 이름
-  let ns = 8.8; const avail = w - 10;
-  if (measure(def.name, ns, true) > avail) ns = Math.max(6.6, ns * avail / measure(def.name, ns, true));
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.75)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
-  txt(def.name, x + w / 2, y + 80, ns, '#ffffff', { align: 'center', kfont: true });
-  ctx.restore();
-  // 하단 띠
-  ctx.fillStyle = 'rgba(0,0,0,0.34)';
-  roundRect(x + 4, y + h - 26, w - 8, 22, 6); ctx.fill();
-  txt(R.label, x + 9, y + h - 20, 7.6, R.col, { kfont: true });
-  if (n > 1) txt('×' + n, x + w - 8, y + h - 21, 8.6, '#ffffff', { align: 'right', kfont: true });
-  else txt(def.active ? '액티브' : def.trigger ? '트리거' : '패시브', x + w - 8, y + h - 20, 7.2, 'rgba(255,255,255,0.85)', { align: 'right', kfont: true });
+  // 우상단 타입 캡슐
+  drawOrbTypeTag(x + w - 4, y + 4, 12.5, orbTypeTag(def));
+  // 좌상단 — 장착 / 중복 배지
   if (eq) {
     const slot = orbStore.equipped[0] === def.id ? 1 : 2;
-    roundRect(x + 5, y + 5, 42, 17, 5);
-    ctx.fillStyle = 'rgba(255,226,122,0.96)'; ctx.fill();
-    txt('장착 ' + slot, x + 26, y + 8.5, 7.4, '#1e1600', { align: 'center', kfont: true });
-  } else if ((orbStore.shards[def.id] || 0) > 0) {
-    txt('조각 ' + orbStore.shards[def.id], x + w - 6, y + 7, 6.8, 'rgba(255,255,255,0.85)', { align: 'right', kfont: true });
+    roundRect(x + 4, y + 4, 37, 12.5, 6.25);
+    ctx.fillStyle = 'rgba(255,214,74,0.97)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(120,80,0,0.85)'; ctx.lineWidth = 1; ctx.stroke();
+    txt('장착 ' + slot, x + 22.5, y + 6, 6.8, '#2a1c00', { align: 'center', kfont: true });
+  } else if (n > 1) {
+    roundRect(x + 4, y + 4, 24, 12.5, 6.25);
+    ctx.fillStyle = 'rgba(22,24,34,0.80)'; ctx.fill();
+    txt('×' + n, x + 16, y + 6, 6.8, '#ffffff', { align: 'center', kfont: true });
   }
+  // 투명 유색 구슬 + 순수 블랙 문양
+  drawOrbMini(x + w / 2, y + 44, 24.5, def, 1);
+  // 이름 — 짙은 차콜
+  let ns = 9.2; const avail = w - 10;
+  if (measure(def.name, ns, true) > avail) ns = Math.max(6.8, ns * avail / measure(def.name, ns, true));
+  txt(def.name, x + w / 2, y + 72, ns, '#1d2028', { align: 'center', kfont: true });
+  // 육각 등급 배지
+  drawOrbHexBadge(x + w / 2, y + 96, 17.5, def.rarity, { maxW: w - 10 });
+  // 성능 별점 0.5★ ~ 6.0★ (6개 별)
+  drawOrbStars(x + w / 2, y + 117, 5.0, def.rating || 0, { gap: 1.7 });
   uiRect('orb_card_' + def.id, x, y, w, h);
 }
 function drawOrbEquipTab() {
@@ -2948,50 +3274,69 @@ function drawOrbDetailModal(id) {
   const owned = orbOwned(id);
   const count = orbStore.owned[id] || 0;
   const shards = orbStore.shards[id] || 0;
+  const rating = def.rating || 0;
   ctx.fillStyle = 'rgba(2,4,10,0.78)'; ctx.fillRect(0, 0, W, H);
   const px = 16, pw = W - 32;
+  const HEAD = 132;
   // 본문 줄 계산
   const lines = orbEffectLines(def);
-  ctx.save();
   const wrapped = [];
   for (const ln of lines) { for (const w of wrapText(ln, pw - 36, 10.2, true)) wrapped.push(w); }
-  ctx.restore();
-  const ph = Math.min(H - 60, 134 + wrapped.length * 16.5 + 100);
-  const py = Math.max(52, Math.round((H - ph) / 2) - 8);
-  roundRect(px, py, pw, ph, 14);
+  const ph = Math.min(H - 56, HEAD + 26 + wrapped.length * 16.5 + 102);
+  const py = Math.max(44, Math.round((H - ph) / 2) - 8);
+  // 패널(다크)
+  roundRect(px, py, pw, ph, 16);
   const g = ctx.createLinearGradient(px, py, px + pw, py + ph);
   g.addColorStop(0, '#0d1220'); g.addColorStop(0.5, '#141c30'); g.addColorStop(1, '#0a0e18');
   ctx.fillStyle = g; ctx.fill();
+  // 헤더 — 쿠킹덤 타르트 등급 배경 (윗부분만)
   ctx.save();
-  roundRect(px + 1, py + 1, pw - 2, ph - 2, 13);
+  roundRect(px + 1, py + 1, pw - 2, ph - 2, 15); ctx.clip();
+  ctx.beginPath(); ctx.rect(px, py, pw, HEAD); ctx.clip();
+  orbCardBg(px + 1, py + 1, pw - 2, HEAD + 60, def.rarity, 15);
+  ctx.restore();
+  ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(px + 1, py + HEAD, pw - 2, 1);
+  // 큰 구슬 (투명 유색 + 순수 블랙 문양)
+  drawOrbMini(px + 70, py + 76, 46, def, 1);
+  // 보유 캡슐 (헤더 우상단)
+  const ownTxt = owned ? ('보유 ×' + count + (shards > 0 ? ' · 파편 ' + shards : '')) : '미보유';
+  ctx.save();
+  ctx.font = '8.4px ' + KFONT;
+  const ow = ctx.measureText(ownTxt).width + 18;
+  roundRect(px + pw - 14 - ow, py + 12, ow, 19, 9.5);
+  ctx.fillStyle = 'rgba(22,24,34,0.80)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.36)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = owned ? '#ffe9a8' : '#ffffff';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(ownTxt, px + pw - 14 - ow / 2, py + 22);
+  ctx.restore();
+  // 오른쪽 열 — 육각 배지 · 이름 · 타입 · 성능 별점
+  const rx = px + 130, rw = pw - 130 - 16;
+  drawOrbHexBadge(rx, py + 25, 21, def.rarity, { align: 'left', maxW: rw - 92 });
+  let ns = 17;
+  if (measure(def.name, ns, true) > rw) ns = Math.max(10.5, ns * rw / measure(def.name, ns, true));
+  txt(def.name, rx, py + 41, ns, '#1d2028', { kfont: true });
+  const tag = def.active ? '액티브 스킬' : def.trigger ? '시그니처 트리거' : '패시브';
+  txt(orbTypeTag(def) + ' · ' + tag + ' · ' + R.label, rx, py + 66, 8.8, '#3a4152', { kfont: true });
+  txt('성능', rx, py + 92, 8.4, '#3a2c12', { kfont: true });
+  const sr = 6.4, sgap = 2.4;
+  const sx0 = rx + 26;
+  drawOrbStars(sx0 + sr, py + 99.5, sr, rating, { align: 'left', gap: sgap });
+  txt(rating.toFixed(1) + ' / 6.0', sx0 + orbStarsWidth(sr, sgap) + 10, py + 92, 10, '#2a2418', { kfont: true });
+  // 패널 외곽선
+  ctx.save();
+  roundRect(px + 1, py + 1, pw - 2, ph - 2, 15);
   if (def.rarity === 'legendary') {
     const bg = ctx.createLinearGradient(px, py, px + pw, py + ph);
-    bg.addColorStop(0, '#fff3b0'); bg.addColorStop(0.5, '#ffe27a'); bg.addColorStop(1, '#9ff0ff');
+    bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.5, '#c8f8e8'); bg.addColorStop(1, '#ffe9a8');
     ctx.strokeStyle = bg; ctx.lineWidth = 2.6;
   } else { ctx.strokeStyle = R.border; ctx.lineWidth = 2; }
   ctx.stroke();
   ctx.restore();
-  // 상단 등급 띠
-  ctx.save();
-  roundRect(px + 2, py + 2, pw - 4, 76, 12); ctx.clip();
-  orbCardBg(px + 2, py + 2, pw - 4, 120, def.rarity, 0);
-  ctx.restore();
-  drawOrbMini(px + 58, py + 58, 42, def, 1);
-  txt(R.stars + '  ' + R.en, px + 112, py + 16, 8.2, R.col, { kfont: true });
-  let ns = 15;
-  if (measure(def.name, ns, true) > pw - 112 - 18) ns = Math.max(9.5, ns * (pw - 112 - 18) / measure(def.name, ns, true));
-  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 1;
-  txt(def.name, px + 112, py + 32, ns, '#ffffff', { kfont: true });
-  ctx.restore();
-  const tag = def.active ? '액티브 스킬' : def.trigger ? '시그니처 트리거' : '패시브';
-  txt(tag + ' · ' + R.label, px + 112, py + 56, 8.6, 'rgba(255,255,255,0.88)', { kfont: true });
-  const ownedTxt = owned ? ('보유 ×' + count + (shards > 0 ? '  ·  중복 파편 ' + shards : '')) : '미보유';
-  txt(ownedTxt, px + pw - 18, py + 84, 8.6, owned ? '#ffe58a' : 'rgba(255,255,255,0.5)', { align: 'right', kfont: true });
-
   // 효과 설명
-  let ly = py + 100;
+  let ly = py + HEAD + 12;
   txt('효과', px + 18, ly, 9, 'rgba(255,255,255,0.55)', { kfont: true });
-  ly += 17;
+  ly += 16;
   for (const w of wrapped) {
     txt(w, px + 18, ly, 10.2, '#e8f2ff', { kfont: true });
     ly += 16.5;
@@ -3289,33 +3634,37 @@ function drawGachaResultCard(x, y, w, h, r, def, kk, big) {
   ctx.translate(x + w / 2, y + h / 2);
   ctx.scale(big ? pop : scx * pop, pop);
   ctx.translate(-(x + w / 2), -(y + h / 2));
-  // 광택 플래시
-  orbCardBg(x, y, w, h, r.rarity, big ? 12 : 7);
+  // v11.5 — 쿠킹덤 타르트 등급 배경
+  orbCardBg(x, y, w, h, r.rarity, big ? 13 : 8);
   if (kk < 1) {
-    ctx.save(); roundRect(x, y, w, h, big ? 12 : 7); ctx.clip();
+    ctx.save(); roundRect(x, y, w, h, big ? 13 : 8); ctx.clip();
     ctx.fillStyle = 'rgba(255,255,255,' + (0.65 * (1 - kk)).toFixed(2) + ')'; ctx.fillRect(x, y, w, h);
     ctx.restore();
   }
   if (big) {
-    drawOrbMini(x + w / 2, y + 84, 54, def, 1);
+    drawOrbTypeTag(x + w - 8, y + 8, 15, orbTypeTag(def));
+    drawOrbMini(x + w / 2, y + 82, 48, def, 1);
     let ns = 15; if (measure(def.name, ns, true) > w - 20) ns = Math.max(9, ns * (w - 20) / measure(def.name, ns, true));
-    txt(def.name, x + w / 2, y + 150, ns, '#ffffff', { align: 'center', kfont: true });
-    txt(R.stars + '  ' + R.label, x + w / 2, y + 174, 9.6, '#ffffff', { align: 'center', kfont: true });
+    txt(def.name, x + w / 2, y + 140, ns, '#1d2028', { align: 'center', kfont: true });
+    drawOrbHexBadge(x + w / 2, y + 173, 22, r.rarity, { maxW: w - 24 });
+    drawOrbStars(x + w / 2, y + 199, 6.4, def.rating || 0, { gap: 2.4 });
     const badge = r.isNew ? 'NEW!' : ('중복 (보유 ×' + r.count + ')');
-    roundRect(x + w / 2 - 62, y + 200, 124, 28, 14);
-    ctx.fillStyle = r.isNew ? 'rgba(255,226,122,0.96)' : 'rgba(10,14,24,0.72)'; ctx.fill();
-    ctx.strokeStyle = r.isNew ? '#fff6c8' : 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1.4; ctx.stroke();
-    txt(badge, x + w / 2, y + 208, 10, r.isNew ? '#231800' : '#ffffff', { align: 'center', kfont: true });
+    roundRect(x + w / 2 - 62, y + 216, 124, 28, 14);
+    ctx.fillStyle = r.isNew ? 'rgba(255,226,122,0.97)' : 'rgba(18,20,30,0.82)'; ctx.fill();
+    ctx.strokeStyle = r.isNew ? '#8a5a00' : 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1.4; ctx.stroke();
+    txt(badge, x + w / 2, y + 224, 10, r.isNew ? '#231800' : '#ffffff', { align: 'center', kfont: true });
   } else {
-    drawOrbMini(x + w / 2, y + 34, 24, def, 1);
-    let ns = 7.2; if (measure(def.name, ns, true) > w - 6) ns = Math.max(5.4, ns * (w - 6) / measure(def.name, ns, true));
-    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 3;
-    txt(def.name, x + w / 2, y + 62, ns, '#ffffff', { align: 'center', kfont: true });
-    ctx.restore();
+    drawOrbTypeTag(x + w - 3, y + 3, 10, orbTypeTag(def));
+    drawOrbMini(x + w / 2, y + 30, 17, def, 1);
+    let ns = 6.9; if (measure(def.name, ns, true) > w - 6) ns = Math.max(5.2, ns * (w - 6) / measure(def.name, ns, true));
+    txt(def.name, x + w / 2, y + 51, ns, '#1d2028', { align: 'center', kfont: true });
+    drawOrbHexBadge(x + w / 2, y + 69, 12.5, r.rarity, { maxW: w - 6 });
+    drawOrbStars(x + w / 2, y + 85, 3.8, def.rating || 0, { gap: 1.1 });
     const badge = r.isNew ? 'NEW' : ('중복 ×' + r.count);
-    roundRect(x + 4, y + h - 24, w - 8, 19, 5);
-    ctx.fillStyle = r.isNew ? 'rgba(255,226,122,0.96)' : 'rgba(0,0,0,0.58)'; ctx.fill();
-    txt(badge, x + w / 2, y + h - 19.5, 7.2, r.isNew ? '#231800' : '#ffffff', { align: 'center', kfont: true });
+    roundRect(x + 4, y + h - 22, w - 8, 16, 5);
+    ctx.fillStyle = r.isNew ? 'rgba(255,226,122,0.97)' : 'rgba(18,20,30,0.82)'; ctx.fill();
+    ctx.strokeStyle = r.isNew ? 'rgba(138,90,0,0.85)' : 'rgba(255,255,255,0.3)'; ctx.lineWidth = 0.9; ctx.stroke();
+    txt(badge, x + w / 2, y + h - 18.6, 6.2, r.isNew ? '#231800' : '#ffffff', { align: 'center', kfont: true });
   }
   ctx.restore();
 }
@@ -38981,8 +39330,8 @@ function drawTitleHubBarV114(y) {
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fill();
     if (def) {
       if (typeof drawOrbMini === 'function') drawOrbMini(cx, cy, 11, def, 1);
-      ctx.strokeStyle = ORB_RARITY[def.rarity] ? ORB_RARITY[def.rarity].border : '#fff';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = (typeof ORB_BALL !== 'undefined' && ORB_BALL[def.rarity]) ? ORB_BALL[def.rarity].crisp : (ORB_RARITY[def.rarity] ? ORB_RARITY[def.rarity].border : '#fff');
+      ctx.lineWidth = 1.3;
       ctx.beginPath(); ctx.arc(cx, cy, 11.5, 0, TAU); ctx.stroke();
     } else {
       ctx.save(); ctx.setLineDash([2, 2]);
