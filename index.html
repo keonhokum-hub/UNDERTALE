@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v11.6 · 2026-12-22';
+const BUILD_TAG = 'v11.7 · 2026-12-22';
 
 /* ------------------------------------------------------------------
    v6.5 — 난이도: normal(일반) / hardcore(하드코어)
@@ -1958,8 +1958,8 @@ for (const o of ORB_LIST) ORB_BY_ID[o.id] = o;
 
 /* ---- 효과 설명 텍스트 ---- */
 function _pct(v) { return Math.round(v * 100); }
-function orbPassLines(o) {
-  const p = o.pass || {};
+function orbPassLines(o, lv) {
+  const p = (lv && typeof orbEnhPass === 'function') ? orbEnhPass(o, lv) : (o.pass || {});
   const out = [];
   if (p.hpMul) out.push('최대 HP +' + _pct(p.hpMul) + '%');
   if (p.defMul) out.push('받는 피해 -' + _pct(p.defMul) + '%');
@@ -2001,7 +2001,7 @@ function orbActiveLines(a) {
       case 'haste': s.push('다음 ' + e.turns + '턴 이동 속도 +' + _pct(e.pct) + '%'); break;
       case 'overload': s.push('HP ' + _pct(e.hpCost) + '% 소모, 다음 공격 1회 데미지 +' + _pct(e.atkPct) + '%'); break;
       case 'reviveGuard': s.push('이번 전투 1회, 치명타를 버티고 HP ' + _pct(e.pct) + '%로 회복'); break;
-      case 'mega_guard': s.push('방어력 +15%(피해 감소) + 방어막 2회 — 최대 3회'); break;
+      case 'mega_guard': s.push('방어력 +' + _pct(e.defAdd != null ? e.defAdd : 0.15) + '%(피해 감소) + 방어막 ' + (e.shieldAdd || 2) + '회 — 최대 ' + (e.charges || 3) + '회'); break;
       case 'fullHeal': s.push('HP 완전 회복'); break;
       case 'balance': s.push('HP ' + _pct(e.pct) + '% 회복 + 디버프 해제 + 무적 ' + e.invuln + '초'); break;
       default: s.push('');
@@ -2012,17 +2012,41 @@ function orbActiveLines(a) {
   if (a.bonus) lines.push(one(a.bonus));
   return lines;
 }
-function orbEffectLines(o) {
+/* v11.7 — 승급 레벨에 따른 특수 트리거 설명 (시간의 조각·격분·불사조·메가 가드) */
+function orbEnhDesc(def, lv) {
+  if (def.trigger === 'time_shard') {
+    const info = orbEnhTriggerInfo(def, lv);
+    return '사망 시 이번 턴을 건너뛰고 ' + info.text + '한다. (전투당 1회 · 심연 보스전 제외)';
+  }
+  if (def.trigger === 'rage') {
+    const info = orbEnhTriggerInfo(def, lv);
+    return '체력이 15% 미만이 되면 격분한다 — 방어력 +' + _pct(info.def) + '%(피해 감소) · 공격력 +' + _pct(info.atk) + '%(데미지 증가) · 이동속도 +' + _pct(info.spd) + '% (심연 보스전 제외)';
+  }
+  if (def.trigger === 'phoenix') {
+    const info = orbEnhTriggerInfo(def, lv);
+    return '전투 중 치명타를 1회 버티고 최대 HP의 ' + _pct(info.pct) + '%로 되살아난다. (전투당 1회 · 심연 보스전 제외)';
+  }
+  if (def.active && def.active.kind === 'mega_guard') {
+    const info = orbEnhTriggerInfo(def, lv);
+    return '턴이 끝난 후 자신 차례에 전용 버튼이 생긴다. 최대 ' + info.charges + '회 사용 가능 — 쓸 때마다 방어력 +' + _pct(info.defAdd) + '%(피해 감소) + 방어막 ' + info.shield + '회 (심연 보스전 제외)';
+  }
+  return def.desc || '';
+}
+function orbEffectLines(o, lv) {
+  if (lv == null) lv = (typeof orbEnhLevel === 'function') ? orbEnhLevel(o.id) : 0;
+  lv = clamp(lv || 0, 0, (typeof ORB_ENH_MAX === 'number') ? ORB_ENH_MAX : 12);
   const out = [];
   const cls = orbClassTag(o);
-  if (o.desc) out.push(o.desc);
+  if (o.desc) out.push(orbEnhDesc(o, lv));
   else {
     if (cls === 'TRIGGER' && !o.active) out.push('【TRIGGER · ' + orbPassTriggerLabel(o) + '】');
-    for (const l of orbPassLines(o)) out.push(l);
+    for (const l of orbPassLines(o, lv)) out.push(l);
     if (o.active) {
+      const charges = (o.active.charges || 1) + Math.floor(lv / 4);
       if (o.auto) out.push('【TRIGGER · ' + o.active.name + ' · ' + (ORB_AUTO_LABEL[o.auto] || '자동 발동') + '】');
-      else out.push('【' + cls + ' · ' + o.active.name + ' · 전투당 ' + o.active.charges + '회 버튼】');
-      for (const l of orbActiveLines(o.active)) out.push('· ' + l);
+      else out.push('【' + cls + ' · ' + o.active.name + ' · 전투당 ' + charges + '회 버튼】');
+      const act = (typeof orbEnhActive === 'function') ? orbEnhActive(o, lv) : o.active;
+      for (const l of orbActiveLines(act)) out.push('· ' + l);
     }
   }
   if (o.desc && o.active) {
@@ -2105,7 +2129,9 @@ function orbDefaultState() {
     },
     lastResults: [],    // 최근 제작 결과(최대 12개, 표시용)
     decks: orbDefaultDecks(),   // v11.6 — 프리셋 덱 25개
-    activeDeck: 0               // v11.6 — 현재 적용 중인 덱 인덱스 (0~24)
+    activeDeck: 0,              // v11.6 — 현재 적용 중인 덱 인덱스 (0~24)
+    ticketPlus: { rarePlus: 0, epicPlus: 0, legendary: 0 },   // v11.7 — 등급별 제작권 보관함 (기본은 tickets)
+    enhance: {}                 // v11.7 — 오브 승급 강화 레벨 (0~12)
   };
 }
 let orbStore = orbDefaultState();
@@ -2139,6 +2165,9 @@ function orbLoad() {
         base.quests.challengeClaimed = (s.quests && s.quests.challengeClaimed) || {};
         base.quests.bossesToday = (s.quests && Array.isArray(s.quests.bossesToday)) ? s.quests.bossesToday : [];
         base.lastResults = Array.isArray(s.lastResults) ? s.lastResults : [];
+        /* v11.7 — 등급별 제작권 보관함 · 오브 승급 레벨 호환 */
+        base.ticketPlus = Object.assign({ rarePlus: 0, epicPlus: 0, legendary: 0 }, (s.ticketPlus && typeof s.ticketPlus === 'object') ? s.ticketPlus : {});
+        base.enhance = (s.enhance && typeof s.enhance === 'object') ? Object.assign({}, s.enhance) : {};
         /* v11.6 — 프리셋 덱 호환 마이그레이션: 없던 저장이면 기존 장착 슬롯을 덱 1에 보존 */
         const defDecks = orbDefaultDecks();
         if (Array.isArray(s.decks)) {
@@ -2184,6 +2213,18 @@ function orbLoad() {
   orbDeckSyncActive();
   if (typeof orbStore.tickets !== 'number' || !isFinite(orbStore.tickets)) orbStore.tickets = 0;
   if (typeof orbStore.freeRareDraws !== 'number') orbStore.freeRareDraws = 0;
+  /* v11.7 — 제작권 보관함 · 승급 레벨 정리 */
+  if (!orbStore.ticketPlus || typeof orbStore.ticketPlus !== 'object') orbStore.ticketPlus = { rarePlus: 0, epicPlus: 0, legendary: 0 };
+  for (const tk of ['rarePlus', 'epicPlus', 'legendary']) {
+    const v = Math.floor(Number(orbStore.ticketPlus[tk]) || 0);
+    orbStore.ticketPlus[tk] = Math.max(0, isFinite(v) ? v : 0);
+  }
+  if (!orbStore.enhance || typeof orbStore.enhance !== 'object') orbStore.enhance = {};
+  for (const eid in orbStore.enhance) {
+    const lv = Math.floor(Number(orbStore.enhance[eid]) || 0);
+    if (!ORB_BY_ID[eid] || lv <= 0) { delete orbStore.enhance[eid]; continue; }
+    orbStore.enhance[eid] = clamp(lv, 0, 12);
+  }
   orbDailyResetIfNeeded(false);
   if (!orbStore.welcome) {
     orbStore.welcome = true;
@@ -2402,7 +2443,7 @@ function orbPassiveStats() {
   for (const id of orbStore.equipped) {
     if (!id) continue;
     const o = ORB_BY_ID[id]; if (!o) continue;
-    const p = o.pass || {};
+    const p = (typeof orbEnhPass === 'function') ? orbEnhPass(o, orbEnhLevel(id)) : (o.pass || {});   // v11.7 — 승급 강화 반영
     for (const k in p) {
       if (k === 'vs') { for (const g in p.vs) agg.vs[g] = (agg.vs[g] || 0) + p.vs[g]; }
       else if (typeof agg[k] === 'number' && typeof p[k] === 'number') agg[k] += p[k];
@@ -2446,7 +2487,9 @@ function orbClaimAttendance() {
   st.tickets += rw.tickets;
   if (rw.rareBonus) {
     st.attendance.cycles = (st.attendance.cycles || 0) + 1;
-    st.freeRareDraws = (st.freeRareDraws || 0) + 1;
+    /* v11.7 — 7일차 보너스는 레어↑ 제작권 1장으로 연결 */
+    if (typeof orbGrantTicket === 'function') orbGrantTicket('rarePlus', 1);
+    else st.freeRareDraws = (st.freeRareDraws || 0) + 1;
   }
   orbSave();
   return { ok: true, day: day, tickets: rw.tickets, rareBonus: !!rw.rareBonus, streak: day };
@@ -2617,6 +2660,8 @@ const ORB_DEBUG = {
       equipped: orbStore.equipped.slice(),
       attendance: { last: orbStore.attendance.last, streak: orbStore.attendance.streak, canClaim: att.canClaim, nextDay: att.nextDay, claimedToday: att.claimedToday, litDays: att.litDays, cycles: orbStore.attendance.cycles || 0 },
       freeRareDraws: orbStore.freeRareDraws || 0,
+      ticketPlus: Object.assign({ rarePlus: 0, epicPlus: 0, legendary: 0 }, orbStore.ticketPlus || {}),
+      enhance: Object.assign({}, orbStore.enhance || {}),
       claimable: orbClaimableCount(),
       claimableQuests: orbClaimableQuests(),
       quests: { daily: Object.assign({}, orbStore.quests.daily), dailyClaimed: Object.assign({}, orbStore.quests.dailyClaimed), challenge: Object.assign({}, orbStore.quests.challenge), challengeClaimed: Object.assign({}, orbStore.quests.challengeClaimed), bossesToday: orbStore.quests.bossesToday.slice(), date: orbStore.quests.date }
@@ -3675,14 +3720,21 @@ function drawOrbHeader() {
   uiRect('orb_back', 10, 8, 64, 28);
   // 제목
   txt('🔮 오브 · 제작', W / 2 + 10, 13, 12.5, '#ffffff', { align: 'center', kfont: true });
-  // 티켓
+  // 티켓 — v11.7: 탭하면 제작권 보관함 (4종 제작권 합계 + 레어↑ 이상 보유 뱃지)
   const tx = W - 100, ty = 8, tw = 90, th = 28;
   roundRect(tx, ty, tw, th, 14);
   ctx.fillStyle = 'rgba(60,44,6,0.92)'; ctx.fill();
   ctx.strokeStyle = 'rgba(255,216,74,0.8)'; ctx.lineWidth = 1.6; ctx.stroke();
-  drawTicketIcon(tx + 16, ty + 14, 8, '#ffd84a');
-  txt(String(orbStore.tickets), tx + 30, ty + 7, 11, '#ffe58a', { kfont: true });
-  txt('장', tx + tw - 8, ty + 9, 8.4, 'rgba(255,229,138,0.7)', { align: 'right', kfont: true });
+  drawTicketIcon(tx + 15, ty + 13, 7.6, '#ffd84a');
+  txt(String((typeof orbTicketTotalAll === 'function') ? orbTicketTotalAll() : orbStore.tickets), tx + 28, ty + 5, 10.6, '#ffe58a', { kfont: true });
+  txt('제작권 보관함 ▾', tx + 13, ty + 17, 6.2, 'rgba(255,229,138,0.74)', { kfont: true });
+  const premT = (typeof orbTicketPremiumTotal === 'function') ? orbTicketPremiumTotal() : 0;
+  if (premT > 0) {
+    ctx.fillStyle = '#4fc3f7'; ctx.beginPath(); ctx.arc(tx + tw - 11, ty + 8, 7, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+    txt(String(Math.min(99, premT)), tx + tw - 11, ty + 4.2, 6.6, '#062a3a', { align: 'center', kfont: true });
+  }
+  uiRect('orb_header_tickets', tx, ty, tw, th);
 
   // 하위 탭 (v11.6 — 프리셋 덱 추가로 4개)
   const nTabs = ORB_TABS.length;
@@ -3726,15 +3778,25 @@ function drawOrbHeader() {
    4) 그리기 — 장착/도감 탭
    ================================================================ */
 function orbEffectShort(def) {
+  const lv = (typeof orbEnhLevel === 'function') ? orbEnhLevel(def.id) : 0;
   if (def.active) {
-    const al = orbActiveLines(def.active);
+    const act = (typeof orbEnhActive === 'function') ? orbEnhActive(def, lv) : def.active;
+    const al = orbActiveLines(act);
     const pre = def.auto ? ((ORB_AUTO_SHORT && ORB_AUTO_SHORT[def.auto]) || '자동 발동') + ' · ' : '';
     return pre + al.join(' / ');
   }
-  if (def.trigger === 'time_shard') return '사망 시 이번 턴 스킵 + HP 1 부활';
-  if (def.trigger === 'rage') return 'HP 15% 미만 시 격분 (방어+10%·공격+5%·속도+25%)';
-  if (def.trigger === 'phoenix') return '전투당 1회 치명타 버팀 (HP 35% 부활)';
-  return orbPassLines(def).slice(0, 2).join(' · ');
+  if (def.trigger === 'time_shard') {
+    return lv > 0 ? ('사망 시 이번 턴 스킵 + 최대 HP ' + (5 * lv) + '% 부활') : '사망 시 이번 턴 스킵 + HP 1 부활';
+  }
+  if (def.trigger === 'rage') {
+    const info = (typeof orbEnhTriggerInfo === 'function') ? orbEnhTriggerInfo(def, lv) : { def: 0.10, atk: 0.05, spd: 0.25 };
+    return 'HP 15% 미만 시 격분 (방어+' + _pct(info.def) + '%·공격+' + _pct(info.atk) + '%·속도+' + _pct(info.spd) + '%)';
+  }
+  if (def.trigger === 'phoenix') {
+    const info = (typeof orbEnhTriggerInfo === 'function') ? orbEnhTriggerInfo(def, lv) : { pct: 0.35 };
+    return '전투당 1회 치명타 버팀 (HP ' + _pct(info.pct) + '% 부활)';
+  }
+  return orbPassLines(def, lv).slice(0, 2).join(' · ');
 }
 function drawOrbSlotCard(slot, x, y, w, h) {
   const id = orbStore.equipped[slot];
@@ -3755,28 +3817,28 @@ function drawOrbSlotCard(slot, x, y, w, h) {
     uiRect('orb_slot_' + slot, x, y, w, h);
     return;
   }
-  // v11.5 — 쿠킹덤 타르트 등급 배경 + 투명 구슬 + 블랙 문양 + 육각 배지 + 별점
+  // v11.7 — 쿠킹덤 타르트 등급 배경 + 투명 구슬 + 성능 별점(배지 위) + 배지 + 승급 별(맨 아래)
+  const lv = (typeof orbEnhLevel === 'function') ? orbEnhLevel(def.id) : 0;
   orbCardBg(x, y, w, h, def.rarity, 11);
-  // SLOT 표시 (구슬 아래)
-  txt('SLOT ' + (slot + 1), x + 8, y + h - 11.5, 6.2, 'rgba(34,38,50,0.74)', { kfont: true });
+  txt('SLOT ' + (slot + 1), x + 8, y + 5, 6.2, 'rgba(34,38,50,0.70)', { kfont: true });
   // 투명 유색 구슬 + 블랙 문양
-  drawOrbMini(x + 35, y + h / 2 - 1, 23, def, 1);
+  drawOrbMini(x + 33, y + 43, 21.5, def, 1);
   // 이름 — 밝은 파스텔 위 짙은 차콜
-  const tx = x + 64, avail = w - 64 - 8;
-  let ns = 10.2;
-  if (measure(def.name, ns, true) > avail) ns = Math.max(6.8, ns * avail / measure(def.name, ns, true));
+  const tx = x + 62, avail = w - 62 - 8;
+  let ns = 10.0;
+  if (measure(def.name, ns, true) > avail) ns = Math.max(6.6, ns * avail / measure(def.name, ns, true));
   txt(def.name, tx, y + 5, ns, '#1d2028', { kfont: true });
+  // 성능 별점 (등급 배지 바로 위 · 작게)
+  const sr = 3.35, sgap = 1.2;
+  drawOrbStars(tx + sr, y + 19.6, sr, def.rating || 0, { align: 'left', gap: sgap });
+  txt((def.rating || 0).toFixed(1), tx + orbStarsWidth(sr, sgap) + 6, y + 15.9, 6.8, '#3a2c12', { kfont: true });
   // 육각 등급 배지
-  drawOrbHexBadge(tx, y + 24, 14, def.rarity, { align: 'left', maxW: avail });
-  // 성능 별점 + 숫자
-  const sr = 4.3, sgap = 1.5;
-  drawOrbStars(tx + sr, y + 39.5, sr, def.rating || 0, { align: 'left', gap: sgap });
-  txt((def.rating || 0).toFixed(1), tx + orbStarsWidth(sr, sgap) + 8, y + 34.5, 7.6, '#3a2c12', { kfont: true });
+  drawOrbHexBadge(tx, y + 33, 13.5, def.rarity, { align: 'left', maxW: avail });
   // 효과 요약 2줄
   const short = orbEffectShort(def);
-  let efs = 6.3;
+  let efs = 6.2;
   let lines = wrapText(short, avail, efs, true);
-  if (lines.length > 2) { efs = 5.6; lines = wrapText(short, avail, efs, true); }
+  if (lines.length > 2) { efs = 5.5; lines = wrapText(short, avail, efs, true); }
   if (lines.length > 2) {
     lines = lines.slice(0, 2);
     let l2 = lines[1];
@@ -3784,9 +3846,11 @@ function drawOrbSlotCard(slot, x, y, w, h) {
     lines[1] = l2 + '…';
   }
   ctx.save();
-  ctx.beginPath(); ctx.rect(tx - 1, y + 48, avail + 6, 20); ctx.clip();
-  for (let i = 0; i < Math.min(2, lines.length); i++) txt(lines[i], tx, y + 48.5 + i * 9.6, efs, '#333a4a', { kfont: true });
+  ctx.beginPath(); ctx.rect(tx - 1, y + 43, avail + 6, 19); ctx.clip();
+  for (let i = 0; i < Math.min(2, lines.length); i++) txt(lines[i], tx, y + 43.5 + i * 9.2, efs, '#333a4a', { kfont: true });
   ctx.restore();
+  // 승급 별 (맨 아래 왼쪽) — 쿠키런식
+  if (typeof drawOrbEnhRow === 'function') drawOrbEnhRow(x + 8, y + h - 12, 3.4, lv, { align: 'left', fs: 6.6 });
   // 해제 버튼 — 하단 오른쪽
   const ux = x + w - 44, uy = y + h - 21, uw = 38, uh = 16;
   roundRect(ux, uy, uw, uh, 8);
@@ -3809,14 +3873,15 @@ function drawOrbCard(idx, x, y, w, h, def) {
     // 미보유 — 파스텔 배경을 어둡고 채도 낮게 + 실루엣
     orbCardBg(x, y, w, h, def.rarity, 9, true);
     drawOrbTypeTag(x + w - 4, y + 4, 12.5, 'LOCKED');
-    drawOrbSilhouetteMini(x + w / 2, y + 42, 24);
-    txt('???', x + w / 2, y + 71, 9.4, 'rgba(255,255,255,0.94)', { align: 'center', kfont: true });
-    drawOrbHexBadge(x + w / 2, y + 95, 17.5, def.rarity, { label: '???', alpha: 0.85, maxW: w - 16 });
+    drawOrbSilhouetteMini(x + w / 2, y + 40, 23);
+    txt('???', x + w / 2, y + 67, 9.4, 'rgba(255,255,255,0.94)', { align: 'center', kfont: true });
+    drawOrbHexBadge(x + w / 2, y + 94, 17, def.rarity, { label: '???', alpha: 0.85, maxW: w - 16 });
     txt('미보유', x + w / 2, y + 113, 8.2, 'rgba(255,255,255,0.84)', { align: 'center', kfont: true });
     orbCardHitRect('orb_card_' + def.id, x, y, w, h);
     return;
   }
-  // v11.5 — 쿠킹덤 타르트 카드 (손그림 레이아웃)
+  // v11.7 — 쿠킹덤 타르트 카드 (성능 별점은 등급 배지 바로 위 · 승급 별은 맨 아래)
+  const lv = (typeof orbEnhLevel === 'function') ? orbEnhLevel(def.id) : 0;
   orbCardBg(x, y, w, h, def.rarity, 9);
   // 우상단 타입 캡슐
   drawOrbTypeTag(x + w - 4, y + 4, 12.5, orbTypeTag(def));
@@ -3833,15 +3898,17 @@ function drawOrbCard(idx, x, y, w, h, def) {
     txt('×' + n, x + 16, y + 6, 6.8, '#ffffff', { align: 'center', kfont: true });
   }
   // 투명 유색 구슬 + 순수 블랙 문양
-  drawOrbMini(x + w / 2, y + 44, 24.5, def, 1);
+  drawOrbMini(x + w / 2, y + 40, 22.5, def, 1);
   // 이름 — 짙은 차콜
-  let ns = 9.2; const avail = w - 10;
-  if (measure(def.name, ns, true) > avail) ns = Math.max(6.8, ns * avail / measure(def.name, ns, true));
-  txt(def.name, x + w / 2, y + 72, ns, '#1d2028', { align: 'center', kfont: true });
+  let ns = 9.0; const avail = w - 10;
+  if (measure(def.name, ns, true) > avail) ns = Math.max(6.6, ns * avail / measure(def.name, ns, true));
+  txt(def.name, x + w / 2, y + 64.5, ns, '#1d2028', { align: 'center', kfont: true });
+  // 성능 별점 0.5★ ~ 6.0★ — 등급 배지 바로 위에 작게
+  drawOrbStars(x + w / 2, y + 80.5, 3.55, def.rating || 0, { gap: 1.3 });
   // 육각 등급 배지
-  drawOrbHexBadge(x + w / 2, y + 96, 17.5, def.rarity, { maxW: w - 10 });
-  // 성능 별점 0.5★ ~ 6.0★ (6개 별)
-  drawOrbStars(x + w / 2, y + 117, 5.0, def.rating || 0, { gap: 1.7 });
+  drawOrbHexBadge(x + w / 2, y + 97, 16.5, def.rarity, { maxW: w - 10 });
+  // 승급 별 0~12강 — 카드 맨 아래 (쿠키런식)
+  if (typeof drawOrbEnhRow === 'function') drawOrbEnhRow(x + w / 2, y + 119, 4.3, lv, { align: 'center', fs: 7.4 });
   orbCardHitRect('orb_card_' + def.id, x, y, w, h);
 }
 function drawOrbEquipTab() {
@@ -3936,17 +4003,39 @@ function drawOrbDetailModal(id) {
   const R = ORB_RARITY[def.rarity];
   const owned = orbOwned(id);
   const count = orbStore.owned[id] || 0;
-  const shards = orbStore.shards[id] || 0;
+  const lv = (typeof orbEnhLevel === 'function') ? orbEnhLevel(id) : 0;
+  const shards = (typeof orbEnhShards === 'function') ? orbEnhShards(id) : (orbStore.shards[id] || 0);
   const rating = def.rating || 0;
+  const canUp = (typeof orbEnhCanUp === 'function') ? orbEnhCanUp(id) : { ok: false };
+  const need = (typeof orbEnhNeed === 'function') ? orbEnhNeed(lv) : 0;
   ctx.fillStyle = 'rgba(2,4,10,0.78)'; ctx.fillRect(0, 0, W, H);
   const px = 16, pw = W - 32;
-  const HEAD = 132;
-  // 본문 줄 계산
-  const lines = orbEffectLines(def);
+  const HEAD = 132, FOOT = 90;
+  // 효과 줄 (현재 승급 레벨 기준)
+  const lines = orbEffectLines(def, lv);
+  const effW = pw - 36, effFs = 9.8;
   const wrapped = [];
-  for (const ln of lines) { for (const w of wrapText(ln, pw - 36, 10.2, true)) wrapped.push(w); }
-  const ph = Math.min(H - 56, HEAD + 26 + wrapped.length * 16.5 + 102);
-  const py = Math.max(44, Math.round((H - ph) / 2) - 8);
+  for (const ln of lines) { for (const w of wrapText(ln, effW, effFs, true)) wrapped.push(w); }
+  // 다음 승급 미리보기 (보유 + 12강 미만)
+  let prevWrapped = [];
+  if (owned && lv < 12 && typeof orbNumericDiffLines === 'function') {
+    const dl = orbNumericDiffLines(def, lv);
+    for (const ln of dl) for (const w of wrapText('▲ ' + ln, effW, 8.8, true)) prevWrapped.push(w);
+  }
+  const effH = 24 + wrapped.length * 15.2;
+  const upBaseH = 64;   // 제목 + 별 + 진행 바
+  const upPrevH = (ls) => ls.length ? (16 + ls.length * 13.5) : (lv >= 12 ? 18 : 0);
+  let upH = upBaseH + upPrevH(prevWrapped) + 8;
+  let phNeed = HEAD + effH + upH + 12 + FOOT;
+  const maxPh = H - 24;
+  // 너무 길면 미리보기 줄부터 줄여서 높이에 맞춘다
+  while (phNeed > maxPh && prevWrapped.length > 0) {
+    prevWrapped.pop();
+    upH = upBaseH + upPrevH(prevWrapped) + 8;
+    phNeed = HEAD + effH + upH + 12 + FOOT;
+  }
+  const ph = Math.min(maxPh, phNeed);
+  const py = Math.max(12, Math.round((H - ph) / 2) - 4);
   // 패널(다크)
   roundRect(px, py, pw, ph, 16);
   const g = ctx.createLinearGradient(px, py, px + pw, py + ph);
@@ -3962,7 +4051,7 @@ function drawOrbDetailModal(id) {
   // 큰 구슬 (투명 유색 + 순수 블랙 문양)
   drawOrbMini(px + 70, py + 76, 46, def, 1);
   // 보유 캡슐 (헤더 우상단)
-  const ownTxt = owned ? ('보유 ×' + count + (shards > 0 ? ' · 파편 ' + shards : '')) : '미보유';
+  const ownTxt = owned ? ('보유 ×' + count + ' · 파편 ' + shards) : '미보유';
   ctx.save();
   ctx.font = '8.4px ' + KFONT;
   const ow = ctx.measureText(ownTxt).width + 18;
@@ -4000,20 +4089,68 @@ function drawOrbDetailModal(id) {
   ctx.stroke();
   ctx.restore();
   // 효과 설명
-  let ly = py + HEAD + 12;
-  txt('효과', px + 18, ly, 9, 'rgba(255,255,255,0.55)', { kfont: true });
-  ly += 16;
+  let ly = py + HEAD + 10;
+  txt('효과' + (lv > 0 ? '  ·  승급 Lv.' + lv : ''), px + 18, ly, 8.6, 'rgba(255,255,255,0.56)', { kfont: true });
+  ly += 15;
   for (const w of wrapped) {
-    txt(w, px + 18, ly, 10.2, '#e8f2ff', { kfont: true });
-    ly += 16.5;
+    txt(w, px + 18, ly, effFs, '#e8f2ff', { kfont: true });
+    ly += 15.2;
+  }
+  // ---- 승급 강화 패널 (현재 Lv.X vs 다음 Lv.X+1 수치 비교 포함)
+  const upY = py + HEAD + effH + 4;
+  const upX = px + 22, upW = pw - 44;
+  roundRect(px + 12, upY, pw - 24, upH, 10);
+  ctx.fillStyle = 'rgba(255,255,255,0.045)'; ctx.fill();
+  ctx.strokeStyle = lv >= 12 ? 'rgba(255,150,235,0.72)' : 'rgba(255,255,255,0.17)'; ctx.lineWidth = 1.2; ctx.stroke();
+  txt('승급 강화', upX, upY + 7, 8.6, 'rgba(255,255,255,0.62)', { kfont: true });
+  txt('Lv.' + lv + ' / 12', upX + upW, upY + 6, 9.2, lv >= 12 ? '#ff9fe0' : '#ffe58a', { align: 'right', kfont: true });
+  if (typeof drawOrbEnhRow === 'function') drawOrbEnhRow(upX, upY + 31, 5.2, lv, { align: 'left', fs: 8.6 });
+  // 진행 바 (보유 파편 / 필요 파편)
+  const pbX = upX, pbY = upY + 50, pbW = upW - 96, pbH = 8;
+  if (lv < 12) {
+    roundRect(pbX, pbY, pbW, pbH, 4); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
+    const pk = clamp(shards / Math.max(1, need), 0, 1);
+    if (pk > 0) { roundRect(pbX, pbY, Math.max(5, pbW * pk), pbH, 4); ctx.fillStyle = canUp.ok ? '#ffe27a' : '#4ab8ff'; ctx.fill(); }
+    txt('파편 ' + shards + ' / ' + need, pbX + pbW, pbY - 12, 7.6, canUp.ok ? '#ffe58a' : 'rgba(255,255,255,0.62)', { align: 'right', kfont: true });
+  } else {
+    txt('MAX 달성 — 최고 강화!', pbX, pbY - 2, 8.2, '#ff9fe0', { kfont: true });
+  }
+  // 승급 버튼
+  const ubw = 84, ubh = 32, ubx = upX + upW - ubw, uby = upY + 28;
+  roundRect(ubx, uby, ubw, ubh, 9);
+  if (owned && canUp.ok) {
+    const ug = ctx.createLinearGradient(ubx, uby, ubx, uby + ubh);
+    ug.addColorStop(0, 'rgba(255,232,122,0.97)'); ug.addColorStop(1, 'rgba(232,160,30,0.97)');
+    ctx.fillStyle = ug; ctx.fill();
+    ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = 1.6; ctx.stroke();
+    txt('승급', ubx + ubw / 2, uby + 5, 10.6, '#2a1a00', { align: 'center', kfont: true });
+    txt('파편 ' + need + '개', ubx + ubw / 2, uby + 18, 7.0, 'rgba(60,36,0,0.82)', { align: 'center', kfont: true });
+    uiRect('orb_upgrade', ubx, uby, ubw, ubh);
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.2; ctx.stroke();
+    const lab = !owned ? '미보유' : (lv >= 12 ? 'MAX' : '파편 부족');
+    txt(lab, ubx + ubw / 2, uby + 5, 9.6, lv >= 12 ? '#ff9fe0' : 'rgba(255,255,255,0.45)', { align: 'center', kfont: true });
+    if (owned && lv < 12) txt(need + '개 필요', ubx + ubw / 2, uby + 18, 7.0, 'rgba(255,255,255,0.35)', { align: 'center', kfont: true });
+  }
+  // 다음 승급 미리보기 — 바뀌는 수치만
+  let py2 = upY + upBaseH + 2;
+  if (prevWrapped.length) {
+    txt('다음 Lv.' + (lv + 1) + ' 미리보기', upX, py2, 7.6, 'rgba(255,225,130,0.9)', { kfont: true });
+    py2 += 13.5;
+    for (const w of prevWrapped) { txt(w, upX, py2, 8.8, '#ffe9b0', { kfont: true }); py2 += 13.5; }
+  } else if (lv >= 12) {
+    txt('★ 12강 MAX — 더 이상 승급할 수 없어요 ★', upX, py2 + 2, 8.2, '#ff9fe0', { kfont: true });
+  } else if (owned) {
+    txt('보유 파편이 필요 파편보다 부족해요', upX, py2 + 2, 7.8, 'rgba(255,255,255,0.42)', { kfont: true });
   }
   // 하단 버튼
-  const by = py + ph - 96;
+  const by = py + ph - FOOT + 2;
   const bw = Math.floor((pw - 28 - 8) / 2), bx0 = px + 14, bx1 = bx0 + bw + 8;
-  for (let s = 0; s < 2; s++) {
-    const bx = s === 0 ? bx0 : bx1;
-    const equippedHere = orbStore.equipped[s] === id;
-    const other = orbStore.equipped[1 - s];
+  for (let s2 = 0; s2 < 2; s2++) {
+    const bx = s2 === 0 ? bx0 : bx1;
+    const equippedHere = orbStore.equipped[s2] === id;
+    const other = orbStore.equipped[1 - s2];
     const blockLeg = owned && !equippedHere && def.rarity === 'legendary' && other && ORB_BY_ID[other] && ORB_BY_ID[other].rarity === 'legendary';
     roundRect(bx, by, bw, 42, 9);
     if (!owned) { ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.18)'; }
@@ -4021,9 +4158,9 @@ function drawOrbDetailModal(id) {
     else if (blockLeg) { ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.2)'; }
     else { ctx.fillStyle = 'rgba(255,216,74,0.18)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,226,122,0.9)'; }
     ctx.lineWidth = 1.8; ctx.stroke();
-    txt(equippedHere ? ('슬롯 ' + (s + 1) + ' 해제') : ('슬롯 ' + (s + 1) + '에 장착'), bx + bw / 2, by + 14, 9.6,
+    txt(equippedHere ? ('슬롯 ' + (s2 + 1) + ' 해제') : ('슬롯 ' + (s2 + 1) + '에 장착'), bx + bw / 2, by + 14, 9.6,
       !owned ? 'rgba(255,255,255,0.35)' : equippedHere ? '#ffc8ce' : blockLeg ? 'rgba(255,255,255,0.4)' : '#ffe58a', { align: 'center', kfont: true });
-    uiRect('orb_equip_' + s, bx, by, bw, 42);
+    uiRect('orb_equip_' + s2, bx, by, bw, 42);
   }
   // 닫기
   const cby = by + 50, cbw = pw - 28, cbx = px + 14;
@@ -4561,25 +4698,30 @@ function drawGachaResultCard(x, y, w, h, r, def, kk, big) {
     ctx.fillStyle = 'rgba(255,255,255,' + (0.65 * (1 - kk)).toFixed(2) + ')'; ctx.fillRect(x, y, w, h);
     ctx.restore();
   }
+  const lv = (typeof orbEnhLevel === 'function') ? orbEnhLevel(def.id) : 0;
   if (big) {
+    /* v11.7 — 성능 별점은 등급 배지 위 · 승급 별은 아래 */
     drawOrbTypeTag(x + w - 8, y + 8, 15, orbTypeTag(def));
-    drawOrbMini(x + w / 2, y + 82, 48, def, 1);
-    let ns = 15; if (measure(def.name, ns, true) > w - 20) ns = Math.max(9, ns * (w - 20) / measure(def.name, ns, true));
-    txt(def.name, x + w / 2, y + 140, ns, '#1d2028', { align: 'center', kfont: true });
-    drawOrbHexBadge(x + w / 2, y + 173, 22, r.rarity, { maxW: w - 24 });
-    drawOrbStars(x + w / 2, y + 199, 6.4, def.rating || 0, { gap: 2.4 });
+    drawOrbMini(x + w / 2, y + 74, 44, def, 1);
+    let ns = 14.5; if (measure(def.name, ns, true) > w - 20) ns = Math.max(9, ns * (w - 20) / measure(def.name, ns, true));
+    txt(def.name, x + w / 2, y + 121, ns, '#1d2028', { align: 'center', kfont: true });
+    drawOrbStars(x + w / 2, y + 149, 4.4, def.rating || 0, { gap: 1.7 });
+    drawOrbHexBadge(x + w / 2, y + 169, 20, r.rarity, { maxW: w - 24 });
+    if (typeof drawOrbEnhRow === 'function') drawOrbEnhRow(x + w / 2, y + 191, 5.2, lv, { align: 'center', fs: 8.6 });
     const badge = r.isNew ? 'NEW!' : ('중복 (보유 ×' + r.count + ')');
-    roundRect(x + w / 2 - 62, y + 216, 124, 28, 14);
+    roundRect(x + w / 2 - 62, y + 214, 124, 28, 14);
     ctx.fillStyle = r.isNew ? 'rgba(255,226,122,0.97)' : 'rgba(18,20,30,0.82)'; ctx.fill();
     ctx.strokeStyle = r.isNew ? '#8a5a00' : 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1.4; ctx.stroke();
-    txt(badge, x + w / 2, y + 224, 10, r.isNew ? '#231800' : '#ffffff', { align: 'center', kfont: true });
+    txt(badge, x + w / 2, y + 222, 10, r.isNew ? '#231800' : '#ffffff', { align: 'center', kfont: true });
   } else {
+    /* v11.7 — 작은 카드: 성능 별점을 배지 위, 승급 별을 그 아래에 */
     drawOrbTypeTag(x + w - 3, y + 3, 10, orbTypeTag(def));
-    drawOrbMini(x + w / 2, y + 30, 17, def, 1);
-    let ns = 6.9; if (measure(def.name, ns, true) > w - 6) ns = Math.max(5.2, ns * (w - 6) / measure(def.name, ns, true));
-    txt(def.name, x + w / 2, y + 51, ns, '#1d2028', { align: 'center', kfont: true });
-    drawOrbHexBadge(x + w / 2, y + 69, 12.5, r.rarity, { maxW: w - 6 });
-    drawOrbStars(x + w / 2, y + 85, 3.8, def.rating || 0, { gap: 1.1 });
+    drawOrbMini(x + w / 2, y + 27, 16, def, 1);
+    let ns = 6.8; if (measure(def.name, ns, true) > w - 6) ns = Math.max(5.0, ns * (w - 6) / measure(def.name, ns, true));
+    txt(def.name, x + w / 2, y + 46, ns, '#1d2028', { align: 'center', kfont: true });
+    drawOrbStars(x + w / 2, y + 59, 2.9, def.rating || 0, { gap: 1.0 });
+    drawOrbHexBadge(x + w / 2, y + 71, 11.5, r.rarity, { maxW: w - 6 });
+    if (typeof drawOrbEnhRow === 'function') drawOrbEnhRow(x + w / 2, y + 86, 3.0, lv, { align: 'center', fs: 5.4 });
     const badge = r.isNew ? 'NEW' : ('중복 ×' + r.count);
     roundRect(x + 4, y + h - 22, w - 8, 16, 5);
     ctx.fillStyle = r.isNew ? 'rgba(255,226,122,0.97)' : 'rgba(18,20,30,0.82)'; ctx.fill();
@@ -4628,7 +4770,7 @@ function drawOrbQuestTab() {
     if (isDay7) txt('+레어↑', x + cw / 2, dayY + 57, 6.2, today ? '#5a1600' : 'rgba(200,220,255,0.95)', { align: 'center', kfont: true });
     if (claimed) txt('✓', x + cw / 2, dayY + 62, 9, '#ffe58a', { align: 'center', kfont: true });
   }
-  txt('매일 출석 보상: 티켓 3장 · 7일차 보너스: 레어 이상 확정 1회', 14, 196, 8.4, 'rgba(216,242,255,0.9)', { kfont: true });
+  txt('매일 출석 보상: 기본 제작권 3장 · 7일차 보너스: 레어↑ 제작권 1장', 14, 196, 8.4, 'rgba(216,242,255,0.9)', { kfont: true });
   txt('7일 완료 시 매주 초기화 (다음 날 1일차부터 다시 시작)', 14, 209, 8, 'rgba(255,255,255,0.58)', { kfont: true });
 
   // 출석 받기 버튼
@@ -4639,7 +4781,7 @@ function drawOrbQuestTab() {
     g.addColorStop(0, 'rgba(255,230,110,0.97)'); g.addColorStop(0.5, 'rgba(255,196,50,0.97)'); g.addColorStop(1, 'rgba(255,230,110,0.97)');
     ctx.fillStyle = g; ctx.fill();
     ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = 2; ctx.stroke();
-    const lab = '오늘 출석 받기 · 티켓 3장' + (att.nextDay === 7 ? ' + 레어↑ 확정' : '');
+    const lab = '오늘 출석 받기 · 기본 제작권 3장' + (att.nextDay === 7 ? ' + 레어↑ 1장' : '');
     txt(lab, W / 2, by + 14, 12, '#2a1a00', { align: 'center', kfont: true });
     uiRect('att_claim', bx, by, bw, bh);
   } else {
@@ -4649,7 +4791,7 @@ function drawOrbQuestTab() {
   }
   let noteY = 272;
   if ((orbStore.freeRareDraws || 0) > 0) {
-    txt('✦ 레어 이상 확정 제작 ×' + orbStore.freeRareDraws + ' 보유 — 제작 탭에서 사용하세요', 14, noteY, 8.2, '#9ff0ff', { kfont: true });
+    txt('✦ 레어 이상 확정 무료 제작 ×' + orbStore.freeRareDraws + ' 보유 — 제작 탭에서 사용하세요', 14, noteY, 8.2, '#9ff0ff', { kfont: true });
     noteY += 12;
   }
 
@@ -4683,7 +4825,7 @@ function drawOrbQuestTab() {
       const pk = clamp(prog / q.target, 0, 1);
       if (pk > 0) { roundRect(pbarX, pbarY, Math.max(5, pbarW * pk), pbarH, 4); ctx.fillStyle = claimed ? '#7f8ea8' : done ? '#ffe27a' : '#4ab8ff'; ctx.fill(); }
       txt(prog + ' / ' + q.target, pbarX + pbarW + 8, cy + 26, 8.2, done ? '#ffe58a' : 'rgba(255,255,255,0.7)', { kfont: true });
-      txt('티켓 ' + q.reward + '장', W - 86, cy + 8, 8.6, '#ffe58a', { align: 'right', kfont: true });
+      txt('제작권 ' + q.reward + '장', W - 86, cy + 8, 8.6, '#ffe58a', { align: 'right', kfont: true });
       // 받기 버튼
       const btx = W - 14 - 60, bty = cy + 21, btw = 60, bth = 24;
       roundRect(btx, bty, btw, bth, 7);
@@ -5021,6 +5163,7 @@ function drawOrbsScreen() {
    ================================================================ */
 function orbPointerDown(e, p) {
   AU.unlock();
+  if (typeof v117PointerDown === 'function' && v117PointerDown(p, e)) return;   // v11.7 — 프로필/제작권 보관함 오버레이 최우선
   if (G.orbDrag) return;   // 두 번째 손가락·추가 포인터는 드래그를 덮어쓰지 않는다
   G.orbMomentum = 0;
   if (G.gacha.active) {
@@ -5035,6 +5178,12 @@ function orbPointerDown(e, p) {
   if (G.orbDetail) {
     const id = hitUI(p.x, p.y);
     if (id === 'orb_detail_close') { G.orbDetail = null; if (G.sound) AU.sfx('cancel'); return; }
+    if (id === 'orb_upgrade') {   // v11.7 — 오브 승급 (파편 소모 · 1강씩)
+      const r = (typeof orbEnhanceUp === 'function') ? orbEnhanceUp(G.orbDetail) : { ok: false, err: 'no' };
+      if (!r.ok) { orbToast(r.err); if (G.sound) AU.sfx('cancel'); }
+      else { orbToast('승급 성공! Lv.' + r.level + (r.level >= 12 ? ' MAX 달성!' : '')); if (G.sound) AU.sfx('save'); }
+      return;
+    }
     if (id === 'orb_equip_0' || id === 'orb_equip_1') {
       const slot = id === 'orb_equip_1' ? 1 : 0;
       const cur = G.orbDetail;
@@ -5054,6 +5203,7 @@ function orbPointerDown(e, p) {
   }
   const id = hitUI(p.x, p.y);
   if (id === 'orb_back') { orbBack(); return; }
+  if (id === 'orb_header_tickets') { G.ticketVault = true; if (G.sound) AU.sfx('select'); return; }   // v11.7 — 제작권 보관함
   if (id && id.indexOf('orb_tab_') === 0) { orbSetTab(id.slice(8)); return; }
   /* v11.6 — 프리셋 덱 탭 조작 */
   if (G.orbTab === 'decks') {
@@ -5117,7 +5267,7 @@ function orbPointerDown(e, p) {
     const r = orbClaimAttendance();
     if (!r.ok) { orbToast(r.err); if (G.sound) AU.sfx('cancel'); }
     else {
-      orbToast('출석 ' + r.day + '일차! 티켓 ' + r.tickets + '장' + (r.rareBonus ? ' + 레어 이상 확정 1회' : '') + ' 지급!');
+      orbToast('출석 ' + r.day + '일차! 기본 제작권 ' + r.tickets + '장' + (r.rareBonus ? ' + 레어↑ 제작권 1장' : '') + ' 지급!');
       if (G.sound) AU.sfx('save');
       if (r.rareBonus) addOrbRewardFx();
     }
@@ -5127,7 +5277,7 @@ function orbPointerDown(e, p) {
     const qid = id.slice(12);
     const r = orbQuestClaim(qid);
     if (!r.ok) { orbToast(r.err); if (G.sound) AU.sfx('cancel'); }
-    else { orbToast('퀘스트 보상 티켓 ' + r.reward + '장 지급!'); if (G.sound) AU.sfx('save'); }
+    else { orbToast('퀘스트 보상 기본 제작권 ' + r.reward + '장 지급!'); if (G.sound) AU.sfx('save'); }
     return;
   }
   if (id && id.indexOf('orb_card_') === 0) {
@@ -5228,14 +5378,20 @@ function orbOnBattleStart(bossId, practice) {
   const stats = orbPassiveStats();
   const sealed = bossId === 'abyss';
   const phoenixDef = eq.find(o => o && o.trigger === 'phoenix');
+  /* v11.7 — 승급 강화 반영: 불사조 부활 % · 격분 스탯 · 메가 가드 */
+  const phoenixLv = phoenixDef ? orbEnhLevel(phoenixDef.id) : 0;
+  const phoenixInfo = phoenixDef ? orbEnhTriggerInfo(phoenixDef, phoenixLv) : { pct: 0.35 };
+  const rageDef = eq.find(o => o && o.trigger === 'rage');
+  const rageLv = rageDef ? orbEnhLevel(rageDef.id) : 0;
+  const rageInfo = rageDef ? orbEnhTriggerInfo(rageDef, rageLv) : { def: 0.10, atk: 0.05, spd: 0.25 };
   const O = {
     bossId: bossId, sealed: sealed, passive: stats,
     equip: eq.filter(Boolean).map(o => o.id),
     hasTimeShard: eq.some(o => o && o.trigger === 'time_shard'),
     hasRage: eq.some(o => o && o.trigger === 'rage'),
-    hasPhoenix: !!phoenixDef, phoenixPct: phoenixDef ? (phoenixDef.triggerPct || 0.35) : 0.35,
+    hasPhoenix: !!phoenixDef, phoenixPct: phoenixInfo.pct,
     timeShardUsed: false, phoenixUsed: false,
-    rage: { active: false, t: 0 },
+    rage: { active: false, t: 0, def: rageInfo.def, atk: rageInfo.atk, spd: rageInfo.spd },
     btns: [], autoOrbs: [], autoStartDone: false, firstTurnAutoDone: false,
     shield: 0, firstTurnShieldUsed: false,
     defBattle: 0, defBuffPct: 0, defBuffTurns: 0,
@@ -5245,19 +5401,27 @@ function orbOnBattleStart(bossId, practice) {
     regenPer: 0, regenTurns: 0, hastePct: 0, hasteTurns: 0,
     reflectHits: 0, reflectDmg: 60,
     reviveGuardPct: 0, reviveGuardUsed: false,
-    megaStacks: 0,
+    megaStacks: 0, megaDef: 0.15, megaMax: 3,
     skipTurnPending: false,
     vfx: [], notice: null, msg: null
   };
   for (let s = 0; s < 2; s++) {
     const o = eq[s];
     if (!o) continue;
-    if (o.active && !o.auto) O.btns.push({
-      slot: s, orbId: o.id, name: o.active.name, orbName: o.name, rarity: o.rarity,
-      kind: o.active.kind, left: o.active.charges, max: o.active.charges
-    });
+    const lv = orbEnhLevel(o.id);
+    const extra = Math.floor(lv / 4);   /* 4·8·12강마다 사용 횟수 +1 */
+    if (o.active && !o.auto) {
+      if (o.active.kind === 'mega_guard') {
+        const mi = orbEnhTriggerInfo(o, lv);
+        O.megaDef = mi.defAdd; O.megaMax = mi.charges;
+      }
+      O.btns.push({
+        slot: s, orbId: o.id, name: o.active.name, orbName: o.name, rarity: o.rarity,
+        kind: o.active.kind, left: (o.active.charges || 1) + extra, max: (o.active.charges || 1) + extra
+      });
+    }
     if (o.auto && o.active) O.autoOrbs.push({
-      slot: s, orbId: o.id, kind: o.auto, left: o.active.charges || 1, max: o.active.charges || 1, armed: true
+      slot: s, orbId: o.id, kind: o.auto, left: (o.active.charges || 1) + extra, max: (o.active.charges || 1) + extra, armed: true
     });
   }
   G.orb = O;
@@ -5310,7 +5474,7 @@ function orbSoulSpd() {
   const O = G.orb; if (!O || O.sealed) return 1;
   let m = 1 + (O.passive.spdMul || 0);
   if (O.hasteTurns > 0) m *= (1 + O.hastePct);
-  if (O.rage.active) m *= 1.25;   // 격분: 이동속도 +25%
+  if (O.rage.active) m *= (1 + (O.rage.spd || 0.25));   // v11.7 — 격분 이동속도 (승급 스케일)
   return m;
 }
 function orbInvulnAdd() { const P = orbPassive(); return (P && P.invulnAdd) || 0; }
@@ -5323,7 +5487,7 @@ function orbBurnRes() { const P = orbPassive(); return (P && P.burnRes) || 0; }
 function orbAtk(dmg) {
   const O = G.orb; if (!O || O.sealed) return dmg;
   let m = 1 + (O.passive.atkMul || 0);
-  if (O.rage.active) m *= 1.05;              // 격분: 공격력 +5%
+  if (O.rage.active) m *= (1 + (O.rage.atk || 0.05));   // v11.7 — 격분 공격력 (승급 스케일)
   if (O.atkBuffTurns > 0) {
     m *= (1 + O.atkBuffPct);
     O.atkBuffTurns--;
@@ -5373,6 +5537,7 @@ function orbStrikeBoss(dmg) {
   const before = G.boss.hp;
   G.boss.hp = Math.max(1, G.boss.hp - dmg);   // 마지막 1은 남겨 연출/승리 스크립트 보호
   const dealt = before - G.boss.hp;
+  if (dealt > 0 && typeof profTrackDamage === 'function') profTrackDamage(dealt);   // v11.7 — 전투 XP 조용히 누적
   G.bossAnim.hit = 1; G.boss.flash = 1; G.shake = Math.max(G.shake, 8);
   if (dealt > 0) addFx(String(dealt), LAY.bossCx + rnd(-14, 14), 200, '#ffe58a', 1.3);
   spawnParts(LAY.bossCx, 205, 18, '#ffe58a');
@@ -5387,7 +5552,7 @@ function orbExecEffect(e, isSub) {
     case 'shield': O.shield += e.hits; break;
     case 'purify': O.purifyLeft += e.count; break;
     case 'heal': orbHealNow(G.player.maxhp * e.pct); break;
-    case 'fullHeal': { const got = orbHealNow(G.player.maxhp); if (!isSub) addFx('FULL', G.soul.x, G.soul.y - 44, '#ffe58a', 1.2); break; }
+    case 'fullHeal': { const got = orbHealNow(G.player.maxhp); if (!isSub) addFx('FULL', G.soul.x, G.soul.y - 44, '#ffe58a', 1.2); if (e.shieldBonus) O.shield += e.shieldBonus; if (e.invuln) G.invuln = Math.max(G.invuln, e.invuln); break; }
     case 'balance': orbHealNow(G.player.maxhp * e.pct); orbCleanseDebuffs(); if (e.invuln) G.invuln = Math.max(G.invuln, e.invuln); break;
     case 'defUp':
       if (e.turns > 0) { O.defBuffPct = Math.max(O.defBuffPct, e.pct); O.defBuffTurns = Math.max(O.defBuffTurns, e.turns); }
@@ -5424,7 +5589,7 @@ function orbAutoCast(ao) {
   const O = G.orb; if (!O || O.sealed || !ao || ao.left <= 0) return false;
   const def = ORB_BY_ID[ao.orbId]; if (!def || !def.active) return false;
   ao.left--;
-  const act = def.active;
+  const act = (typeof orbEnhActive === 'function') ? orbEnhActive(def, orbEnhLevel(def.id)) : def.active;
   orbExecEffect(act, false);
   const baseVfx = act.vfx || { style: 'star', c1: '#ffe58a', c2: '#4a8dff' };
   const lines = orbActiveLines(act);
@@ -5480,21 +5645,24 @@ function orbUseActive(i) {
   if (!orbCanAct()) return { ok: false, err: 'not-turn' };
   const b = O.btns[i]; if (!b) return { ok: false, err: 'no-btn' };
   if (b.left <= 0) {
-    if (b.kind === 'mega_guard') orbBattleToast('메가 가드는 최대 3회까지 사용할 수 있어요!');
+    if (b.kind === 'mega_guard') orbBattleToast('메가 가드는 최대 ' + (O.megaMax || 3) + '회까지 사용할 수 있어요!');
     else orbBattleToast('이 스킬은 이번 전투에서 모두 사용했어요!');
     return { ok: false, err: 'empty', left: 0 };
   }
   b.left--;
   const def = ORB_BY_ID[b.orbId];
-  const act = def.active;
+  const lv = orbEnhLevel(b.orbId);
+  const act = (typeof orbEnhActive === 'function') ? orbEnhActive(def, lv) : def.active;
   if (act.kind === 'mega_guard') {
-    O.megaStacks = Math.min(3, O.megaStacks + 1);
-    O.shield += 2;   // 방어막 2피
+    const info = orbEnhTriggerInfo(def, lv);
+    O.megaMax = info.charges; O.megaDef = info.defAdd;
+    O.megaStacks = Math.min(O.megaMax, O.megaStacks + 1);   // v11.7 — 승급으로 최대 사용 횟수·피해 감소·방어막 스케일
+    O.shield += info.shield;
     orbPushVfx({
       style: 'megaguard', c1: '#ffd84a', c2: '#4aa8ff', dur: 2.0,
-      title: '메가 가드!', sub: '방어력 +15% (피해 감소) · 방어막 +2회', sigil: def.sigil, c1o: def.c1
+      title: '메가 가드!', sub: '방어력 +' + Math.round(info.defAdd * 100) + '% (피해 감소) · 방어막 +' + info.shield + '회', sigil: def.sigil, c1o: def.c1
     });
-    addFx('방어 +15%', G.soul.x, G.soul.y - 46, '#ffe58a', 1.05);
+    addFx('방어 +' + Math.round(info.defAdd * 100) + '%', G.soul.x, G.soul.y - 46, '#ffe58a', 1.05);
     G.shake = Math.max(G.shake, 5);
   } else {
     orbExecEffect(act, false);
@@ -5525,11 +5693,11 @@ function orbOnDamage(n, kind) {
   if (vs > 0) d *= (1 - vs);
   if (P.defMul > 0) d *= (1 - P.defMul);
   if (P.lowHpDef > 0 && G.player.maxhp > 0 && G.player.hp / G.player.maxhp < 0.3) d *= (1 - P.lowHpDef);
-  if (O.rage.active) d *= 0.90;                    // 격분: 방어력 +10%
+  if (O.rage.active) d *= (1 - (O.rage.def || 0.10));   // v11.7 — 격분 방어 (승급 스케일)
   if (O.defBattle > 0) d *= (1 - O.defBattle);
   if (O.defBuffTurns > 0) d *= (1 - O.defBuffPct);
-  if (O.megaStacks > 0) d *= (1 - 0.15 * O.megaStacks);   // 메가 가드: 사용마다 +15%
-  d = Math.max(1, Math.round(d));
+  if (O.megaStacks > 0) d *= (1 - (O.megaDef || 0.15) * O.megaStacks);   // 메가 가드: 사용마다 누적 피해 감소 (승급 스케일)
+  d = Math.max(1, Math.round(d), Math.ceil(Math.max(0, n) * 0.15));   // v11.7 — 피해 감소 상한 85% 안전 클램프
   // 첫 적 턴 피격 1회 무효
   if (P.firstTurnShield > 0 && !O.firstTurnShieldUsed && G.turn === 0) {
     O.firstTurnShieldUsed = true;
@@ -5579,13 +5747,16 @@ function orbTryRevive() {
   }
   if (O.hasTimeShard && !O.timeShardUsed) {
     O.timeShardUsed = true;
-    G.player.hp = 1;
+    /* v11.7 — 승급 레벨에 따라 부활 HP 대폭 상승 (0강은 기존처럼 체력 1) */
+    const shardLv = (typeof orbEnhLevel === 'function') ? orbEnhLevel('leg_time_shard') : 0;
+    const shardHp = shardLv > 0 ? Math.max(1, Math.round(1 + G.player.maxhp * 0.05 * shardLv)) : 1;
+    G.player.hp = Math.min(G.player.maxhp, shardHp);
     G.soul.dead = false;
     O.skipTurnPending = true;
     G.statsAnim.flash = 1;
     G.flash = Math.max(G.flash, 0.55); G.flashCol = '#ffe9a8';
     G.shake = Math.max(G.shake, 10);
-    orbPushVfx({ style: 'timeshard', c1: '#ffe58a', c2: '#6fd8ff', dur: 3.0, title: '시간의 조각!', sub: '이번 턴을 건너뛰고 체력 1로 부활', sigil: 'clock' });
+    orbPushVfx({ style: 'timeshard', c1: '#ffe58a', c2: '#6fd8ff', dur: 3.0, title: '시간의 조각!', sub: shardLv > 0 ? ('이번 턴을 건너뛰고 HP ' + G.player.hp + '로 부활 (최대 HP의 ' + (5 * shardLv) + '%)') : '이번 턴을 건너뛰고 체력 1로 부활', sigil: 'clock' });
     return true;
   }
   return false;
@@ -6243,6 +6414,1045 @@ function drawOrbVfxStyle(v, style, k, a, c1, c2, cx, cy, sx, sy) {
   }
   ctx.globalAlpha = 1;
 }
+
+/* =====================================================================
+   v11.7 — 프로필·XP·닉네임 · 등급별 제작권 보관함 · 오브 12강 승급
+   · 프로필/XP/닉네임: localStorage['ut_profile_v1'] 기기·브라우저별 저장
+   · 제작권 4종: basic(금색) / rarePlus(스카이 블루) / epicPlus(로즈 핑크) /
+     legendary(딥 사파이어~시안·에메랄드) — 티켓을 탭하면 보관함이 열린다
+   · 오브 승급: 중복 파편(shards)으로 0→12강, 쿠키런식 별 표시
+   ===================================================================== */
+
+/* ---------------------------------------------------------- 1) 프로필/XP */
+const PROFILE_KEY = 'ut_profile_v1';
+const PROF_NAME_DEFAULT = '도전자';
+const PROF_NAME_MAX = 12;
+const PROF_XP_BASE = 500;
+
+function profXpNeed(level) {
+  level = Math.max(1, Math.floor(level || 1));
+  return Math.round(PROF_XP_BASE * Math.pow(level, 1.25));
+}
+function profDefault() {
+  return {
+    ver: 1, nickname: PROF_NAME_DEFAULT,
+    level: 1, xp: 0, totalXp: 0,
+    wins: 0, losses: 0,
+    clears: {},
+    lastRewardedVersion: ''
+  };
+}
+function profCleanName(name) {
+  let s = String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim();
+  if (!s) return PROF_NAME_DEFAULT;
+  const arr = Array.from(s);
+  if (arr.length > PROF_NAME_MAX) s = arr.slice(0, PROF_NAME_MAX).join('');
+  return s || PROF_NAME_DEFAULT;
+}
+function profFmt(n) {
+  n = Math.floor(Number(n) || 0);
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+let profile = profDefault();
+function profSave() {
+  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (e) { /* 저장 불가 환경 무시 */ }
+}
+function profLoad() {
+  const base = profDefault();
+  let raw = null;
+  try { raw = localStorage.getItem(PROFILE_KEY); } catch (e) { raw = null; }
+  if (raw) {
+    try {
+      const s = JSON.parse(raw);
+      if (s && typeof s === 'object') {
+        base.nickname = profCleanName(s.nickname);
+        base.level = Math.max(1, Math.floor(Number(s.level) || 1));
+        base.xp = Math.max(0, Math.floor(Number(s.xp) || 0));
+        base.totalXp = Math.max(0, Math.floor(Number(s.totalXp) || 0));
+        base.wins = Math.max(0, Math.floor(Number(s.wins) || 0));
+        base.losses = Math.max(0, Math.floor(Number(s.losses) || 0));
+        base.clears = (s.clears && typeof s.clears === 'object') ? s.clears : {};
+        base.lastRewardedVersion = typeof s.lastRewardedVersion === 'string' ? s.lastRewardedVersion : '';
+      }
+    } catch (e) { /* 손상된 저장은 기본값으로 */ }
+  }
+  profile = base;
+  /* 레벨-경험치 정합성 보정 */
+  let guard = 0;
+  while (profile.xp >= profXpNeed(profile.level) && guard++ < 1000) {
+    profile.xp -= profXpNeed(profile.level);
+    profile.level++;
+  }
+}
+function profClearCount() {
+  let n = 0;
+  const valid = (typeof TITLE_CARDS !== 'undefined') ? TITLE_CARDS : Object.keys(BOSSES || {});
+  for (const id of valid) { if ((profile.clears[id] || 0) > 0) n++; }
+  return n;
+}
+function profMaxEnh() {
+  let best = { level: 0, name: null, id: null };
+  if (typeof orbStore === 'undefined' || !orbStore.enhance) return best;
+  for (const id in orbStore.enhance) {
+    if (!orbOwned(id)) continue;
+    const lv = orbEnhLevel(id);
+    if (lv > best.level) best = { level: lv, name: ORB_BY_ID[id] ? ORB_BY_ID[id].name : id, id: id };
+  }
+  return best;
+}
+function profSetNickname(name) {
+  profile.nickname = profCleanName(name);
+  profSave();
+  return profile.nickname;
+}
+
+/* 전투 중 조용히 누적 — 화면에 XP 숫자/바를 절대 노출하지 않는다 */
+function profBattleStart() {
+  G.profBattle = { dmg: 0, settled: false };
+  G.profResult = null;
+}
+function profTrackDamage(dealt) {
+  if (!G || G.scene !== 'battle') return;
+  if (!G.profBattle || G.profBattle.settled) return;
+  const d = Number(dealt);
+  if (isFinite(d) && d > 0) G.profBattle.dmg += d;
+}
+function profSettleBattle(win) {
+  if (!G || !G.profBattle || G.profBattle.settled) return null;
+  const gained = Math.max(0, Math.round(G.profBattle.dmg || 0));
+  G.profBattle.settled = true;
+  const p = profile;
+  const beforeLevel = p.level, beforeXp = p.xp;
+  p.totalXp = (p.totalXp || 0) + gained;
+  let levels = 0;
+  if (win) {
+    p.wins = (p.wins || 0) + 1;
+    if (G.bossId) p.clears[G.bossId] = (p.clears[G.bossId] || 0) + 1;
+  } else {
+    p.losses = (p.losses || 0) + 1;
+  }
+  let xp = p.xp + gained;
+  let lv = p.level;
+  let guard = 0;
+  while (xp >= profXpNeed(lv) && guard++ < 1000) { xp -= profXpNeed(lv); lv++; levels++; }
+  p.level = lv; p.xp = xp;
+  if (levels > 0 && typeof orbGrantTicket === 'function') orbGrantTicket('legendary', levels);
+  profSave();
+  G.profResult = {
+    win: !!win, bossId: G.bossId || '', gained: gained,
+    beforeLevel: beforeLevel, afterLevel: p.level, levels: levels,
+    beforeXp: beforeXp, xpAfter: p.xp,
+    xpNeedAfter: profXpNeed(p.level),
+    legendaryTickets: levels, settledAt: G.t || 0
+  };
+  return G.profResult;
+}
+/* 버전 업데이트 기념 — BUILD_TAG 변경 감지 시 최초 1회 레어↑ 제작권 +1 */
+function profCheckVersionReward() {
+  if (profile.lastRewardedVersion === BUILD_TAG) return 0;
+  profile.lastRewardedVersion = BUILD_TAG;
+  profSave();
+  orbGrantTicket('rarePlus', 1);
+  G.updateReward = { active: true, amount: 1, version: BUILD_TAG, t: 0 };
+  return 1;
+}
+function v117Boot() {
+  profLoad();
+  profCheckVersionReward();
+  if (G) { G.v117Toast = null; }
+}
+
+/* ---------------------------------------------------- 2) 제작권 4종 */
+const TICKET_TYPES = [
+  {
+    key: 'basic', name: '기본 제작권', short: '기본',
+    col: '#ffd24c', col2: '#d99400', deep: 'rgba(80,54,4,0.92)', edge: 'rgba(255,216,74,0.85)',
+    ratesText: '커먼 52 · 레어 28 · 에픽 14 · 레전더리 6%',
+    desc: '모든 등급 등장 · 50회 천장',
+    rates: { common: 0.52, rare: 0.28, epic: 0.14, legendary: 0.06 }
+  },
+  {
+    key: 'rarePlus', name: '레어↑ 제작권', short: '레어↑',
+    col: '#4fc3f7', col2: '#1e8fd0', deep: 'rgba(8,44,72,0.92)', edge: 'rgba(120,214,255,0.85)',
+    ratesText: '레어 65 · 에픽 25 · 레전더리 10%',
+    desc: '최소 레어 보장',
+    rates: { rare: 0.65, epic: 0.25, legendary: 0.10 }
+  },
+  {
+    key: 'epicPlus', name: '에픽↑ 제작권', short: '에픽↑',
+    col: '#ff5c8a', col2: '#b8265c', deep: 'rgba(70,10,32,0.92)', edge: 'rgba(255,150,185,0.85)',
+    ratesText: '에픽 75 · 레전더리 25%',
+    desc: '최소 에픽 보장',
+    rates: { epic: 0.75, legendary: 0.25 }
+  },
+  {
+    key: 'legendary', name: '레전더리 제작권', short: '레전',
+    col: '#2f7dff', col2: '#25e0b0', deep: 'rgba(10,26,78,0.92)', edge: 'rgba(160,236,255,0.9)',
+    grad: ['#2946d8', '#2f7dff', '#4fc3f7', '#4ce2d0', '#36d68a'],
+    ratesText: '레전더리 100% 확정!',
+    desc: '전설 등급 확정 제작권',
+    rates: { legendary: 1 }
+  }
+];
+function orbTicketCount(type) {
+  if (type === 'basic') return orbStore.tickets || 0;
+  return (orbStore.ticketPlus && orbStore.ticketPlus[type]) || 0;
+}
+function orbTicketPremiumTotal() {
+  if (!orbStore.ticketPlus) return 0;
+  return (orbStore.ticketPlus.rarePlus || 0) + (orbStore.ticketPlus.epicPlus || 0) + (orbStore.ticketPlus.legendary || 0);
+}
+function orbTicketTotalAll() { return orbTicketCount('basic') + orbTicketPremiumTotal(); }
+function orbGrantTicket(type, n) {
+  n = Math.max(0, Math.floor(n == null ? 1 : n));
+  if (!n) return 0;
+  if (type === 'basic') {
+    orbStore.tickets = (orbStore.tickets || 0) + n;
+  } else {
+    if (!orbStore.ticketPlus) orbStore.ticketPlus = { rarePlus: 0, epicPlus: 0, legendary: 0 };
+    orbStore.ticketPlus[type] = (orbStore.ticketPlus[type] || 0) + n;
+  }
+  orbSave();
+  return orbTicketCount(type);
+}
+function orbSpendTicket(type, n) {
+  n = Math.max(0, Math.floor(n == null ? 1 : n));
+  if (orbTicketCount(type) < n) return false;
+  if (type === 'basic') orbStore.tickets -= n;
+  else orbStore.ticketPlus[type] -= n;
+  return true;
+}
+function orbRollRarityWithRates(rates) {
+  const order = ORB_RARITY_ORDER;
+  let total = 0;
+  for (const r of order) total += (rates[r] || 0);
+  let x = Math.random() * total;
+  for (const r of order) {
+    const w = rates[r] || 0;
+    if (w <= 0) continue;
+    x -= w;
+    if (x < 0) return r;
+  }
+  return order[order.length - 1];
+}
+/* 보관함에서 제작권 1장으로 바로 1회 제작 (연출·사운드는 orbBeginGachaCutscene 이 그대로 담당) */
+function orbTicketPull(type) {
+  const T = TICKET_TYPES.find(t => t.key === type) || TICKET_TYPES[0];
+  if (orbTicketCount(T.key) < 1) return { ok: false, err: T.name + '이(가) 부족해요! 출석·퀘스트·레벨업 보상으로 모아 보세요.' };
+  orbSpendTicket(T.key, 1);
+  let r;
+  if (T.key === 'basic') {
+    if ((orbStore.pity || 0) + 1 >= ORB_LEGEND_PITY) r = 'legendary';
+    else r = orbRollRarity(null);
+    if (r === 'legendary') orbStore.pity = 0; else orbStore.pity = (orbStore.pity || 0) + 1;
+  } else {
+    r = orbRollRarityWithRates(T.rates);
+  }
+  const res = orbGrantResult(r);
+  const flat = { orbId: res.orbId, rarity: res.rarity, isNew: res.isNew, count: res.count };
+  orbStore.lastResults = [flat].concat(orbStore.lastResults || []).slice(0, 12);
+  orbSave();
+  return { ok: true, results: [res], ticketsLeft: orbTicketCount(T.key), ticketType: T.key, pity: orbStore.pity };
+}
+
+/* ---------------------------------------------------- 3) 오브 12강 승급 */
+const ORB_ENH_MAX = 12;
+const ORB_ENH_COSTS = [1, 1, 2, 2, 3, 4, 5, 6, 8, 10, 12, 15];   /* 0→1강 … 11→12강 (누적 69) */
+const ORB_ENH_CUM = [0, 1, 2, 4, 6, 9, 13, 18, 24, 32, 42, 54, 69];
+const ORB_ENH_MAXMUL = { common: 2.2, rare: 2.4, epic: 2.8, legendary: 3.5 };
+
+function orbEnhLevel(id) {
+  if (typeof orbStore === 'undefined' || !orbStore.enhance) return 0;
+  const v = orbStore.enhance[id];
+  return clamp(Math.floor(Number(v) || 0), 0, ORB_ENH_MAX);
+}
+function orbEnhShards(id) { return (orbStore.shards && orbStore.shards[id]) || 0; }
+function orbEnhNeed(lv) { return (lv >= 0 && lv < ORB_ENH_MAX) ? ORB_ENH_COSTS[lv] : 0; }
+function orbEnhCanUp(id) {
+  const def = ORB_BY_ID[id];
+  if (!def) return { ok: false, reason: '없음' };
+  if (!orbOwned(id)) return { ok: false, reason: '미보유' };
+  const lv = orbEnhLevel(id);
+  if (lv >= ORB_ENH_MAX) return { ok: false, reason: 'MAX', lv, have: orbEnhShards(id), need: 0 };
+  const need = ORB_ENH_COSTS[lv], have = orbEnhShards(id);
+  if (have < need) return { ok: false, reason: '파편 부족', lv, have, need };
+  return { ok: true, lv, next: lv + 1, need, have };
+}
+function orbEnhanceUp(id) {
+  const chk = orbEnhCanUp(id);
+  if (!chk.ok) {
+    if (chk.reason === 'MAX') return { ok: false, err: '이미 12강 MAX예요!' };
+    if (chk.reason === '미보유') return { ok: false, err: '아직 보유하지 않은 오브예요.' };
+    return { ok: false, err: '파편이 부족해요! (' + chk.have + ' / ' + chk.need + ')' };
+  }
+  orbStore.shards[id] = chk.have - chk.need;
+  if (!orbStore.enhance) orbStore.enhance = {};
+  orbStore.enhance[id] = chk.next;
+  orbSave();
+  return { ok: true, level: chk.next, used: chk.need, left: orbStore.shards[id] };
+}
+function orbEnhSetLevel(id, lv) {
+  if (!ORB_BY_ID[id]) return null;
+  lv = clamp(Math.floor(Number(lv) || 0), 0, ORB_ENH_MAX);
+  if (!orbStore.enhance) orbStore.enhance = {};
+  orbStore.enhance[id] = lv;
+  orbSave();
+  return lv;
+}
+function orbEnhMul(def, lv) {
+  lv = clamp(lv || 0, 0, ORB_ENH_MAX);
+  const mx = (def && ORB_ENH_MAXMUL[def.rarity]) || 2.2;
+  return 1 + (mx - 1) * (lv / ORB_ENH_MAX);
+}
+/* 강화 반영 패시브 수치 */
+function orbEnhPass(def, lv) {
+  const p = (def && def.pass) || {};
+  lv = clamp(lv || 0, 0, ORB_ENH_MAX);
+  if (!lv) return p;
+  const m = orbEnhMul(def, lv);
+  const out = {};
+  if (p.hpMul) out.hpMul = Math.min(2.0, p.hpMul * m);
+  if (p.defMul) out.defMul = Math.min(0.6, p.defMul * m);
+  if (p.atkMul) out.atkMul = Math.min(2.5, p.atkMul * m);
+  if (p.spdMul) out.spdMul = Math.min(0.9, p.spdMul * m);
+  if (p.invulnAdd) out.invulnAdd = Math.min(0.6, p.invulnAdd * m);
+  if (p.regen) out.regen = Math.max(1, Math.round(p.regen * m));
+  if (p.krRes) out.krRes = Math.min(0.75, p.krRes * m);
+  if (p.burnRes) out.burnRes = Math.min(0.8, p.burnRes * m);
+  if (p.critAdd) out.critAdd = Math.min(0.6, p.critAdd * m);
+  if (p.healMul) out.healMul = Math.min(2.0, p.healMul * m);
+  if (p.startShield) out.startShield = Math.max(1, Math.round(p.startShield * m));
+  if (p.firstTurnShield) out.firstTurnShield = p.firstTurnShield;
+  if (p.startHeal) out.startHeal = Math.round(p.startHeal * m);
+  if (p.lowHpDef) out.lowHpDef = Math.min(0.7, p.lowHpDef * m);
+  if (p.vs) {
+    out.vs = {};
+    for (const g in p.vs) out.vs[g] = Math.min(0.6, p.vs[g] * m);
+  }
+  return out;
+}
+/* 강화 반영 액티브 수치 — 원본을 건드리지 않고 새 객체로 */
+function orbEnhEffect(e, def, lv) {
+  if (!e) return e;
+  lv = clamp(lv || 0, 0, ORB_ENH_MAX);
+  if (!lv) return e;
+  const m = orbEnhMul(def, lv);
+  const out = Object.assign({}, e);
+  switch (e.kind) {
+    case 'slow': out.mul = clamp(1 - (1 - e.mul) * m, 0.12, 0.95); out.dur = Math.min(12, +(e.dur * m).toFixed(2)); break;
+    case 'stop': out.dur = Math.min(10, +(e.dur * m).toFixed(2)); break;
+    case 'shield': out.hits = Math.min(12, Math.max(1, Math.round(e.hits * m))); break;
+    case 'purify': out.count = Math.max(1, Math.round(e.count * m)); break;
+    case 'heal': out.pct = Math.min(1, e.pct * m); break;
+    case 'defUp':
+      out.pct = Math.min(0.85, e.pct * m);
+      if (e.turns > 0) out.turns = Math.max(e.turns, Math.round(e.turns * Math.min(2.2, 1 + (m - 1) * 0.6)));
+      break;
+    case 'atkUp':
+      out.pct = Math.min(6, e.pct * m);
+      out.attacks = Math.max(e.attacks, Math.round(e.attacks * Math.min(2.5, 1 + (m - 1) * 0.5)));
+      break;
+    case 'cleanse': out.invuln = +(e.invuln * m).toFixed(2); break;
+    case 'invuln': out.dur = Math.min(8, +(e.dur * m).toFixed(2)); break;
+    case 'strike': out.dmg = Math.round(e.dmg * m); if (e.stop) out.stop = Math.min(10, +(e.stop * m).toFixed(2)); break;
+    case 'strikeStop': out.dmg = Math.round(e.dmg * m); out.stop = Math.min(10, +((e.stop || 1) * m).toFixed(2)); break;
+    case 'siphon': out.dmg = Math.round(e.dmg * m); out.healPct = Math.min(1, e.healPct * m); break;
+    case 'regen':
+      out.per = Math.max(1, Math.round(e.per * m));
+      out.turns = Math.max(e.turns, Math.round(e.turns * Math.min(2.5, 1 + (m - 1) * 0.6)));
+      break;
+    case 'critNext':
+      out.mult = +((1 + ((e.mult || 2) - 1) * m)).toFixed(2);
+      out.attacks = Math.max(e.attacks, Math.round(e.attacks * Math.min(2.5, 1 + (m - 1) * 0.5)));
+      break;
+    case 'reflect': out.hits = Math.min(12, Math.max(1, Math.round(e.hits * m))); out.dmg = Math.round((e.dmg || 60) * m); break;
+    case 'haste':
+      out.pct = Math.min(4, e.pct * m);
+      out.turns = Math.max(e.turns, Math.round(e.turns * Math.min(2.2, 1 + (m - 1) * 0.5)));
+      break;
+    case 'overload': out.atkPct = Math.min(10, e.atkPct * m); out.hpCost = Math.max(0.05, e.hpCost / m); break;
+    case 'reviveGuard': out.pct = Math.min(1, e.pct * m); break;
+    case 'mega_guard': break;
+    case 'fullHeal':
+      out.shieldBonus = Math.floor(lv / 4);
+      out.invuln = +((e.invuln || 0) + lv * 0.1).toFixed(2);
+      break;
+    case 'balance': out.pct = Math.min(1, e.pct * m); out.invuln = +(e.invuln * m).toFixed(2); break;
+    default: break;
+  }
+  return out;
+}
+function orbEnhActive(def, lv) {
+  if (!def || !def.active) return null;
+  lv = clamp(lv || 0, 0, ORB_ENH_MAX);
+  if (!lv) return def.active;
+  const out = orbEnhEffect(def.active, def, lv);
+  if (def.active.bonus) out.bonus = orbEnhEffect(def.active.bonus, def, lv);
+  if (def.active.kind === 'mega_guard') {
+    const info = orbEnhTriggerInfo(def, lv);
+    out.charges = info.charges; out.defAdd = info.defAdd; out.shieldAdd = info.shield;
+  }
+  return out;
+}
+/* 특수 트리거(시간의 조각·격분·불사조·메가 가드) 강화 수치 */
+function orbEnhTriggerInfo(def, lv) {
+  lv = clamp(lv || 0, 0, ORB_ENH_MAX);
+  const m = orbEnhMul(def, lv);
+  if (def.trigger === 'time_shard') {
+    return { pctOfMax: lv > 0 ? 5 * lv : 0, text: lv > 0 ? ('최대 HP의 ' + (5 * lv) + '%로 부활') : '체력 1로 부활' };
+  }
+  if (def.trigger === 'rage') {
+    return {
+      def: Math.min(0.75, 0.10 + 0.025 * lv),
+      atk: Math.min(1.5, 0.05 + 0.025 * lv),
+      spd: Math.min(1.5, 0.25 + 0.05 * lv)
+    };
+  }
+  if (def.trigger === 'phoenix') {
+    return { pct: Math.min(1, (def.triggerPct || 0.35) * m) };
+  }
+  if (def.active && def.active.kind === 'mega_guard') {
+    return {
+      charges: (def.active.charges || 3) + Math.floor(lv / 4),
+      defAdd: Math.min(0.5, 0.15 + 0.02 * lv),
+      shield: 2 + Math.floor(lv / 3)
+    };
+  }
+  return {};
+}
+
+/* 승급 전후 수치 비교 — 바뀌는 줄만, 바뀐 숫자는 '이전→다음' 형태로 */
+function orbNumericDiffLines(def, lv) {
+  const cur = orbEffectLines(def, lv);
+  const nxt = orbEffectLines(def, lv + 1);
+  const out = [];
+  const n = Math.max(cur.length, nxt.length);
+  for (let i = 0; i < n; i++) {
+    const c = cur[i] || '', nx = nxt[i] || '';
+    if (c === nx) continue;
+    const cNums = c.match(/\d+(?:\.\d+)?/g) || [];
+    const nNums = nx.match(/\d+(?:\.\d+)?/g) || [];
+    let text = nx;
+    if (cNums.length === nNums.length && cNums.length > 0) {
+      let idx = 0;
+      text = nx.replace(/\d+(?:\.\d+)?/g, (m) => {
+        const a = cNums[idx], b = nNums[idx]; idx++;
+        return (a !== b) ? (a + '→' + b) : b;
+      });
+    }
+    out.push(text);
+  }
+  return out;
+}
+
+/* ---- 승급 별 그리기 (쿠키런식) ---- */
+function orbEnhTier(lv) {
+  lv = clamp(lv | 0, 0, ORB_ENH_MAX);
+  if (lv >= 12) return { kind: 'aurora', count: 2, label: 'MAX', tier: 4 };
+  if (lv === 11) return { kind: 'aurora', count: 1, label: 'Lv.11', tier: 3 };
+  if (lv >= 6) return { kind: 'transcend', count: lv - 5, label: 'Lv.' + lv, tier: 2 };
+  if (lv >= 1) return { kind: 'gold', count: lv, label: 'Lv.' + lv, tier: 1 };
+  return { kind: 'empty', count: 1, label: '승급 0/12', tier: 0 };
+}
+function drawOrbEnhStarAt(cx, cy, r, kind) {
+  ctx.save();
+  if (kind === 'aurora') {
+    ctx.fillStyle = 'rgba(255,255,255,0.42)';
+    ctx.beginPath(); ctx.arc(cx, cy, r * 1.42, 0, TAU); ctx.fill();
+    orbStarPath(ctx, cx, cy, r);
+    const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    g.addColorStop(0, '#ffe07a'); g.addColorStop(0.35, '#ff7ad9'); g.addColorStop(0.68, '#7fe8ff'); g.addColorStop(1, '#8effc4');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = '#4a2a9a'; ctx.lineWidth = Math.max(0.9, r * 0.24); ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.beginPath(); ctx.ellipse(cx - r * 0.24, cy - r * 0.32, r * 0.22, r * 0.11, -0.5, 0, TAU); ctx.fill();
+  } else if (kind === 'transcend') {
+    orbStarPath(ctx, cx, cy, r);
+    const g = ctx.createLinearGradient(cx, cy - r, cx, cy + r);
+    g.addColorStop(0, '#ffe0fd'); g.addColorStop(0.45, '#ff7ae0'); g.addColorStop(1, '#8a4dff');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = '#4a1c86'; ctx.lineWidth = Math.max(0.8, r * 0.22); ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.82)';
+    ctx.beginPath(); ctx.ellipse(cx - r * 0.24, cy - r * 0.32, r * 0.2, r * 0.1, -0.5, 0, TAU); ctx.fill();
+  } else if (kind === 'gold') {
+    orbStarPath(ctx, cx, cy, r);
+    const g = ctx.createLinearGradient(cx, cy - r, cx, cy + r);
+    g.addColorStop(0, '#fff8be'); g.addColorStop(0.45, '#ffd23e'); g.addColorStop(1, '#f2980f');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = '#7a4c00'; ctx.lineWidth = Math.max(0.8, r * 0.22); ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.78)';
+    ctx.beginPath(); ctx.ellipse(cx - r * 0.24, cy - r * 0.32, r * 0.2, r * 0.1, -0.5, 0, TAU); ctx.fill();
+  } else {
+    orbStarPath(ctx, cx, cy, r);
+    ctx.fillStyle = 'rgba(255,255,255,0.30)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(70,60,48,0.62)'; ctx.lineWidth = Math.max(0.8, r * 0.22); ctx.lineJoin = 'round'; ctx.stroke();
+  }
+  ctx.restore();
+}
+/* 승급 별 줄 — opts: { align:'center'|'left', fs, gap, text } (text:false 면 별만) */
+function drawOrbEnhRow(cx, cy, r, lv, opts) {
+  opts = opts || {};
+  const tier = orbEnhTier(lv);
+  const gap = opts.gap == null ? Math.max(1.2, r * 0.34) : opts.gap;
+  const step = r * 2.2 + gap;
+  const starsW = tier.count * step - gap;
+  const fs = opts.fs || Math.max(5.6, r * 1.62);
+  const showText = opts.text !== false && tier.label;
+  ctx.save();
+  ctx.font = fs + 'px ' + KFONT;
+  const tw = showText ? ctx.measureText(tier.label).width : 0;
+  const total = starsW + (showText ? gap + 2.5 + tw : 0);
+  const x0 = (opts.align === 'left') ? cx : cx - total / 2;
+  for (let i = 0; i < tier.count; i++) {
+    const sx = x0 + r * 1.1 + i * step;
+    drawOrbEnhStarAt(sx, cy, r * (tier.kind === 'aurora' ? 1.12 : 1), tier.kind);
+  }
+  if (showText) {
+    const tx = x0 + starsW + gap + 2.5;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    let col = '#3a2c12';
+    if (tier.kind === 'transcend') col = '#5a2496';
+    else if (tier.kind === 'aurora') col = '#3a2a8a';
+    else if (tier.kind === 'empty') col = 'rgba(46,44,56,0.55)';
+    if (tier.kind === 'aurora') {
+      const tg = ctx.createLinearGradient(tx, cy - fs / 2, tx + tw, cy + fs / 2);
+      tg.addColorStop(0, '#d97800'); tg.addColorStop(0.35, '#d81e9a'); tg.addColorStop(0.68, '#0a7fd0'); tg.addColorStop(1, '#0a9a6a');
+      ctx.fillStyle = tg;
+    } else ctx.fillStyle = col;
+    ctx.fillText(tier.label, tx, cy + fs * 0.06);
+  }
+  ctx.restore();
+  return total;
+}
+
+/* =====================================================================
+   v11.7 — 프로필 창 · 제작권 보관함 · 업데이트 보상 팝업 · 닉네임 입력
+   ===================================================================== */
+function v117Toast(text) {
+  G.v117Toast = { text: String(text || ''), t: 0, dur: 2.6 };
+}
+function drawV117Toast() {
+  const tt = G.v117Toast; if (!tt) return;
+  const k = tt.t, dur = tt.dur;
+  const a = Math.min(1, k / 0.12) * Math.min(1, Math.max(0, (dur - k) / 0.35));
+  let fs = 10.6;
+  const tw = measure(tt.text, fs, true);
+  const bw = Math.min(W - 24, tw + 32), bh = 34, bx = (W - bw) / 2;
+  const by = 796 - (1 - Math.min(1, k / 0.15)) * 8;
+  ctx.save(); ctx.globalAlpha = Math.max(0, a);
+  roundRect(bx, by, bw, bh, 10);
+  ctx.fillStyle = 'rgba(22,16,4,0.96)'; ctx.fill();
+  ctx.strokeStyle = '#ffe58a'; ctx.lineWidth = 1.8; ctx.stroke();
+  if (measure(tt.text, fs, true) > bw - 24) fs = Math.max(7.8, fs * (bw - 24) / measure(tt.text, fs, true));
+  txt(tt.text, W / 2, by + 11, fs, '#ffe9b0', { align: 'center', kfont: true });
+  ctx.restore();
+}
+
+/* ---------------- 프로필 모달 ---------------- */
+function drawProfileModal() {
+  const t = G.t;
+  const px = 16, pw = W - 32, ph = 566, py = Math.max(36, Math.round((H - ph) / 2) - 6);
+  ctx.fillStyle = 'rgba(2,4,10,0.80)'; ctx.fillRect(0, 0, W, H);
+  uiRect('v117_blank', 0, 0, W, H);
+  roundRect(px, py, pw, ph, 16);
+  const g = ctx.createLinearGradient(px, py, px + pw, py + ph);
+  g.addColorStop(0, '#0d1220'); g.addColorStop(0.5, '#141c30'); g.addColorStop(1, '#0a0e18');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,225,130,0.78)'; ctx.lineWidth = 2; ctx.stroke();
+  uiRect('prof_panel', px, py, pw, ph);
+  // 제목 + ✕
+  txt('프로필', px + 18, py + 15, 15, '#ffe58a', { kfont: true });
+  txt('Lv.' + profile.level + '  ·  ' + profile.nickname, px + 92, py + 18, 9.4, 'rgba(255,255,255,0.6)', { kfont: true });
+  roundRect(px + pw - 38, py + 9, 28, 28, 8);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 1.2; ctx.stroke();
+  txt('✕', px + pw - 24, py + 16, 11, '#ffffff', { align: 'center', kfont: true });
+  uiRect('prof_close_x', px + pw - 38, py + 9, 28, 28);
+
+  // ---- 상단 카드: 아바타(Lv) + 닉네임 + XP 바
+  const cx0 = px + 14, cy0 = py + 48, cw0 = pw - 28, ch0 = 128;
+  roundRect(cx0, cy0, cw0, ch0, 12);
+  const cg = ctx.createLinearGradient(cx0, cy0, cx0 + cw0, cy0 + ch0);
+  cg.addColorStop(0, 'rgba(40,58,116,0.85)'); cg.addColorStop(0.55, 'rgba(22,32,70,0.9)'); cg.addColorStop(1, 'rgba(14,18,40,0.92)');
+  ctx.fillStyle = cg; ctx.fill();
+  ctx.strokeStyle = 'rgba(150,200,255,0.4)'; ctx.lineWidth = 1.3; ctx.stroke();
+
+  // 아바타 원 + Lv 배지
+  const avx = cx0 + 40, avy = cy0 + 42;
+  ctx.beginPath(); ctx.arc(avx, avy, 27, 0, TAU);
+  const ag = ctx.createRadialGradient(avx - 8, avy - 9, 3, avx, avy, 27);
+  ag.addColorStop(0, '#ffe9a8'); ag.addColorStop(0.55, '#ffc94a'); ag.addColorStop(1, '#b46e00');
+  ctx.fillStyle = ag; ctx.fill();
+  ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = 2; ctx.stroke();
+  drawHeart(avx, avy + 1, 1.7, '#c8102e');
+  roundRect(avx - 24, avy + 20, 48, 17, 8.5);
+  ctx.fillStyle = 'rgba(12,14,24,0.92)'; ctx.fill();
+  ctx.strokeStyle = '#ffe58a'; ctx.lineWidth = 1.4; ctx.stroke();
+  txt('Lv.' + profile.level, avx, avy + 24, 8.6, '#ffe58a', { align: 'center', kfont: true });
+
+  // 닉네임
+  const nx = cx0 + 80, nMaxW = cw0 - 80 - 108;
+  let ns = 16;
+  if (measure(profile.nickname, ns, true) > nMaxW) ns = Math.max(9.5, ns * nMaxW / measure(profile.nickname, ns, true));
+  txt(profile.nickname, nx, cy0 + 14, ns, '#ffffff', { kfont: true });
+  // ✎ 닉네임 변경
+  const nbw = 98, nbh = 26, nbx = cx0 + cw0 - nbw - 10, nby = cy0 + 12;
+  roundRect(nbx, nby, nbw, nbh, 8);
+  ctx.fillStyle = 'rgba(255,216,74,0.16)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,226,122,0.85)'; ctx.lineWidth = 1.4; ctx.stroke();
+  txt('✎ 닉네임 변경', nbx + nbw / 2, nby + 8.2, 8.4, '#ffe58a', { align: 'center', kfont: true });
+  uiRect('prof_nick', nbx, nby, nbw, nbh);
+
+  // XP 바
+  const xpv = profile.xp, xpn = profXpNeed(profile.level);
+  const bx = nx, bwid = cx0 + cw0 - 12 - nx, byy = cy0 + 62, bh2 = 13;
+  txt('경험치', nx, cy0 + 44, 8.2, 'rgba(255,255,255,0.6)', { kfont: true });
+  txt(profFmt(xpv) + ' / ' + profFmt(xpn) + ' XP', cx0 + cw0 - 12, cy0 + 44, 8.6, '#ffe58a', { align: 'right', kfont: true });
+  roundRect(bx, byy, bwid, bh2, 6.5);
+  ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
+  const fillK = clamp(xpv / Math.max(1, xpn), 0, 1);
+  if (fillK > 0) {
+    roundRect(bx, byy, Math.max(8, bwid * fillK), bh2, 6.5);
+    const bg = ctx.createLinearGradient(bx, 0, bx + bwid, 0);
+    bg.addColorStop(0, '#ffd24c'); bg.addColorStop(0.6, '#ffe98a'); bg.addColorStop(1, '#9ff0ff');
+    ctx.fillStyle = bg; ctx.fill();
+  }
+  txt('다음 레벨까지 ' + profFmt(Math.max(0, xpn - xpv)) + ' XP', nx, cy0 + 82, 8.0, 'rgba(216,242,255,0.82)', { kfont: true });
+  txt('전투에서 입힌 총 데미지 1 = XP 1  ·  레벨업마다 레전더리 제작권 +1', nx, cy0 + 96, 7.2, 'rgba(255,255,255,0.5)', { kfont: true });
+
+  // ---- 기록 6칸 (2열 × 3행)
+  const maxE = profMaxEnh();
+  const clearN = profClearCount(), totalBoss = (typeof TITLE_CARDS !== 'undefined') ? TITLE_CARDS.length : 18;
+  const ownedN = (typeof orbOwnedCount === 'function') ? orbOwnedCount() : 0, orbTotal = (typeof ORB_LIST !== 'undefined') ? ORB_LIST.length : 150;
+  const cells = [
+    { l: '누적 총 데미지 (총 XP)', v: profFmt(profile.totalXp), c: '#ffe58a' },
+    { l: '전적', v: '승리 ' + profFmt(profile.wins) + '  ·  패배 ' + profFmt(profile.losses), c: '#9fe8ff' },
+    { l: '클리어 보스', v: clearN + ' / ' + totalBoss, c: '#b6ff9e' },
+    { l: '도감 수집률', v: ownedN + ' / ' + orbTotal, c: '#ffe58a' },
+    { l: '최대 강화 오브', v: maxE.level > 0 ? ('Lv.' + maxE.level + '  ' + maxE.name) : '아직 없음 (0강)', c: maxE.level >= 11 ? '#ff9fe0' : '#9fe8ff' },
+    { l: '다음 레벨 필요 XP', v: profFmt(xpn) + ' XP', c: '#ffffff' }
+  ];
+  const gx = px + 14, gy = cy0 + ch0 + 12, gw = (pw - 28 - 8) / 2, gh = 78;
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i], x = gx + (i % 2) * (gw + 8), y = gy + Math.floor(i / 2) * (gh + 8);
+    roundRect(x, y, gw, gh, 10);
+    ctx.fillStyle = 'rgba(255,255,255,0.045)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1.2; ctx.stroke();
+    let lfs = 7.8; if (measure(c.l, lfs, true) > gw - 16) lfs = 6.8;
+    txt(c.l, x + 10, y + 9, lfs, 'rgba(255,255,255,0.56)', { kfont: true });
+    let vs = 11.4;
+    if (measure(c.v, vs, true) > gw - 18) vs = Math.max(7.6, vs * (gw - 18) / measure(c.v, vs, true));
+    txt(c.v, x + 10, y + 36, vs, c.c, { kfont: true });
+  }
+
+  // ---- 기기 저장 안내
+  txt('※ 이 기록은 이 기기·브라우저(localStorage)에만 저장돼요.', px + pw / 2, py + ph - 78, 7.8, 'rgba(255,255,255,0.5)', { align: 'center', kfont: true });
+  txt('다른 기기나 브라우저에서는 따로 쌓여요.', px + pw / 2, py + ph - 64, 7.4, 'rgba(255,255,255,0.36)', { align: 'center', kfont: true });
+
+  // 닫기 버튼
+  const cbw = pw - 28, cbx = px + 14, cby = py + ph - 50, cbh = 36;
+  roundRect(cbx, cby, cbw, cbh, 9);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1.4; ctx.stroke();
+  txt('닫기', cbx + cbw / 2, cby + 11, 10.4, '#ffffff', { align: 'center', kfont: true });
+  uiRect('prof_close', cbx, cby, cbw, cbh);
+}
+
+/* ---------------- 제작권 보관함 ---------------- */
+function drawTicketVault() {
+  const t = G.t;
+  const px = 14, pw = W - 28, ph = 610, py = Math.max(40, Math.round((H - ph) / 2) - 14);
+  ctx.fillStyle = 'rgba(2,4,10,0.82)'; ctx.fillRect(0, 0, W, H);
+  uiRect('v117_blank', 0, 0, W, H);
+  roundRect(px, py, pw, ph, 15);
+  const g = ctx.createLinearGradient(px, py, px + pw, py + ph);
+  g.addColorStop(0, '#0b1020'); g.addColorStop(0.5, '#111a30'); g.addColorStop(1, '#080c18');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,225,130,0.72)'; ctx.lineWidth = 1.8; ctx.stroke();
+  uiRect('tv_panel', px, py, pw, ph);
+  // 제목
+  txt('제작권 보관함', px + 16, py + 13, 14.6, '#ffe58a', { kfont: true });
+  txt('제작권을 사용하면 바로 제작 연출이 시작돼요 (최소 등급 색깔 = 제작권 색)', px + 16, py + 34, 7.4, 'rgba(255,255,255,0.56)', { kfont: true });
+  roundRect(px + pw - 38, py + 9, 28, 28, 8);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 1.2; ctx.stroke();
+  txt('✕', px + pw - 24, py + 16, 11, '#ffffff', { align: 'center', kfont: true });
+  uiRect('tv_close_x', px + pw - 38, py + 9, 28, 28);
+
+  // 4종 제작권 카드
+  const rowX = px + 10, rowW = pw - 20, rowH = 112, gap = 8;
+  let ry = py + 58;
+  for (let i = 0; i < TICKET_TYPES.length; i++) {
+    const T = TICKET_TYPES[i];
+    const cnt = orbTicketCount(T.key);
+    const can = cnt > 0;
+    roundRect(rowX, ry, rowW, rowH, 12);
+    if (T.grad) {
+      const bg = ctx.createLinearGradient(rowX, ry, rowX + rowW, ry + rowH);
+      bg.addColorStop(0, 'rgba(18,32,98,0.92)'); bg.addColorStop(0.45, 'rgba(18,74,132,0.92)'); bg.addColorStop(1, 'rgba(12,84,74,0.92)');
+      ctx.fillStyle = bg; ctx.fill();
+      ctx.save();
+      roundRect(rowX + 1.2, ry + 1.2, rowW - 2.4, rowH - 2.4, 11);
+      const eg = ctx.createLinearGradient(rowX, ry, rowX + rowW, ry + rowH);
+      eg.addColorStop(0, '#3f5cff'); eg.addColorStop(0.4, '#4fc3f7'); eg.addColorStop(0.75, '#4ce2d0'); eg.addColorStop(1, '#36d68a');
+      ctx.strokeStyle = eg; ctx.lineWidth = 2.2; ctx.stroke();
+      ctx.restore();
+      // 흐르는 광택
+      ctx.save(); roundRect(rowX, ry, rowW, rowH, 12); ctx.clip();
+      ctx.globalCompositeOperation = 'lighter';
+      const off = ((t * 46 + i * 70) % (rowW + 140)) - 70;
+      const sg = ctx.createLinearGradient(rowX + off, ry, rowX + off + 70, ry + rowH);
+      sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.14)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sg; ctx.fillRect(rowX + off, ry, 70, rowH);
+      ctx.restore();
+    } else {
+      const bg = ctx.createLinearGradient(rowX, ry, rowX + rowW, ry + rowH);
+      bg.addColorStop(0, T.deep); bg.addColorStop(1, 'rgba(10,14,26,0.92)');
+      ctx.fillStyle = bg; ctx.fill();
+      ctx.strokeStyle = T.edge; ctx.lineWidth = 1.7; ctx.stroke();
+    }
+    // 왼쪽 — 제작권 아이콘 + 수량
+    const icx = rowX + 42, icy = ry + 40;
+    ctx.beginPath(); ctx.arc(icx, icy, 24, 0, TAU);
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fill();
+    ctx.strokeStyle = T.col; ctx.lineWidth = 1.6; ctx.stroke();
+    if (T.grad) {
+      ctx.save(); ctx.beginPath(); ctx.arc(icx, icy, 22, 0, TAU); ctx.clip();
+      const tg = ctx.createLinearGradient(icx - 20, icy - 20, icx + 20, icy + 20);
+      tg.addColorStop(0, '#ffe07a'); tg.addColorStop(0.4, '#7fe8ff'); tg.addColorStop(1, '#8effc4');
+      ctx.fillStyle = tg; ctx.globalAlpha = 0.35; ctx.fillRect(icx - 24, icy - 24, 48, 48);
+      ctx.restore();
+      drawTicketIcon(icx, icy, 15, '#e8fbff');
+    } else {
+      drawTicketIcon(icx, icy, 15, T.col);
+    }
+    txt('×' + cnt, icx, ry + 72, 13, can ? T.col : 'rgba(255,255,255,0.4)', { align: 'center', kfont: true });
+    // 가운데 — 이름 · 확률 · 설명
+    const tx = rowX + 80, avail = rowW - 80 - 88;
+    let nfs = 12.2;
+    if (measure(T.name, nfs, true) > avail) nfs = Math.max(8.4, nfs * avail / measure(T.name, nfs, true));
+    if (T.grad) {
+      ctx.save(); ctx.font = nfs + 'px ' + KFONT; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      const ng = ctx.createLinearGradient(tx, ry + 10, tx + 160, ry + 26);
+      ng.addColorStop(0, '#ffe9a8'); ng.addColorStop(0.5, '#9fe8ff'); ng.addColorStop(1, '#a8ffd8');
+      ctx.fillStyle = ng; ctx.fillText(T.name, tx, ry + 11);
+      ctx.restore();
+    } else {
+      txt(T.name, tx, ry + 11, nfs, '#ffffff', { kfont: true });
+    }
+    let rfs = 8.4;
+    if (measure(T.ratesText, rfs, true) > avail) rfs = Math.max(6.6, rfs * avail / measure(T.ratesText, rfs, true));
+    txt(T.ratesText, tx, ry + 34, rfs, T.col, { kfont: true });
+    txt(T.desc, tx, ry + 51, 7.8, 'rgba(255,255,255,0.62)', { kfont: true });
+    // 확률 막대
+    const barX = tx, barY = ry + 68, barW = avail, barH = 8;
+    roundRect(barX, barY, barW, barH, 4); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
+    let bx2 = barX;
+    for (const r of ORB_RARITY_ORDER) {
+      const w = T.rates[r] || 0; if (w <= 0) continue;
+      const ww = barW * w;
+      roundRect(bx2, barY, Math.max(3, ww), barH, 3);
+      ctx.fillStyle = ORB_RARITY[r].col; ctx.fill();
+      bx2 += ww;
+    }
+    txt('보유 ' + cnt + '장', tx, ry + 84, 8.0, can ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.4)', { kfont: true });
+    // 오른쪽 — 제작 버튼
+    const bw = 80, bh = 42, bx = rowX + rowW - bw - 10, by = ry + rowH / 2 - bh / 2;
+    roundRect(bx, by, bw, bh, 10);
+    if (can) {
+      const bg2 = ctx.createLinearGradient(bx, by, bx, by + bh);
+      if (T.grad) { bg2.addColorStop(0, '#7fe8ff'); bg2.addColorStop(1, '#36c6b0'); }
+      else { bg2.addColorStop(0, T.col); bg2.addColorStop(1, T.col2); }
+      ctx.fillStyle = bg2; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.8; ctx.stroke();
+      txt('제작', bx + bw / 2, by + 10, 11.6, T.grad ? '#052a3a' : '#1a1200', { align: 'center', kfont: true });
+      txt('1장 사용', bx + bw / 2, by + 27, 7.2, T.grad ? 'rgba(6,44,58,0.8)' : 'rgba(30,20,0,0.75)', { align: 'center', kfont: true });
+      uiRect('tv_pull_' + T.key, bx, by, bw, bh);
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.2; ctx.stroke();
+      txt('제작', bx + bw / 2, by + 10, 11.0, 'rgba(255,255,255,0.35)', { align: 'center', kfont: true });
+      txt('부족', bx + bw / 2, by + 27, 7.4, 'rgba(255,255,255,0.3)', { align: 'center', kfont: true });
+    }
+    ry += rowH + gap;
+  }
+  // 안내 + 닫기
+  const noteY = ry + 2;
+  if ((orbStore.freeRareDraws || 0) > 0) {
+    txt('✦ 레어 이상 확정 무료 제작 ×' + orbStore.freeRareDraws + ' — 「제작」 탭에서 사용할 수 있어요', px + pw / 2, noteY, 7.6, '#9ff0ff', { align: 'center', kfont: true });
+  } else {
+    txt('기본 제작권은 출석·퀘스트, 레어↑는 업데이트·7일 출석, 레전더리는 레벨업 보상!', px + pw / 2, noteY, 7.2, 'rgba(255,255,255,0.46)', { align: 'center', kfont: true });
+  }
+  const cbw = pw - 28, cbx = px + 14, cby = py + ph - 48, cbh = 36;
+  roundRect(cbx, cby, cbw, cbh, 9);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1.4; ctx.stroke();
+  txt('닫기', cbx + cbw / 2, cby + 11, 10.4, '#ffffff', { align: 'center', kfont: true });
+  uiRect('tv_close', cbx, cby, cbw, cbh);
+}
+
+/* ---------------- 업데이트 기념 보상 팝업 ---------------- */
+function drawUpdateRewardPopup() {
+  const U = G.updateReward; if (!U || !U.active) return;
+  const t = G.t;
+  const pw = 330, px = (W - pw) / 2, ph = 300, py = Math.max(80, Math.round((H - ph) / 2) - 40);
+  ctx.fillStyle = 'rgba(2,4,10,0.82)'; ctx.fillRect(0, 0, W, H);
+  uiRect('v117_blank', 0, 0, W, H);
+  roundRect(px, py, pw, ph, 18);
+  const g = ctx.createLinearGradient(px, py, px + pw, py + ph);
+  g.addColorStop(0, '#0a1e3c'); g.addColorStop(0.55, '#0e3160'); g.addColorStop(1, '#081326');
+  ctx.fillStyle = g; ctx.fill();
+  const bg = ctx.createLinearGradient(px, py, px + pw, py + ph);
+  bg.addColorStop(0, '#ffe58a'); bg.addColorStop(0.45, '#7fe8ff'); bg.addColorStop(1, '#a8ffd8');
+  ctx.strokeStyle = bg; ctx.lineWidth = 2.4; ctx.stroke();
+  uiRect('upd_panel', px, py, pw, ph);
+  // 반짝이
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * TAU + t * 0.5;
+    const rx = pw * 0.36 + 4 * Math.sin(t * 2 + i), ry = 78 + 3 * Math.cos(t * 1.7 + i);
+    const sx = px + pw / 2 + Math.cos(a) * rx, sy = py + ry + Math.sin(a) * ry * 0.5;
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.25 + 0.45 * Math.abs(Math.sin(t * 3 + i * 1.7))).toFixed(2) + ')';
+    ctx.fillRect(sx, sy, 2, 2);
+  }
+  txt('업데이트 기념 보상!', W / 2, py + 18, 16, '#ffe58a', { align: 'center', kfont: true });
+  txt(BUILD_TAG, W / 2, py + 42, 8.6, 'rgba(216,242,255,0.82)', { align: 'center', kfont: true });
+  // 하늘빛 레어↑ 제작권
+  const icx = W / 2, icy = py + 112;
+  ctx.beginPath(); ctx.arc(icx, icy, 44, 0, TAU);
+  const rg = ctx.createRadialGradient(icx, icy, 4, icx, icy, 44);
+  rg.addColorStop(0, 'rgba(140,224,255,0.4)'); rg.addColorStop(1, 'rgba(20,80,140,0)');
+  ctx.fillStyle = rg; ctx.fill();
+  drawTicketIcon(icx, icy, 27, '#4fc3f7');
+  const pul = 0.6 + 0.4 * Math.sin(t * 4);
+  ctx.save(); ctx.globalAlpha = 0.5 + 0.4 * pul;
+  ctx.strokeStyle = '#9fe8ff'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.arc(icx, icy, 48 + 3 * pul, 0, TAU); ctx.stroke();
+  ctx.restore();
+  txt('레어↑ 제작권 ×' + (U.amount || 1), W / 2, py + 174, 15, '#9fe8ff', { align: 'center', kfont: true });
+  txt('버전이 업데이트될 때마다 레어 이상 확정 제작권 1장이 지급돼요.', W / 2, py + 202, 8.0, 'rgba(255,255,255,0.72)', { align: 'center', kfont: true });
+  txt('티켓을 눌러 「제작권 보관함」에서 바로 사용할 수 있어요!', W / 2, py + 218, 8.0, 'rgba(255,255,255,0.55)', { align: 'center', kfont: true });
+  const bw = 190, bh = 46, bx = W / 2 - bw / 2, by = py + ph - bh - 18;
+  roundRect(bx, by, bw, bh, 12);
+  const gb = ctx.createLinearGradient(bx, by, bx, by + bh);
+  gb.addColorStop(0, 'rgba(255,230,122,0.98)'); gb.addColorStop(1, 'rgba(232,160,30,0.98)');
+  ctx.fillStyle = gb; ctx.fill();
+  ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = 2; ctx.stroke();
+  txt('확인', bx + bw / 2, by + 14, 14.4, '#2a1a00', { align: 'center', kfont: true });
+  uiRect('upd_ok', bx, by, bw, bh);
+}
+
+/* ---------------- 결과 화면 XP 정산 패널 ---------------- */
+function drawProfResultPanel(cx, y) {
+  const R = G.profResult;
+  const w = Math.min(W - 28, 356), x = cx - w / 2, h = 118;
+  roundRect(x, y, w, h, 12);
+  const bg = ctx.createLinearGradient(x, y, x, y + h);
+  bg.addColorStop(0, 'rgba(14,22,44,0.94)'); bg.addColorStop(1, 'rgba(6,10,22,0.94)');
+  ctx.fillStyle = bg; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,225,130,0.6)'; ctx.lineWidth = 1.6; ctx.stroke();
+  if (!R) {
+    txt('획득 XP  +0', cx, y + 14, 13, '#ffe58a', { align: 'center', kfont: true });
+    return h;
+  }
+  txt('획득 XP', x + 16, y + 12, 9.6, 'rgba(255,255,255,0.62)', { kfont: true });
+  txt('+' + profFmt(R.gained), x + w - 16, y + 6, 19, '#ffe58a', { align: 'right', kfont: true });
+  // XP 바 (채워짐 애니메이션)
+  const k = clamp((G.t - (R.settledAt || 0)) / 0.9, 0, 1);
+  const need = Math.max(1, R.xpNeedAfter || 1);
+  const xpShown = Math.round((R.xpAfter || 0) * k);
+  const bx = x + 16, bw = w - 32, by = y + 44, bh = 12;
+  roundRect(bx, by, bw, bh, 6);
+  ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.fill();
+  const fk = clamp(xpShown / need, 0, 1);
+  if (fk > 0) {
+    roundRect(bx, by, Math.max(8, bw * fk), bh, 6);
+    const fg = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+    fg.addColorStop(0, '#ffd24c'); fg.addColorStop(0.65, '#ffe98a'); fg.addColorStop(1, '#9ff0ff');
+    ctx.fillStyle = fg; ctx.fill();
+  }
+  txt('Lv.' + R.afterLevel, bx, y + 30, 9.6, '#9fe8ff', { kfont: true });
+  txt(profFmt(xpShown) + ' / ' + profFmt(need) + ' XP', bx + bw, y + 31, 8.2, 'rgba(255,255,255,0.78)', { align: 'right', kfont: true });
+  if (R.levels > 0) {
+    const ly = y + 64, lh = 42;
+    roundRect(x + 14, ly, w - 28, lh, 9);
+    const lg = ctx.createLinearGradient(x + 14, ly, x + w - 14, ly + lh);
+    const pulse = 0.7 + 0.3 * Math.sin(G.t * 5);
+    lg.addColorStop(0, 'rgba(255,226,122,0.97)'); lg.addColorStop(1, 'rgba(255,186,52,0.97)');
+    ctx.fillStyle = lg; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,' + pulse.toFixed(2) + ')'; ctx.lineWidth = 1.8; ctx.stroke();
+    txt('LEVEL UP!  Lv.' + R.beforeLevel + ' → Lv.' + R.afterLevel, cx, ly + 6, 11.4, '#2a1a00', { align: 'center', kfont: true });
+    txt('레전더리 제작권 +' + R.legendaryTickets + (R.legendaryTickets > 1 ? '  (레벨업 ' + R.levels + '회)' : ''), cx, ly + 23, 9.4, '#5a2a00', { align: 'center', kfont: true });
+  } else {
+    txt('다음 레벨까지 ' + profFmt(Math.max(0, need - (R.xpAfter || 0))) + ' XP', cx, y + 74, 9.0, 'rgba(255,255,255,0.58)', { align: 'center', kfont: true });
+    txt('전투에서 입힌 데미지 1 = XP 1', cx, y + 90, 7.6, 'rgba(255,255,255,0.36)', { align: 'center', kfont: true });
+  }
+  return h;
+}
+
+/* ---------------- 전체 오버레이 그리기 (draw() 끝에서 호출) ---------------- */
+function drawV117Overlays() {
+  if (G.updateReward && G.updateReward.active) drawUpdateRewardPopup();
+  if (G.ticketVault) drawTicketVault();
+  if (G.profileOpen) drawProfileModal();
+  drawV117Toast();
+}
+
+/* ---------------- 포인터 처리 (오버레이 최우선) ---------------- */
+function v117CloseOverlays(p) {
+  const id = hitUI(p.x, p.y);
+  if (G.profileOpen) {
+    if (id === 'prof_close' || id === 'prof_close_x' || id === 'v117_blank') { G.profileOpen = false; if (G.sound) AU.sfx('cancel'); }
+    else if (id === 'prof_nick') { profOpenNick(); }
+    return true;
+  }
+  if (G.ticketVault) {
+    if (id === 'tv_close' || id === 'tv_close_x' || id === 'v117_blank') { G.ticketVault = false; if (G.sound) AU.sfx('cancel'); }
+    else if (id && id.indexOf('tv_pull_') === 0) {
+      const type = id.slice(8);
+      const res = orbTicketPull(type);
+      if (!res.ok) { v117Toast(res.err); if (G.sound) AU.sfx('cancel'); return true; }
+      G.ticketVault = false;
+      if (G.scene !== 'orbs') { openOrbs('gacha'); }
+      orbBeginGachaCutscene(res);
+    }
+    return true;
+  }
+  if (G.updateReward && G.updateReward.active) {
+    if (id === 'upd_ok' || id === 'v117_blank') {
+      const amt = G.updateReward.amount || 1;
+      G.updateReward.active = false;
+      v117Toast('업데이트 기념 보상! 레어↑ 제작권 +' + amt + ' 지급 완료');
+      if (G.sound) AU.sfx('select');
+    }
+    return true;
+  }
+  return false;
+}
+function v117PointerDown(p, e) {
+  if (!G.profileOpen && !G.ticketVault && !(G.updateReward && G.updateReward.active)) return false;
+  return v117CloseOverlays(p);
+}
+function v117KeyDown(c) {
+  const anyOverlay = G.profileOpen || G.ticketVault || (G.updateReward && G.updateReward.active);
+  if (!anyOverlay) return false;
+  if (c === 'Escape' || c === 'KeyX' || c === 'Backspace') {
+    if (G.profileOpen) { G.profileOpen = false; if (G.sound) AU.sfx('cancel'); }
+    else if (G.ticketVault) { G.ticketVault = false; if (G.sound) AU.sfx('cancel'); }
+    else if (G.updateReward && G.updateReward.active) { G.updateReward.active = false; if (G.sound) AU.sfx('select'); }
+    return true;
+  }
+  if (c === 'KeyZ' || c === 'Enter' || c === 'Space') {
+    if (G.updateReward && G.updateReward.active && !G.profileOpen && !G.ticketVault) {
+      G.updateReward.active = false; if (G.sound) AU.sfx('select');
+    }
+    return true;
+  }
+  return true;   // 오버레이가 떠 있는 동안 게임 키 차단
+}
+
+/* ---------------- 닉네임 입력 DOM 모달 (모바일 키보드·IME 대응) ---------------- */
+let _profNickWrap = null, _profNickInput = null;
+function profNickInputFocused() {
+  return !!(_profNickWrap && _profNickWrap.style.display !== 'none');
+}
+function profBuildNickDom() {
+  if (_profNickWrap) return;
+  const wrap = document.createElement('div');
+  wrap.id = 'profNickOverlay';
+  wrap.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:9999;display:none;width:min(330px,86vw);padding:16px 16px 14px;border-radius:14px;background:linear-gradient(180deg,rgba(18,24,44,0.985),rgba(8,12,24,0.985));border:2px solid #ffe58a;box-shadow:0 12px 40px rgba(0,0,0,0.72);font-family:"Galmuri11",system-ui,sans-serif;color:#fff;box-sizing:border-box;';
+  wrap.innerHTML =
+    '<div style="font-size:13px;font-weight:700;color:#ffe58a;margin-bottom:6px;letter-spacing:0.4px;">닉네임 설정</div>' +
+    '<div style="font-size:10px;color:rgba(255,255,255,0.65);margin-bottom:8px;line-height:1.45;">최대 12자 · 프로필 창에 표시돼요</div>' +
+    '<input id="profNickInput" type="text" maxlength="12" autocomplete="off" enterkeyhint="done" inputmode="text" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:9px;border:1.5px solid rgba(255,229,138,0.85);background:rgba(0,0,0,0.55);color:#fff;font-size:16px;outline:none;user-select:text;-webkit-user-select:text;" />' +
+    '<div style="display:flex;gap:8px;margin-top:12px;">' +
+    '<button id="profNickCancel" type="button" style="flex:1;padding:10px 0;border-radius:9px;border:1.5px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.06);color:#fff;font-size:14px;font-family:inherit;cursor:pointer;">취소</button>' +
+    '<button id="profNickOk" type="button" style="flex:1.6;padding:10px 0;border-radius:9px;border:1.5px solid #fff6c8;background:linear-gradient(180deg,#ffe875,#ffbe28);color:#231a00;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;">저장</button>' +
+    '</div>';
+  document.body.appendChild(wrap);
+  _profNickWrap = wrap;
+  _profNickInput = wrap.querySelector('#profNickInput');
+  const stopEv = (e) => { e.stopPropagation(); };
+  wrap.addEventListener('pointerdown', stopEv);
+  wrap.addEventListener('pointerup', stopEv);
+  wrap.addEventListener('mousedown', stopEv);
+  wrap.addEventListener('touchstart', stopEv, { passive: true });
+  wrap.addEventListener('click', stopEv);
+  wrap.querySelector('#profNickCancel').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); profCloseNick(); if (G.sound) AU.sfx('cancel'); });
+  wrap.querySelector('#profNickOk').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); profConfirmNick(); });
+  _profNickInput.addEventListener('pointerdown', stopEv);
+  _profNickInput.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); profConfirmNick(); }
+    else if (e.key === 'Escape') { e.preventDefault(); profCloseNick(); }
+  });
+  _profNickInput.addEventListener('keyup', stopEv);
+}
+function profOpenNick() {
+  profBuildNickDom();
+  _profNickInput.value = profile.nickname;
+  _profNickWrap.style.display = 'block';
+  setTimeout(() => { try { _profNickInput.focus(); _profNickInput.select(); } catch (e) { } }, 30);
+}
+function profCloseNick() {
+  if (_profNickWrap) _profNickWrap.style.display = 'none';
+  if (_profNickInput) { try { _profNickInput.blur(); } catch (e) { } }
+}
+function profConfirmNick() {
+  const val = _profNickInput ? _profNickInput.value : '';
+  profCloseNick();
+  const nn = profSetNickname(val);
+  v117Toast('닉네임을 "' + nn + '"(으)로 저장했어요!');
+  if (G.sound) AU.sfx('save');
+}
+
+/* ---------------- v11.7 검증용 훅 ---------------- */
+const V117_DEBUG = {
+  profile() {
+    return {
+      nickname: profile.nickname, level: profile.level, xp: profile.xp, totalXp: profile.totalXp,
+      xpNeed: profXpNeed(profile.level), wins: profile.wins, losses: profile.losses,
+      clears: Object.assign({}, profile.clears), clearCount: profClearCount(),
+      owned: orbOwnedCount(), maxEnh: profMaxEnh(),
+      lastRewardedVersion: profile.lastRewardedVersion, buildTag: BUILD_TAG,
+      updateReward: G.updateReward ? { active: !!G.updateReward.active, amount: G.updateReward.amount } : null,
+      profileOpen: !!G.profileOpen, ticketVault: !!G.ticketVault
+    };
+  },
+  profSet(o) {
+    if (o) {
+      if (o.nickname != null) profile.nickname = profCleanName(o.nickname);
+      if (o.level != null) profile.level = Math.max(1, Math.floor(o.level));
+      if (o.xp != null) profile.xp = Math.max(0, Math.floor(o.xp));
+      if (o.totalXp != null) profile.totalXp = Math.max(0, Math.floor(o.totalXp));
+      if (o.wins != null) profile.wins = Math.max(0, Math.floor(o.wins));
+      if (o.losses != null) profile.losses = Math.max(0, Math.floor(o.losses));
+      if (o.clears) profile.clears = o.clears;
+      if (o.lastRewardedVersion != null) profile.lastRewardedVersion = o.lastRewardedVersion;
+      profSave();
+    }
+    return V117_DEBUG.profile();
+  },
+  profReset() { profile = profDefault(); profSave(); return V117_DEBUG.profile(); },
+  ticketCount(type) { return orbTicketCount(type || 'basic'); },
+  ticketGrant(type, n) { return orbGrantTicket(type || 'basic', n == null ? 1 : n); },
+  ticketPull(type) { return orbTicketPull(type || 'basic'); },
+  enhLevel(id) { return orbEnhLevel(id); },
+  enhCanUp(id) { return orbEnhCanUp(id); },
+  enhUp(id) { return orbEnhanceUp(id); },
+  enhSet(id, lv) { return orbEnhSetLevel(id, lv); },
+  enhSetShards(id, n) { if (!ORB_BY_ID[id]) return null; orbStore.shards[id] = Math.max(0, Math.floor(n || 0)); orbSave(); return orbStore.shards[id]; },
+  enhCosts() { return ORB_ENH_COSTS.slice(); },
+  enhInfo(id) {
+    const def = ORB_BY_ID[id]; if (!def) return null;
+    const lv = orbEnhLevel(id);
+    return { id, level: lv, max: ORB_ENH_MAX, shards: orbEnhShards(id), need: orbEnhNeed(lv), mul: orbEnhMul(def, lv), pass: orbEnhPass(def, lv), active: orbEnhActive(def, lv), lines: orbEffectLines(def, lv) };
+  },
+  battleXp() { return G.profBattle ? { dmg: G.profBattle.dmg, settled: G.profBattle.settled } : null; },
+  battleResult() { return G.profResult ? Object.assign({}, G.profResult) : null; },
+  openProfile(v) { G.profileOpen = v !== false; return G.profileOpen; },
+  openVault(v) { G.ticketVault = v !== false; return G.ticketVault; },
+  closeUpdateReward() { if (G.updateReward) G.updateReward.active = false; return G.updateReward; }
+};
 
 /* =====================================================================
    SPRITE DATA — 원작 스크린샷(사용자 첨부)에서 픽셀 그리드를 그대로 추출한
@@ -8643,7 +9853,9 @@ const G = {
   orbDetail: null, orbToast: null, orbDrag: null, hoverOrb: null,
   // v11.6 — 프리셋 덱 UI 상태
   deckSel: 0, deckRecSel: 'safe', titleDeckOpen: false, titleDeckMsg: null, deckRenameIdx: -1,
-  gacha: { active: false, t: 0, results: [], count: 0 }
+  gacha: { active: false, t: 0, results: [], count: 0 },
+  // v11.7 — 프로필/제작권 보관함/XP 정산
+  profileOpen: false, ticketVault: false, updateReward: null, profResult: null, profBattle: null, v117Toast: null
 };
 
 /* --------------------------------------------------------- 보스 정의 */
@@ -9223,6 +10435,7 @@ function startBattle(bossId, practice) {
   G.bullets = []; G.fx = []; G.parts = [];
   G.finale = false; G.spareReady = false;
   G.overT = 0; G.winT = 0;
+  if (typeof profBattleStart === 'function') profBattleStart();   // v11.7 — 전투 데미지 XP 누적 초기화
   G.menuIdx = 0; G.subIdx = 0; G.subKind = null;
   G.fleeAsk = false; G.leaving = false; G.missHint = null;
   G.dodgeT = 0; G.dodgeDir = 1;
@@ -9987,6 +11200,7 @@ function pressFight() {
   if (G.bossId === 'awakened') {
     if (G.awe.tired) {
       f.result = 'crit'; f.dmg = 9999; f.acc = 1;
+      if (typeof profTrackDamage === 'function') profTrackDamage(G.boss.hp);   // v11.7 — 전투 XP
       G.boss.hp = 0; G.bossAnim.hit = 1; G.boss.flash = 1;
       G.shake = 20; G.flash = 0.9; G.flashCol = '#ffffff';
       if (G.sound) AU.sfx('slash');
@@ -10016,7 +11230,7 @@ function pressFight() {
     let dmg = Math.round((12 + 16 * acc) * (crit ? 1.8 : 1));
     if (typeof orbAtk === 'function') dmg = orbAtk(dmg);
     f.result = crit ? 'crit' : 'hit'; f.acc = acc; f.dmg = dmg;
-    G.boss.hp = Math.max(0, G.boss.hp - dmg);
+    { const _hp0 = G.boss.hp; G.boss.hp = Math.max(0, G.boss.hp - dmg); if (typeof profTrackDamage === 'function') profTrackDamage(_hp0 - G.boss.hp); }
     G.bossAnim.hit = 1; G.boss.flash = 1;
     G.shake = Math.max(G.shake, 9);
     if (G.sound) AU.sfx('slash');
@@ -10039,7 +11253,7 @@ function pressFight() {
     let dmg = crit ? 160 : Math.round(80 + 40 * acc);
     if (typeof orbAtk === 'function') dmg = orbAtk(dmg);
     f.result = crit ? 'crit' : 'hit'; f.acc = acc; f.dmg = dmg;
-    G.boss.hp = Math.max(0, G.boss.hp - dmg);
+    { const _hp0 = G.boss.hp; G.boss.hp = Math.max(0, G.boss.hp - dmg); if (typeof profTrackDamage === 'function') profTrackDamage(_hp0 - G.boss.hp); }
     G.bossAnim.hit = 1; G.boss.flash = 1;
     G.shake = Math.max(G.shake, 10);
     if (G.sound) AU.sfx('slash');
@@ -10062,7 +11276,7 @@ function pressFight() {
     let dmg = crit ? 260 : Math.round(140 + 70 * acc);
     if (typeof orbAtk === 'function') dmg = orbAtk(dmg);
     f.result = crit ? 'crit' : 'hit'; f.acc = acc; f.dmg = dmg;
-    G.boss.hp = Math.max(0, G.boss.hp - dmg);
+    { const _hp0 = G.boss.hp; G.boss.hp = Math.max(0, G.boss.hp - dmg); if (typeof profTrackDamage === 'function') profTrackDamage(_hp0 - G.boss.hp); }
     G.bossAnim.hit = 1; G.boss.flash = 1;
     G.shake = Math.max(G.shake, 10);
     if (G.sound) AU.sfx('slash');
@@ -10087,7 +11301,7 @@ function pressFight() {
     let dmg = crit ? 220 : Math.round(120 + 70 * acc);
     if (typeof orbAtk === 'function') dmg = orbAtk(dmg);
     f.result = crit ? 'crit' : 'hit'; f.acc = acc; f.dmg = dmg;
-    G.boss.hp = Math.max(0, G.boss.hp - dmg);
+    { const _hp0 = G.boss.hp; G.boss.hp = Math.max(0, G.boss.hp - dmg); if (typeof profTrackDamage === 'function') profTrackDamage(_hp0 - G.boss.hp); }
     G.bossAnim.hit = 1; G.boss.flash = 1;
     G.shake = Math.max(G.shake, 10);
     if (G.sound) AU.sfx('slash');
@@ -10112,7 +11326,7 @@ function pressFight() {
     let bonus = false;
     if (G.ab && G.ab.bonusNext) { dmg = Math.round(dmg * AB_STARE_BONUS); G.ab.bonusNext = false; bonus = true; }
     f.result = crit ? 'crit' : 'hit'; f.acc = acc; f.dmg = dmg;
-    G.boss.hp = Math.max(0, G.boss.hp - dmg);
+    { const _hp0 = G.boss.hp; G.boss.hp = Math.max(0, G.boss.hp - dmg); if (typeof profTrackDamage === 'function') profTrackDamage(_hp0 - G.boss.hp); }
     G.bossAnim.hit = 1; G.boss.flash = 1;
     G.shake = Math.max(G.shake, 12);
     if (G.sound) AU.sfx('ab_hit');
@@ -10142,7 +11356,7 @@ function pressFight() {
     let bonus = false;
     if (G.v11 && G.v11.bonusNext) { dmg = Math.round(dmg * V11_BONUS); G.v11.bonusNext = false; bonus = true; }
     f.result = crit ? 'crit' : 'hit'; f.acc = acc; f.dmg = dmg;
-    G.boss.hp = Math.max(0, G.boss.hp - dmg);
+    { const _hp0 = G.boss.hp; G.boss.hp = Math.max(0, G.boss.hp - dmg); if (typeof profTrackDamage === 'function') profTrackDamage(_hp0 - G.boss.hp); }
     G.bossAnim.hit = 1; G.boss.flash = 1;
     G.shake = Math.max(G.shake, 11);
     const info = V11_INFO[G.bossId];
@@ -10185,7 +11399,7 @@ function pressFight() {
     f.result = crit ? 'crit' : 'hit';
     f.acc = acc; f.dmg = dmg;
     const before = G.boss.hp;
-    G.boss.hp = Math.max(0, G.boss.hp - dmg);
+    { const _hp0 = G.boss.hp; G.boss.hp = Math.max(0, G.boss.hp - dmg); if (typeof profTrackDamage === 'function') profTrackDamage(_hp0 - G.boss.hp); }
     // 파피루스는 HP 1에서 죽지 않고 대사 → 엄청 평범한 어택으로 이어진다
     if (G.bossId === 'papyrus' && G.boss.hp <= 0 && !G.papySpecial && !G.papySpecialTurn) {
       G.boss.hp = 1;
@@ -10491,6 +11705,7 @@ function winGame(kind) {
   G.endKind = kind;
   G.winT = 0;
   G.bullets.length = 0;
+  if (typeof profSettleBattle === 'function') profSettleBattle(true);   // v11.7 — XP 정산 + 레벨업 레전더리 제작권
   // v11.4 — 오브 퀘스트: 보스 클리어 / 하드코어 클리어 / 드래곤 처치
   if (typeof orbQuestEvent === 'function') {
     const grp = (typeof orbBossGroup === 'function') ? orbBossGroup(G.bossId) : '';
@@ -10517,6 +11732,7 @@ function gameOver() {
   if (typeof orbTryRevive === 'function' && orbTryRevive()) return;
   G.scene = 'over';
   G.overT = 0;
+  if (typeof profSettleBattle === 'function') profSettleBattle(false);   // v11.7 — XP 정산 + 레벨업 레전더리 제작권
   G.soul.dead = true;
   G.shake = 16;
   if (G.sound) { AU.stopMusic(); AU.sfx('break'); }
@@ -11689,7 +12905,7 @@ function ragnarosDamageBoss(n, opts) {
   if (G.bossId !== 'ragnaros' || !G.rag) return;
   const R = G.rag;
   if (R.finaleStarted || R.finaleDone) return;
-  G.boss.hp = Math.max(0, G.boss.hp - n);
+  { const _hp0 = G.boss.hp; G.boss.hp = Math.max(0, G.boss.hp - n); if (typeof profTrackDamage === 'function') profTrackDamage(_hp0 - G.boss.hp); }   // v11.7 — 전투 XP
   G.bossAnim.hit = 1; G.boss.flash = 1;
   if (G.boss.hp <= 0 && !R.finalePending) {
     R.finalePending = true;
@@ -12321,7 +13537,7 @@ function maBlockWithBarrier() {
       note: Math.random() < 0.5 });
   }
   // 공명 -150: 보스에게 직접 피해
-  G.boss.hp = Math.max(0, G.boss.hp - MA_BARRIER_DMG);
+  { const _hp0 = G.boss.hp; G.boss.hp = Math.max(0, G.boss.hp - MA_BARRIER_DMG); if (typeof profTrackDamage === 'function') profTrackDamage(_hp0 - G.boss.hp); }   // v11.7 — 전투 XP
   G.bossAnim.hit = 1; G.boss.flash = 1;
   addFx('공명 -' + MA_BARRIER_DMG, LAY.bossCx + rnd(-14, 14), 176, '#ffd84a', 1.28);
   if (G.sound) AU.sfx('ma_resonance');
@@ -23876,10 +25092,16 @@ function drawOver() {
     } else {
       txt('* ' + flavor, cx, 404, 15, 'rgba(255,255,255,0.45)', { align: 'center', kfont: true });
     }
-    drawOverBtn('retry', cx, 470, 210, 54, '다시 도전', true);
-    drawOverBtn('title', cx, 540, 210, 54, '타이틀', false);
+    if (typeof drawProfResultPanel === 'function') drawProfResultPanel(cx, 438);   // v11.7 — 획득 XP · 레벨업 · 레전더리 제작권
+    drawOverBtn('retry', cx, 566, 210, 48, '다시 도전', true);
+    drawOverBtn('prof_result', cx - 55, 620, 100, 46, '픒로필', false);
+    drawOverBtn('title', cx + 55, 620, 100, 46, '타이틀', false);
     ctx.globalAlpha = 1;
-    if (a >= 1) uiRect('retry', cx - 105, 470, 210, 54), uiRect('title', cx - 105, 540, 210, 54);
+    if (a >= 1) {
+      uiRect('retry', cx - 105, 566, 210, 48);
+      uiRect('prof_result', cx - 105, 620, 100, 46);
+      uiRect('title', cx + 5, 620, 100, 46);
+    }
   }
 }
 function drawOverBtn(id, cx, y, w, h, label, primary) {
@@ -24002,10 +25224,16 @@ function drawWin() {
   for (let i = 0; i < lines.length; i++) {
     txt(lines[i], cx, 356 + i * 26, 16, 'rgba(255,255,255,0.8)', { align: 'center', kfont: true });
   }
-  drawOverBtn('retry', cx, 470, 210, 54, '다시 도전', true);
-  drawOverBtn('title', cx, 540, 210, 54, '타이틀', false);
+  if (typeof drawProfResultPanel === 'function') drawProfResultPanel(cx, 410);   // v11.7 — 획득 XP · 레벨업 · 레전더리 제작권
+  drawOverBtn('retry', cx, 534, 210, 48, '다시 도전', true);
+  drawOverBtn('prof_result', cx - 55, 598, 100, 46, '픒로필', false);
+  drawOverBtn('title', cx + 55, 598, 100, 46, '타이틀', false);
   ctx.globalAlpha = 1;
-  if (a >= 1) { uiRect('retry', cx - 105, 470, 210, 54); uiRect('title', cx - 105, 540, 210, 54); }
+  if (a >= 1) {
+    uiRect('retry', cx - 105, 534, 210, 48);
+    uiRect('prof_result', cx - 105, 598, 100, 46);
+    uiRect('title', cx + 5, 598, 100, 46);
+  }
 }
 
 /* ------------------------------------------------------- 이펙트/파티클 */
@@ -24063,6 +25291,7 @@ function draw() {
   else if (G.scene === 'over') { drawOver(); drawFx(); }
   else if (G.scene === 'win') { drawWin(); drawFx(); }
 
+  if (typeof drawV117Overlays === 'function') drawV117Overlays();   // v11.7 — 프로필·제작권 보관함·업데이트 보상 오버레이
   drawFlash();
 }
 
@@ -34033,6 +35262,7 @@ function theEndFlameImg() {
 function drawTheEndShowcase(idx, yTop) {
   const t = G.t;
   const x = 14, y = yTop == null ? 100 : yTop, w = W - 28, h = 642 - y;
+  const compact = y > 130;   // v11.7 — 허브 바 2줄로 시작 위치가 내려오면 쇼케이스도 압축
   const hot = G.hoverCard === idx;
   const pulse = 0.5 + 0.5 * Math.sin(t * 3.2);
   ctx.save();
@@ -34065,10 +35295,10 @@ function drawTheEndShowcase(idx, yTop) {
   // 칠흑 흑염 일러스트 (원본 그대로 — 확대 + 호흡)
   const img = theEndFlameImg();
   const loaded = !!(img && img.complete && img.naturalWidth > 0);
-  const flameH = 298 * (1 + Math.sin(t * 1.8) * 0.018);
+  const flameH = (compact ? 252 : 298) * (1 + Math.sin(t * 1.8) * 0.018);
   const aspect = loaded ? (img.naturalWidth / img.naturalHeight) : 0.653;
   const flameW = flameH * aspect;
-  const fy = y + 104 + Math.sin(t * 1.4) * 3;
+  const fy = y + (compact ? 84 : 104) + Math.sin(t * 1.4) * 3;
   if (loaded) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.26;
     const sil = (typeof abFlameSilhouette !== 'undefined' && abFlameSilhouette && abFlameSilhouette.s) ? abFlameSilhouette.s : null;
@@ -34129,12 +35359,13 @@ function drawTheEndShowcase(idx, yTop) {
   txt('★★★★★   3페이즈 · 부활 2회 · DMG ∞', W / 2, y + 89, 11, '#ffd84a', { align: 'center', kfont: true });
 
   // 설명
-  txt('쉐도우 하트 HP 1  ·  쉐도우 가드 1회', W / 2, y + 407, 10.5, '#ffe4ea', { align: 'center', kfont: true });
-  txt('한 대라도 스치면 즉사 — 노히트 전용', W / 2, y + 423, 10.5, '#ff9eb0', { align: 'center', kfont: true });
-  txt('10가지 공허 패턴  ·  3페이즈 (부활 2회)  ·  HP 900 / 900 / 1000', W / 2, y + 439, 8.5, 'rgba(232,226,255,0.8)', { align: 'center', kfont: true });
+  const dyDesc = compact ? 336 : 407;
+  txt('쉐도우 하트 HP 1  ·  쉐도우 가드 1회', W / 2, y + dyDesc, 10.5, '#ffe4ea', { align: 'center', kfont: true });
+  txt('한 대라도 스치면 즉사 — 노히트 전용', W / 2, y + dyDesc + 16, 10.5, '#ff9eb0', { align: 'center', kfont: true });
+  txt('10가지 공허 패턴  ·  3페이즈 (부활 2회)  ·  HP 900 / 900 / 1000', W / 2, y + dyDesc + 32, 8.5, 'rgba(232,226,255,0.8)', { align: 'center', kfont: true });
 
   // 전투 진입 버튼
-  const bx = x + 24, by = y + 464, bw = w - 48, bh = 56;
+  const bx = x + 24, by = y + (compact ? 388 : 464), bw = w - 48, bh = compact ? 54 : 56;
   roundRect(bx, by, bw, bh, 10);
   const bgB = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
   bgB.addColorStop(0, 'rgba(126,10,42,0.96)'); bgB.addColorStop(0.5, 'rgba(58,8,34,0.97)'); bgB.addColorStop(1, 'rgba(126,10,42,0.96)');
@@ -40556,7 +41787,7 @@ function v11BotThreat(px, py, ahead) {
    · 공식 보스 8명: 2열 대형 카드(108px) 4행으로 여백 없이 꽉 차게
    · 보스가 20~40명으로 늘어나도 자연스럽게 스크롤
    ===================================================================== */
-const TITLE_V114 = { top: 178, bot: 642 };
+const TITLE_V114 = { top: 198, bot: 642 };   // v11.7 — 상단 허브 바 2줄(프로필·제작권·덱) 아래로 카드 영역 이동
 
 function titleLayout() {
   const f = G.titleFilter || 'official';
@@ -40627,78 +41858,138 @@ const TITLE_THEME_V114 = {
   }
 };
 
-/* ---- 상단 미니 허브 바 ---- */
+/* ---- 상단 미니 허브 바 (v11.7 — 프로필·제작권 보관함·오브/제작 + 장착 오브·현재 덱) ---- */
 function drawTitleHubBarV114(y) {
-  const x = 14, w = W - 28, h = 28;
-  roundRect(x, y, w, h, 8);
-  const bg = ctx.createLinearGradient(x, y, x + w, y);
-  bg.addColorStop(0, 'rgba(8,16,34,0.92)'); bg.addColorStop(0.6, 'rgba(10,24,52,0.9)'); bg.addColorStop(1, 'rgba(14,40,86,0.92)');
-  ctx.fillStyle = bg; ctx.fill();
-  ctx.strokeStyle = 'rgba(120,200,255,0.32)'; ctx.lineWidth = 1.2; ctx.stroke();
-  // 왼쪽 — 장착 오브 2슬롯 (컴팩트 배치)
+  /* ---------- Row A (y, h=30): 프로필(Lv·닉네임·XP) · 제작권 보관함 · 오브·제작 ---------- */
+  const yA = y, hA = 30;
+  const x = 14, W0 = W - 28;
+  const bw = 110, bx = x + W0 - bw, by = yA + 3, bh = hA - 6;
+  const pfw = clamp(W0 - 78 - bw - 12, 136, 174), pfx = x, pfh = hA;
+  // 프로필 버튼 (브롤스타즈 트로피 진입 느낌)
+  roundRect(pfx, yA, pfw, pfh, 9);
+  const pbg = ctx.createLinearGradient(pfx, yA, pfx + pfw, yA + pfh);
+  pbg.addColorStop(0, 'rgba(40,28,68,0.94)'); pbg.addColorStop(0.55, 'rgba(22,24,56,0.94)'); pbg.addColorStop(1, 'rgba(16,32,70,0.94)');
+  ctx.fillStyle = pbg; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,225,130,0.66)'; ctx.lineWidth = 1.3; ctx.stroke();
+  // Lv 원형 배지
+  const avx = pfx + 16, avy = yA + pfh / 2;
+  ctx.beginPath(); ctx.arc(avx, avy, 10.5, 0, TAU);
+  const ag = ctx.createLinearGradient(avx - 8, avy - 8, avx + 8, avy + 8);
+  ag.addColorStop(0, '#ffe9a8'); ag.addColorStop(1, '#d99400');
+  ctx.fillStyle = ag; ctx.fill();
+  ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = 1.3; ctx.stroke();
+  const lvTxt = 'Lv.' + profile.level;
+  let lfs = 6.6; if (measure(lvTxt, lfs, true) > 19.5) lfs = 5.4;
+  txt(lvTxt, avx, avy - 3.3, lfs, '#2a1a00', { align: 'center', kfont: true });
+  // 닉네임 + XP 미니 바
+  const nx = pfx + 31, nMaxW = pfw - 31 - 7;
+  const xpN = profXpNeed(profile.level), xpV = profile.xp;
+  ctx.save(); ctx.font = '6.2px ' + KFONT;
+  const xpTxt = profFmt(xpV) + '/' + profFmt(xpN);
+  const xpW = ctx.measureText(xpTxt).width;
+  ctx.restore();
+  let nn = profile.nickname, nfs = 8.8;
+  const nickMax = Math.max(22, nMaxW - xpW - 5);
+  if (measure(nn, nfs, true) > nickMax) {
+    const arr = Array.from(nn);
+    while (arr.length > 1 && measure(arr.join('') + '…', nfs, true) > nickMax) arr.pop();
+    nn = arr.join('') + '…';
+  }
+  txt(nn, nx, yA + 4.5, nfs, '#fff6d8', { kfont: true });
+  txt(xpTxt, pfx + pfw - 7, yA + 6.2, 6.2, 'rgba(255,229,138,0.78)', { align: 'right', kfont: true });
+  const xbX = nx, xbY = yA + 19, xbW = nMaxW, xbH = 5.5;
+  roundRect(xbX, xbY, xbW, xbH, 2.75); ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fill();
+  const xk = clamp(xpV / Math.max(1, xpN), 0, 1);
+  if (xk > 0) {
+    roundRect(xbX, xbY, Math.max(4, xbW * xk), xbH, 2.75);
+    const xg = ctx.createLinearGradient(xbX, 0, xbX + xbW, 0);
+    xg.addColorStop(0, '#ffd24c'); xg.addColorStop(1, '#9ff0ff');
+    ctx.fillStyle = xg; ctx.fill();
+  }
+  uiRect('prof_hub', pfx, yA, pfw, pfh);
+
+  // 가운데 — 제작권 보관함 (탭!)
+  const tkx = pfx + pfw + 5, tkw = Math.max(64, bx - 5 - tkx), tkh = hA;
+  roundRect(tkx, yA, tkw, tkh, 9);
+  ctx.fillStyle = 'rgba(60,44,6,0.92)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,216,74,0.8)'; ctx.lineWidth = 1.4; ctx.stroke();
+  drawTicketIcon(tkx + 14, yA + 13, 6.6, '#ffd84a');
+  txt(String((typeof orbTicketTotalAll === 'function') ? orbTicketTotalAll() : orbStore.tickets), tkx + 25, yA + 5, 9.8, '#ffe58a', { kfont: true });
+  txt('제작권 ▾', tkx + 13, yA + 17, 6.0, 'rgba(255,229,138,0.72)', { kfont: true });
+  const premT = (typeof orbTicketPremiumTotal === 'function') ? orbTicketPremiumTotal() : 0;
+  if (premT > 0) {
+    const pcx = tkx + tkw - 9, pcy = yA + 8;
+    ctx.fillStyle = '#4fc3f7'; ctx.beginPath(); ctx.arc(pcx, pcy, 6.4, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.9; ctx.stroke();
+    txt(String(Math.min(99, premT)), pcx, pcy - 3.4, 5.8, '#062a3a', { align: 'center', kfont: true });
+  }
+  uiRect('orb_hub_tickets', tkx, yA, tkw, tkh);
+
+  // 오른쪽 — 🔮 오브 · 제작 버튼
+  roundRect(bx, by, bw, bh, 7);
+  const g = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+  g.addColorStop(0, 'rgba(48,120,240,0.96)'); g.addColorStop(0.55, 'rgba(26,78,200,0.96)'); g.addColorStop(1, 'rgba(70,170,255,0.96)');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(150,226,255,0.9)'; ctx.lineWidth = 1.4; ctx.stroke();
+  txt('🔮 오브 · 제작', bx + bw / 2, by + 6.5, 8.6, '#ffffff', { align: 'center', kfont: true });
+  uiRect('orb_hub', bx, by, bw, bh);
+  const claim = (typeof orbClaimableCount === 'function') ? orbClaimableCount() : 0;
+  if (claim > 0) {
+    const cx2 = bx + bw - 5, cy2 = by + 2;
+    const pul = 0.75 + 0.25 * Math.sin(G.t * 5);
+    ctx.fillStyle = 'rgba(255,58,82,' + pul.toFixed(2) + ')';
+    ctx.beginPath(); ctx.arc(cx2, cy2, 8, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
+    txt(String(Math.min(99, claim)), cx2, cy2 - 4.2, 7.2, '#fff', { align: 'center', kfont: true });
+  }
+
+  /* ---------- Row B (y+34, h=26): 장착 오브 2슬롯 + 현재 덱 ---------- */
+  const yB = y + 34, hB = 26;
   const eq = (typeof orbEquippedDefs === 'function') ? orbEquippedDefs() : [null, null];
-  for (let s = 0; s < 2; s++) {
-    const cx = x + 25 + s * 26, cy = y + h / 2;
-    const def = eq[s];
-    ctx.beginPath(); ctx.arc(cx, cy, 11.5, 0, TAU);
+  for (let s2 = 0; s2 < 2; s2++) {
+    const cx3 = x + 14 + s2 * 26, cy3 = yB + hB / 2;
+    const def = eq[s2];
+    ctx.beginPath(); ctx.arc(cx3, cy3, 10.5, 0, TAU);
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fill();
     if (def) {
-      if (typeof drawOrbMini === 'function') drawOrbMini(cx, cy, 11, def, 1);
+      if (typeof drawOrbMini === 'function') drawOrbMini(cx3, cy3, 10, def, 1);
       ctx.strokeStyle = (typeof ORB_BALL !== 'undefined' && ORB_BALL[def.rarity]) ? ORB_BALL[def.rarity].crisp : (ORB_RARITY[def.rarity] ? ORB_RARITY[def.rarity].border : '#fff');
       ctx.lineWidth = 1.3;
-      ctx.beginPath(); ctx.arc(cx, cy, 11.5, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx3, cy3, 10.5, 0, TAU); ctx.stroke();
+      /* v11.7 — 장착 슬롯 승급 별 미니 표시 (레벨이 1 이상일 때만) */
+      const elv = (typeof orbEnhLevel === 'function') ? orbEnhLevel(def.id) : 0;
+      if (elv > 0) {
+        const tier = orbEnhTier(elv);
+        drawOrbEnhStarAt(cx3 + 8.5, cy3 - 8.5, 4.0, tier.kind);
+      }
     } else {
       ctx.save(); ctx.setLineDash([2, 2]);
       ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 1.1;
-      ctx.beginPath(); ctx.arc(cx, cy, 9.5, 0, TAU); ctx.stroke(); ctx.restore();
-      txt('+', cx, cy - 6, 8.6, 'rgba(255,255,255,0.42)', { align: 'center', kfont: true });
+      ctx.beginPath(); ctx.arc(cx3, cy3, 8.8, 0, TAU); ctx.stroke(); ctx.restore();
+      txt('+', cx3, cy3 - 5.4, 8.2, 'rgba(255,255,255,0.42)', { align: 'center', kfont: true });
     }
-    uiRect('orb_hub_slot_' + s, cx - 13, y, 26, h);
+    uiRect('orb_hub_slot_' + s2, cx3 - 12, yB, 24, hB);
   }
-  // 티켓 (아이콘 + 숫자만 컴팩트하게)
-  const tx = x + 68;
-  drawTicketIcon(tx + 6, y + h / 2, 6.4, '#ffd84a');
-  const tickets = (typeof orbStore !== 'undefined') ? orbStore.tickets : 0;
-  txt(String(tickets), tx + 16, y + 9.5, 8.8, '#ffe58a', { kfont: true });
-  // 오른쪽 — 🔮 오브 · 제작 버튼
-  const bw = 126, bx = x + w - bw - 4, by = y + 3, bh = h - 6;
-  // 가운데 — 현재 덱 이름 칩 (탭하면 빠른 덱 전환 시트)
-  const dcx = x + 112, dcw = Math.max(40, bx - 5 - dcx), dcy = y + 2, dch = h - 4;
+  // 현재 덱 이름 칩 (탭하면 빠른 덱 전환 시트)
+  const dcx = x + 66, dcw = x + W0 - dcx, dcy = yB + 1, dch = hB - 2;
   roundRect(dcx, dcy, dcw, dch, 7);
   const dg = ctx.createLinearGradient(dcx, dcy, dcx + dcw, dcy + dch);
   dg.addColorStop(0, 'rgba(255,216,74,0.18)'); dg.addColorStop(1, 'rgba(255,160,60,0.14)');
   ctx.fillStyle = dg; ctx.fill();
   ctx.strokeStyle = 'rgba(255,225,130,0.62)'; ctx.lineWidth = 1.2; ctx.stroke();
   const dName = (typeof orbDeckActiveName === 'function') ? orbDeckActiveName() : '덱 1';
-  txt('덱', dcx + 6, dcy + 8.2, 6.8, 'rgba(255,229,138,0.86)', { kfont: true });
-  let ndfs = 8.2;
+  txt('덱', dcx + 8, dcy + 7.4, 6.8, 'rgba(255,229,138,0.86)', { kfont: true });
+  let ndfs = 8.4;
   let ndn = dName;
-  const nmMax = dcw - 27;
-  if (typeof measure === 'function' && measure(ndn, ndfs, true) > nmMax) {
+  const nmMax = dcw - 42;
+  if (measure(ndn, ndfs, true) > nmMax) {
     const arr = Array.from(ndn);
     while (arr.length > 1 && measure(arr.join('') + '…', ndfs, true) > nmMax) arr.pop();
     ndn = arr.join('') + '…';
   }
-  txt(ndn, dcx + 17, dcy + 7.2, ndfs, '#fff6d8', { kfont: true });
-  txt('▾', dcx + dcw - 8, dcy + 6.4, 7.6, '#ffe58a', { align: 'center', kfont: true });
+  txt(ndn, dcx + 21, dcy + 6.4, ndfs, '#fff6d8', { kfont: true });
+  txt('빠른 덱 전환 ▾', dcx + dcw - 8, dcy + 7.4, 6.8, '#ffe58a', { align: 'right', kfont: true });
   uiRect('orb_hub_deck', dcx, dcy, dcw, dch);
-
-  roundRect(bx, by, bw, bh, 7);
-  const g = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
-  g.addColorStop(0, 'rgba(48,120,240,0.96)'); g.addColorStop(0.55, 'rgba(26,78,200,0.96)'); g.addColorStop(1, 'rgba(70,170,255,0.96)');
-  ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = 'rgba(150,226,255,0.9)'; ctx.lineWidth = 1.4; ctx.stroke();
-  txt('🔮 오브 · 제작', bx + bw / 2, by + 6.5, 8.8, '#ffffff', { align: 'center', kfont: true });
-  uiRect('orb_hub', bx, by, bw, bh);
-  const claim = (typeof orbClaimableCount === 'function') ? orbClaimableCount() : 0;
-  if (claim > 0) {
-    const cx = bx + bw - 5, cy = by + 2;
-    const pul = 0.75 + 0.25 * Math.sin(G.t * 5);
-    ctx.fillStyle = 'rgba(255,58,82,' + pul.toFixed(2) + ')';
-    ctx.beginPath(); ctx.arc(cx, cy, 8, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
-    txt(String(Math.min(99, claim)), cx, cy - 4.2, 7.2, '#fff', { align: 'center', kfont: true });
-  }
 }
 
 /* v11.6 — 타이틀 빠른 덱 전환 시트 (허브 바의 현재 덱 칩 → 25개 덱 원탭 교체) */
@@ -41081,15 +42372,15 @@ function drawTitle() {
 
   // 테마 탭 5개 (공식 보스 / AU / 드래곤 / 스페셜 / THE END)
   drawTitleFilterTabs(54);
-  // 미니 허브 바 — 장착 오브 2슬롯 + 🔮 오브 · 제작 버튼
-  drawTitleHubBarV114(88);
+  // 미니 허브 바 (v11.7 2줄 — 프로필·제작권 보관함·오브/제작 / 장착 오브·현재 덱)
+  drawTitleHubBarV114(86);
 
   const f = G.titleFilter || 'official';
   if (f === 'theend') {
     G.titleScroll = 0;
-    drawTheEndShowcase(TITLE_CARDS.indexOf('abyss'), 120);
+    drawTheEndShowcase(TITLE_CARDS.indexOf('abyss'), 150);
   } else {
-    drawTitleThemeHeaderV114(120, 50);
+    drawTitleThemeHeaderV114(150, 44);
     const L = titleLayout();
     const areaTop = L.areaTop, areaBot = L.areaBot, areaH = areaBot - areaTop;
     const maxS = titleScrollMax();
@@ -41263,7 +42554,9 @@ function moveMenu(dx, dy) {
 
 window.addEventListener('keydown', (e) => {
   if (typeof orbDeckInputFocused === 'function' && orbDeckInputFocused()) return;   // v11.6 — 덱 이름 입력 중 게임 키 무시
+  if (typeof profNickInputFocused === 'function' && profNickInputFocused()) return;   // v11.7 — 닉네임 입력 중 게임 키 무시
   const c = e.code;
+  if (typeof v117KeyDown === 'function' && v117KeyDown(c)) return;   // v11.7 — 프로필/제작권 보관함/업데이트 보상 오버레이
   if (c === 'Escape' && G.scene === 'title' && G.titleDeckOpen) { G.titleDeckOpen = false; if (G.sound) AU.sfx('cancel'); return; }
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].indexOf(c) >= 0) e.preventDefault();
   if (IN.keys[c]) return;
@@ -41288,6 +42581,7 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => {
   if (typeof orbDeckInputFocused === 'function' && orbDeckInputFocused()) { IN.keys[e.code] = false; return; }
+  if (typeof profNickInputFocused === 'function' && profNickInputFocused()) { IN.keys[e.code] = false; return; }
   IN.keys[e.code] = false;
   if (e.code === 'KeyZ' || e.code === 'Enter' || e.code === 'Space') IN.heldZ = false;
 });
@@ -41371,10 +42665,12 @@ function updateInputEdges(dt) {
 
 cvs.addEventListener('pointerdown', (e) => {
   if (typeof orbDeckInputFocused === 'function' && orbDeckInputFocused()) return;   // v11.6 — 덱 이름 입력 모달 중 캔버스 입력 차단
+  if (typeof profNickInputFocused === 'function' && profNickInputFocused()) return;   // v11.7 — 닉네임 입력 모달 중 캔버스 입력 차단
   e.preventDefault();
   AU.unlock();
   const p = toLocal(e);
   try { cvs.setPointerCapture(e.pointerId); } catch (err) { }
+  if (typeof v117PointerDown === 'function' && v117PointerDown(p, e)) return;   // v11.7 — 프로필/제작권 보관함/업데이트 보상 오버레이 최우선
 
   if (G.scene === 'battle') {
     // 도망 확인 창이 떠 있는 동안은 그 창의 버튼만 받는다
@@ -41453,6 +42749,8 @@ cvs.addEventListener('pointerdown', (e) => {
   }
   else if (id === 'orb_hub' || id === 'orb_hub_slot_0' || id === 'orb_hub_slot_1') { openOrbs('equip'); }   // v11.4 — 타이틀 허브 바
   else if (id === 'orb_hub_deck') { G.titleDeckOpen = true; G.deckSel = orbDeckActiveIdx(); G.titleDeckMsg = null; if (G.sound) AU.sfx('select'); }   // v11.6 — 빠른 덱 전환
+  else if (id === 'prof_hub' || id === 'prof_result') { G.profileOpen = true; if (G.sound) AU.sfx('select'); }   // v11.7 — 프로필 창
+  else if (id === 'orb_hub_tickets') { G.ticketVault = true; if (G.sound) AU.sfx('select'); }   // v11.7 — 제작권 보관함
   else if (id === 'diff_normal') { setDifficulty('normal'); G.hoverCard = Math.min(G.hoverCard, TITLE_CARDS.length - 1); G.lockToast = null; if (G.sound) AU.sfx('select'); }
   else if (id === 'diff_hardcore') { setDifficulty('hardcore'); G.lockToast = null; if (G.sound) AU.sfx('select'); }
   else if (id === 'sound') { G.sound = !G.sound; AU.setEnabled(G.sound); if (G.sound) AU.sfx('select'); }
@@ -41493,6 +42791,7 @@ cvs.addEventListener('pointermove', (e) => {
 
 /* v11.3 — 타이틀 목록 스크롤 (마우스 휠) */
 cvs.addEventListener('wheel', (e) => {
+  if (G.profileOpen || G.ticketVault || (G.updateReward && G.updateReward.active)) return;   // v11.7 — 오버레이 중 스크롤 차단
   if (G.scene === 'orbs') { orbWheel(e); return; }
   if (G.scene !== 'title' || G.titleDeckOpen) return;
   const maxS = (typeof titleScrollMax === 'function') ? titleScrollMax() : 0;
@@ -41952,7 +43251,8 @@ function update(dt) {
   else if (G.scene === 'orbs') { if (typeof updateOrbsScreen === 'function') updateOrbsScreen(dt); }
   else if (G.scene === 'over') G.overT += dt;
   else if (G.scene === 'win') G.winT += dt;
-
+  if (G.v117Toast) { G.v117Toast.t += dt; if (G.v117Toast.t > G.v117Toast.dur) G.v117Toast = null; }   // v11.7
+  if (G.updateReward && G.updateReward.active) G.updateReward.t = (G.updateReward.t || 0) + dt;
   updateFx(dt);
   AU.readPeak();
 
@@ -42001,6 +43301,7 @@ window.addEventListener('keydown', resumeOnInput);
 resize();
 buildSprites();
 loadImages();
+if (typeof v117Boot === 'function') v117Boot();   // v11.7 — 프로필 로드 + 업데이트 기념 보상(레어↑ 제작권) 1회 지급
 G.hoverCard = 0;
 if (document.fonts && document.fonts.load) {
   document.fonts.load('16px Galmuri11').catch(() => { });
@@ -42413,6 +43714,10 @@ window.__ut = {
   SPR
 };
 /* v11.4 — 파워 오브 검증용 훅 */
+if (typeof V117_DEBUG !== 'undefined') {   // v11.7 — 프로필·제작권·승급 검증용 훅
+  window.__ut.v117 = V117_DEBUG;
+  for (const k in V117_DEBUG) { if (typeof V117_DEBUG[k] === 'function' && !window.__ut[k]) window.__ut[k] = V117_DEBUG[k]; }
+}
 if (typeof ORB_DEBUG !== 'undefined') {
   window.__ut.orb = ORB_DEBUG;
   window.__ut.orbOpen = function (tab) { openOrbs(tab || 'equip'); return G.scene + ':' + G.orbTab; };
