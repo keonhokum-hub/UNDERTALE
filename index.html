@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v11.5 · 2026-12-22';
+const BUILD_TAG = 'v11.5.1 · 2026-12-22';
 
 /* ------------------------------------------------------------------
    v6.5 — 난이도: normal(일반) / hardcore(하드코어)
@@ -423,7 +423,7 @@ const SONG_ABYSS={bpm:132,bars:16,lead:[124,85,1,0.9,125,88,1,0.9,126,92,1,0.9,1
    ===================================================================== */
 const AU = (function () {
   let ac = null, master = null, comp = null, limiter = null, lowShelf = null, lowpassWarm = null, monoOut = null, merger = null;
-  let musicBus = null, sfxBus = null, room = null, anal = null, analBuf = null;
+  let musicBus = null, sfxBus = null, gachaBus = null, gachaSession = null, room = null, anal = null, analBuf = null;
   let enabled = true, musicOn = false, wantTrack = null;
   let song = null, stepIdx = 0, nextT = 0, timer = null;
   let peak = 0, noiseBuf = null;
@@ -474,6 +474,8 @@ const AU = (function () {
     } catch (e) { mo.connect(acx.destination); }
     const mb = acx.createGain(); mb.gain.value = 0.50; mb.connect(mg);
     const sb = acx.createGain(); sb.gain.value = opt.sfxGain == null ? 0.68 : opt.sfxGain; sb.connect(mg);
+    /* v11.5.1 — 제작 전용 버스: 게임 사운드 OFF와 무관하게 항상 들리고, 컴프·리미터를 통과한다 */
+    const gb = acx.createGain(); gb.gain.value = opt.gachaGain == null ? 0.62 : opt.gachaGain; gb.connect(cp);
     // 가벼운 모노 룸 잔향 — 단일 채널 딜레이 + 저역 댐핑 피드백
     const roomIn = acx.createGain(); roomIn.gain.value = 1;
     const dly = acx.createDelay(0.3); dly.delayTime.value = 0.086;
@@ -482,7 +484,7 @@ const AU = (function () {
     const wet = acx.createGain(); wet.gain.value = 0.15;
     mb.connect(roomIn); sb.connect(roomIn);
     roomIn.connect(dly); dly.connect(damp); damp.connect(fb); fb.connect(dly); damp.connect(wet); wet.connect(mg);
-    return { master: mg, lowShelf: ls, lowpassWarm: lp, comp: cp, limiter: lim, monoOut: mo, merger: mg2, musicBus: mb, sfxBus: sb,
+    return { master: mg, lowShelf: ls, lowpassWarm: lp, comp: cp, limiter: lim, monoOut: mo, merger: mg2, musicBus: mb, sfxBus: sb, gachaBus: gb,
       room: { dly, fb, damp, wet, send: roomIn } };
   }
 
@@ -493,9 +495,10 @@ const AU = (function () {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       ac = new AC();
-      const ch = buildChain(ac, {});
+      /* 게임 사운드 OFF 상태에서 처음 AudioContext가 열려도 master는 음소거 유지 */
+      const ch = buildChain(ac, { master: enabled ? 0.80 : 0.0001 });
       master = ch.master; lowShelf = ch.lowShelf; lowpassWarm = ch.lowpassWarm; comp = ch.comp; limiter = ch.limiter;
-      monoOut = ch.monoOut; merger = ch.merger; musicBus = ch.musicBus; sfxBus = ch.sfxBus; room = ch.room;
+      monoOut = ch.monoOut; merger = ch.merger; musicBus = ch.musicBus; sfxBus = ch.sfxBus; gachaBus = ch.gachaBus; room = ch.room;
 
       anal = ac.createAnalyser(); anal.fftSize = 2048;
       analBuf = new Float32Array(anal.fftSize);
@@ -1112,6 +1115,179 @@ const AU = (function () {
     } catch (e) { errors.push('sfx ' + name + ' ' + e); }
   }
 
+  /* ------------------------------------------------------- v11.5.1 제작 전용 사운드
+     · enabled(게임 사운드 ON/OFF)와 무관하게 gachaBus로 출력된다.
+     · 모든 노드는 envelope → gachaBus(0.62) → 컴프레서 → 리미터 → 모노 출력.
+     · 차징 스윕 + 등급별 임팩트/팡파레 + 카드 공개 미니 톤을 한 타임라인에 예약한다. */
+  const _gnodes = [];
+  function _gTone(t, f, dur, vol, type, slideTo, bus, attack) {
+    try {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(Math.max(20, f), t);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+      const a = attack == null ? Math.min(0.02, Math.max(0.004, dur * 0.25)) : attack;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(Math.max(0.0002, vol), t + a);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(bus); o.start(t); o.stop(t + dur + 0.03);
+      _gnodes.push(o);
+    } catch (e) { errors.push('gachaTone ' + e); }
+  }
+  function _gNoise(t, dur, vol, type, f, q, slideTo, bus, attack) {
+    try {
+      if (!noiseBuf) return;
+      const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+      const fl = ac.createBiquadFilter(); fl.type = type || 'bandpass';
+      fl.frequency.setValueAtTime(Math.max(40, f || 1500), t);
+      if (slideTo) fl.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t + dur);
+      fl.Q.value = q == null ? 0.9 : q;
+      const g = ac.createGain();
+      const a = attack == null ? Math.min(0.03, dur * 0.3) : attack;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(Math.max(0.0002, vol), t + a);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      s.connect(fl); fl.connect(g); g.connect(bus); s.start(t); s.stop(t + dur + 0.03);
+      _gnodes.push(s);
+    } catch (e) { errors.push('gachaNoise ' + e); }
+  }
+  function _gSweep(t, dur, f0, f1, vol, type, bus, tremRate, tremAmt) {
+    try {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || 'triangle';
+      o.frequency.setValueAtTime(Math.max(20, f0), t);
+      o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(Math.max(0.0002, vol * 0.35), t + dur * 0.45);
+      g.gain.linearRampToValueAtTime(Math.max(0.0002, vol), t + Math.max(dur * 0.5, dur - 0.06));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(bus);
+      if (tremRate && tremAmt) {
+        const lfo = ac.createOscillator(), lg = ac.createGain();
+        lfo.frequency.value = tremRate; lg.gain.value = vol * tremAmt;
+        lfo.connect(lg); lg.connect(g.gain); lfo.start(t); lfo.stop(t + dur + 0.02); _gnodes.push(lfo);
+      }
+      o.start(t); o.stop(t + dur + 0.03); _gnodes.push(o);
+    } catch (e) { errors.push('gachaSweep ' + e); }
+  }
+  function gachaUnlock() {
+    init();
+    if (!ac) return false;
+    try { if (ac.state === 'suspended') ac.resume().catch(e => errors.push('gacha resume ' + e)); } catch (e) { }
+    return true;
+  }
+  function gachaStop() {
+    if (!ac || !gachaSession) return;
+    try {
+      const s = gachaSession, t = ac.currentTime;
+      s.gain.cancelScheduledValues(t);
+      s.gain.setValueAtTime(Math.max(0.0001, s.gain.value), t);
+      s.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+      setTimeout(() => { try { s.disconnect(); } catch (e) { } }, 160);
+    } catch (e) { }
+    gachaSession = null;
+    _gnodes.length = 0;
+  }
+  function gachaStart(topRarity, opts) {
+    if (!gachaUnlock()) return null;
+    try {
+      gachaStop();
+      const bus = ac.createGain();
+      bus.gain.value = 1; bus.connect(gachaBus); gachaSession = bus;
+      const now = ac.currentTime + 0.03;
+      const T = (opts && opts.impactT != null) ? opts.impactT : 2.20;
+      const rank = topRarity === 'legendary' ? 3 : topRarity === 'epic' ? 2 : topRarity === 'rare' ? 1 : 0;
+      // 1) 차징 스윕 — 최고 등급 기준으로 길고 깊어진다 (끝은 모두 impact 시각에 맞춤)
+      const dur = [0.50, 0.88, 1.24, 1.64][rank];
+      const st = now + Math.max(0, T - dur - 0.02);
+      if (rank === 0) {
+        _gSweep(st, dur, 260, 880, 0.16, 'triangle', bus);
+        _gTone(st, 520, dur, 0.045, 'sine', 1760, bus, 0.04);
+      } else if (rank === 1) {
+        _gSweep(st, dur, 220, 1240, 0.18, 'triangle', bus);
+        _gSweep(st, dur, 440, 2480, 0.075, 'sine', bus);
+        _gNoise(st, dur, 0.06, 'bandpass', 600, 1.2, 5200, bus);
+      } else if (rank === 2) {
+        _gSweep(st, dur, 150, 1050, 0.20, 'sawtooth', bus, 11, 0.28);
+        _gSweep(st, dur, 300, 2100, 0.08, 'triangle', bus);
+        _gTone(st, 58, dur, 0.13, 'sine', 92, bus, 0.10);
+        _gNoise(st, dur, 0.08, 'bandpass', 500, 1.4, 5600, bus);
+      } else {
+        _gSweep(st, dur, 110, 1480, 0.21, 'sawtooth', bus, 7.5, 0.24);
+        _gSweep(st, dur, 220, 2960, 0.085, 'triangle', bus);
+        _gSweep(st, dur, 330, 4440, 0.05, 'sine', bus);
+        _gTone(st, 42, dur, 0.17, 'sine', 86, bus, 0.12);
+        _gNoise(st, dur, 0.11, 'highpass', 300, 0.8, 6200, bus);
+      }
+      // 2) 등급별 임팩트 / 팡파레
+      const I = now + T;
+      if (topRarity === 'legendary') {
+        // 잠시 정적 후 — 웅장한 황금 팡파레 + 심벌/잔향
+        const F = I + 0.08;
+        _gTone(F, 58, 0.55, 0.22, 'sine', 34, bus, 0.012);
+        _gNoise(F + 0.02, 1.15, 0.15, 'highpass', 6500, 0.7, 2200, bus, 0.02);
+        const fan = [294, 440, 587, 740, 880, 1175];
+        fan.forEach((f, i) => {
+          const tt = F + i * 0.085;
+          _gTone(tt, f, 0.55 + i * 0.10, 0.105, 'sawtooth', null, bus, 0.012);
+          _gTone(tt, f * 2, 0.42 + i * 0.08, 0.055, 'triangle', null, bus, 0.010);
+          _gTone(tt, f * 0.5, 0.52 + i * 0.08, 0.05, 'sine', null, bus, 0.015);
+        });
+        [1175, 1480, 1760, 2349, 2960, 3520].forEach((f, i) => {
+          _gTone(F + 0.16 + i * 0.055, f, 0.36, 0.055, 'sine', null, bus, 0.006);
+        });
+        _gNoise(F + 0.10, 0.9, 0.085, 'bandpass', 1800, 1.1, 6800, bus, 0.05);
+      } else if (topRarity === 'epic') {
+        _gTone(I, 440, 0.55, 0.12, 'sawtooth', null, bus, 0.012);
+        _gTone(I, 554, 0.60, 0.10, 'sawtooth', null, bus, 0.012);
+        _gTone(I, 659, 0.65, 0.10, 'triangle', null, bus, 0.010);
+        _gTone(I, 880, 0.50, 0.07, 'sine', null, bus, 0.008);
+        [1318, 1760, 2093].forEach((f, i) => _gTone(I + 0.06 + i * 0.055, f, 0.30, 0.06, 'sine', null, bus, 0.006));
+        _gTone(I, 80, 0.35, 0.16, 'sine', 44, bus, 0.01);
+        _gNoise(I, 0.45, 0.08, 'highpass', 4200, 0.9, 1800, bus, 0.02);
+      } else if (topRarity === 'rare') {
+        [1318, 1976].forEach((f, i) => {
+          _gTone(I + i * 0.11, f, 0.42, 0.13, 'sine', null, bus, 0.008);
+          _gTone(I + i * 0.11, f * 0.5, 0.34, 0.045, 'triangle', null, bus, 0.008);
+        });
+        _gNoise(I + 0.03, 0.35, 0.055, 'highpass', 5200, 0.8, 7000, bus, 0.02);
+      } else {
+        _gTone(I, 2093, 0.24, 0.15, 'sine', null, bus, 0.006);
+        _gTone(I, 3136, 0.14, 0.055, 'triangle', null, bus, 0.005);
+        _gNoise(I, 0.09, 0.045, 'highpass', 5200, 0.9, 7000, bus, 0.012);
+      }
+      // 3) 결과 카드 공개 미니 톡/팅 (각 카드 뒤집히는 시각에 맞춰)
+      const rt = (opts && opts.revealTimes) || [];
+      const rar = (opts && opts.revealRarities) || [];
+      for (let i = 0; i < rt.length; i++) {
+        const tt = now + rt[i];
+        const rr = rar[i] || 'common';
+        if (rr === 'legendary') {
+          [1175, 1568, 1976, 2637].forEach((f, k) => _gTone(tt + k * 0.035, f, 0.38, 0.055, 'sine', null, bus, 0.005));
+          _gNoise(tt, 0.24, 0.035, 'highpass', 6000, 0.8, 7200, bus, 0.01);
+        } else if (rr === 'epic') {
+          [988, 1318, 1568].forEach((f, k) => _gTone(tt + k * 0.032, f, 0.26, 0.055, 'triangle', null, bus, 0.005));
+        } else if (rr === 'rare') {
+          [1760, 2349].forEach((f, k) => _gTone(tt + k * 0.05, f, 0.24, 0.058, 'sine', null, bus, 0.005));
+        } else {
+          _gTone(tt, 1568, 0.11, 0.058, 'sine', null, bus, 0.004);
+          _gTone(tt, 2350, 0.06, 0.025, 'triangle', null, bus, 0.004);
+        }
+      }
+    } catch (e) { errors.push('gachaStart ' + e); }
+    return true;
+  }
+  function gachaConfirm() {
+    if (!gachaUnlock()) return false;
+    try {
+      const bus = gachaSession || gachaBus;
+      const t = ac.currentTime + 0.01;
+      _gTone(t, 880, 0.10, 0.10, 'triangle', 1320, bus, 0.006);
+      _gTone(t + 0.06, 1320, 0.16, 0.085, 'sine', 1760, bus, 0.006);
+    } catch (e) { errors.push('gachaConfirm ' + e); }
+    return true;
+  }
+
   /* ------------------------------------------------------- 피크 측정 */
   function readPeak() {
     if (!anal || !analBuf) return peak;
@@ -1177,6 +1353,7 @@ const AU = (function () {
   return {
     init, unlock, play, stopMusic, sfx, setEnabled, readPeak, spectrum, debugRender,
     pause, resumeAudio, unpause, hardStop,
+    gachaUnlock, gachaStart, gachaStop, gachaConfirm,
     chainInfo() {
       return {
         built: !!(master && lowShelf && lowpassWarm && comp && limiter && monoOut),
@@ -1371,88 +1548,88 @@ function _active(name, kind, charges, params, vfx) {
 }
 
 /* ======================= 커먼 50종 (패시브) ======================= */
-_orb('common', 'com_pebble', '조약돌 구슬', { hpMul: 0.03 });
-_orb('common', 'com_dust', '흙먼지 구슬', { defMul: 0.02 });
-_orb('common', 'com_grassleaf', '풀잎 구슬', { regen: 1 });
-_orb('common', 'com_dew', '이슬 구슬', { startHeal: 2 });
-_orb('common', 'com_candle', '촛불 구슬', { burnRes: 0.15 });
-_orb('common', 'com_gravel', '자갈 구슬', { defMul: 0.03 });
-_orb('common', 'com_dandelion', '민들레 구슬', { spdMul: 0.03 });
-_orb('common', 'com_shell', '껍질 구슬', { atkMul: 0.03 });
-_orb('common', 'com_treeleaf', '나뭇잎 구슬', { hpMul: 0.04 });
-_orb('common', 'com_stone', '돌멩이 구슬', { invulnAdd: 0.05 });
-_orb('common', 'com_chestnut', '밤송이 구슬', { critAdd: 0.02 });
-_orb('common', 'com_acorn', '도토리 구슬', { hpMul: 0.05 });
-_orb('common', 'com_pinecone', '솔방울 구슬', { defMul: 0.035 });
-_orb('common', 'com_mushroom', '버섯 구슬', { healMul: 0.08 });
-_orb('common', 'com_clover', '클로버 구슬', { startHeal: 3 });
-_orb('common', 'com_ash', '재 구슬', { burnRes: 0.2 });
-_orb('common', 'com_mist', '안개 구슬', { spdMul: 0.04 });
-_orb('common', 'com_waterdrop', '물방울 구슬', { hpMul: 0.035 });
-_orb('common', 'com_sand', '모래 구슬', { defMul: 0.04 });
-_orb('common', 'com_feather', '깃털 구슬', { invulnAdd: 0.06 });
-_orb('common', 'com_seashell', '조개 구슬', { krRes: 0.1 });
-_orb('common', 'com_coral', '산호 구슬', { hpMul: 0.04, startHeal: 1 });
-_orb('common', 'com_glass', '유리 구슬', { critAdd: 0.03 });
-_orb('common', 'com_compass', '나침반 구슬', { spdMul: 0.045 });
-_orb('common', 'com_lantern', '등불 구슬', { startHeal: 4 });
-_orb('common', 'com_raindrop', '빗방울 구슬', { regen: 1, spdMul: 0.01 });
-_orb('common', 'com_mud', '진흙 구슬', { defMul: 0.045 });
-_orb('common', 'com_soot', '재받이 구슬', { burnRes: 0.25 });
-_orb('common', 'com_thorn', '가시덩굴 구슬', { atkMul: 0.035 });
-_orb('common', 'com_echo', '메아리 구슬', { invulnAdd: 0.07 });
-_orb('common', 'com_magnet', '자석 구슬', { critAdd: 0.035 });
-_orb('common', 'com_paperboat', '종이배 구슬', { healMul: 0.1 });
-_orb('common', 'com_smoke', '연기 구슬', { spdMul: 0.05 });
-_orb('common', 'com_wax', '촛농 구슬', { burnRes: 0.3 });
-_orb('common', 'com_charcoal', '숯 구슬', { atkMul: 0.04 });
-_orb('common', 'com_yarn', '털실 구슬', { healMul: 0.12 });
-_orb('common', 'com_pineneedle', '솔잎 구슬', { krRes: 0.12 });
-_orb('common', 'com_tealeaf', '찻잎 구슬', { regen: 2 });
-_orb('common', 'com_inkstone', '먹 구슬', { atkMul: 0.045 });
-_orb('common', 'com_moonbeam', '달빛 구슬', { invulnAdd: 0.06, spdMul: 0.02 });
-_orb('common', 'com_sunbeam', '햇살 구슬', { startHeal: 5 });
-_orb('common', 'com_sunset', '노을 구슬', { critAdd: 0.03, atkMul: 0.015 });
-_orb('common', 'com_firefly', '반딧불 구슬', { firstTurnShield: 1 });
-_orb('common', 'com_seed', '풀씨 구슬', { regen: 1, hpMul: 0.02 });
-_orb('common', 'com_cloud', '구름 구슬', { vs: { official: 0.06 } });
-_orb('common', 'com_pinwheel', '바람개비 구슬', { vs: { au: 0.06 } });
-_orb('common', 'com_scale', '비늘 구슬', { vs: { dragon: 0.06 } });
-_orb('common', 'com_chime', '종소리 구슬', { vs: { special: 0.06 } });
-_orb('common', 'com_lucky', '행운 구슬', { critAdd: 0.04, healMul: 0.02 });
-_orb('common', 'com_guardcharm', '수호 부적 구슬', { lowHpDef: 0.08 });
+_orb('common', 'com_pebble', '조약돌 부적', { hpMul: 0.03 });
+_orb('common', 'com_dust', '흙먼지', { defMul: 0.02 });
+_orb('common', 'com_grassleaf', '풀잎의 숨결', { regen: 1 });
+_orb('common', 'com_dew', '아침 이슬', { startHeal: 2 });
+_orb('common', 'com_candle', '촛불 심지', { burnRes: 0.15 });
+_orb('common', 'com_gravel', '자갈 갑옷', { defMul: 0.03 });
+_orb('common', 'com_dandelion', '민들레 솜털', { spdMul: 0.03 });
+_orb('common', 'com_shell', '껍질 갑옷', { atkMul: 0.03 });
+_orb('common', 'com_treeleaf', '나뭇잎 방패', { hpMul: 0.04 });
+_orb('common', 'com_stone', '돌멩이 부적', { invulnAdd: 0.05 });
+_orb('common', 'com_chestnut', '밤송이 가시', { critAdd: 0.02 });
+_orb('common', 'com_acorn', '도토리 열매', { hpMul: 0.05 });
+_orb('common', 'com_pinecone', '솔방울 비늘', { defMul: 0.035 });
+_orb('common', 'com_mushroom', '버섯 포자', { healMul: 0.08 });
+_orb('common', 'com_clover', '네잎 클로버', { startHeal: 3 });
+_orb('common', 'com_ash', '잿가루', { burnRes: 0.2 });
+_orb('common', 'com_mist', '안개 장막', { spdMul: 0.04 });
+_orb('common', 'com_waterdrop', '물방울 이슬', { hpMul: 0.035 });
+_orb('common', 'com_sand', '모래 갑옷', { defMul: 0.04 });
+_orb('common', 'com_feather', '깃털 회피', { invulnAdd: 0.06 });
+_orb('common', 'com_seashell', '조개껍질', { krRes: 0.1 });
+_orb('common', 'com_coral', '산호 가지', { hpMul: 0.04, startHeal: 1 });
+_orb('common', 'com_glass', '유리 파편', { critAdd: 0.03 });
+_orb('common', 'com_compass', '나침반 바늘', { spdMul: 0.045 });
+_orb('common', 'com_lantern', '등불의 온기', { startHeal: 4 });
+_orb('common', 'com_raindrop', '빗방울', { regen: 1, spdMul: 0.01 });
+_orb('common', 'com_mud', '진흙 벽', { defMul: 0.045 });
+_orb('common', 'com_soot', '그을음 가루', { burnRes: 0.25 });
+_orb('common', 'com_thorn', '가시덩굴', { atkMul: 0.035 });
+_orb('common', 'com_echo', '메아리 울림', { invulnAdd: 0.07 });
+_orb('common', 'com_magnet', '자석 조각', { critAdd: 0.035 });
+_orb('common', 'com_paperboat', '종이배', { healMul: 0.1 });
+_orb('common', 'com_smoke', '연기 자락', { spdMul: 0.05 });
+_orb('common', 'com_wax', '촛농 방울', { burnRes: 0.3 });
+_orb('common', 'com_charcoal', '숯덩이', { atkMul: 0.04 });
+_orb('common', 'com_yarn', '털실 뭉치', { healMul: 0.12 });
+_orb('common', 'com_pineneedle', '솔잎 바늘', { krRes: 0.12 });
+_orb('common', 'com_tealeaf', '찻잎 향기', { regen: 2 });
+_orb('common', 'com_inkstone', '먹빛 잉크', { atkMul: 0.045 });
+_orb('common', 'com_moonbeam', '달빛 가루', { invulnAdd: 0.06, spdMul: 0.02 });
+_orb('common', 'com_sunbeam', '햇살 조각', { startHeal: 5 });
+_orb('common', 'com_sunset', '노을빛', { critAdd: 0.03, atkMul: 0.015 });
+_orb('common', 'com_firefly', '반딧불 빛', { firstTurnShield: 1 });
+_orb('common', 'com_seed', '풀씨의 생명', { regen: 1, hpMul: 0.02 });
+_orb('common', 'com_cloud', '구름 조각', { vs: { official: 0.06 } });
+_orb('common', 'com_pinwheel', '바람개비 바람', { vs: { au: 0.06 } });
+_orb('common', 'com_scale', '작은 비늘', { vs: { dragon: 0.06 } });
+_orb('common', 'com_chime', '풍경 소리', { vs: { special: 0.06 } });
+_orb('common', 'com_lucky', '행운부적', { critAdd: 0.04, healMul: 0.02 });
+_orb('common', 'com_guardcharm', '수호 부적', { lowHpDef: 0.08 });
 
 /* ======================= 레어 30종 (패시브 중심) ======================= */
-_orb('rare', 'rar_bluemoss', '푸른이끼 구슬', { hpMul: 0.08, regen: 1 });
-_orb('rare', 'rar_stardust', '별가루 구슬', { critAdd: 0.06, atkMul: 0.05 });
-_orb('rare', 'rar_frost', '서리 구슬', { burnRes: 0.35, defMul: 0.05 });
-_orb('rare', 'rar_lightning', '번개 구슬', { atkMul: 0.08, spdMul: 0.05 });
-_orb('rare', 'rar_blaze', '화염 구슬', { burnRes: 0.4, atkMul: 0.05 });
-_orb('rare', 'rar_wind', '바람 구슬', { spdMul: 0.08, invulnAdd: 0.05 });
-_orb('rare', 'rar_earth', '대지 구슬', { hpMul: 0.1, defMul: 0.04 });
-_orb('rare', 'rar_water', '물의 구슬', { hpMul: 0.07, healMul: 0.15 });
-_orb('rare', 'rar_shadow', '그림자 구슬', { krRes: 0.25, spdMul: 0.04 });
-_orb('rare', 'rar_light', '빛의 구슬', { startHeal: 8, healMul: 0.15 });
-_orb('rare', 'rar_iron', '강철 구슬', { defMul: 0.05, startShield: 1 });
-_orb('rare', 'rar_crystal', '결정 구슬', { hpMul: 0.06, lowHpDef: 0.12 });
-_orb('rare', 'rar_ember', '불씨 구슬', { burnRes: 0.3, startHeal: 5 });
-_orb('rare', 'rar_iceflower', '얼음꽃 구슬', { defMul: 0.06, invulnAdd: 0.06 });
-_orb('rare', 'rar_storm', '폭풍 구슬', { spdMul: 0.07, critAdd: 0.04 });
-_orb('rare', 'rar_moon', '달의 구슬', { krRes: 0.2, invulnAdd: 0.08 });
-_orb('rare', 'rar_sun', '태양 구슬', { atkMul: 0.07, startHeal: 4 });
-_orb('rare', 'rar_wood', '나무의 구슬', { regen: 2, hpMul: 0.05 });
-_orb('rare', 'rar_fang', '독니 구슬', { atkMul: 0.09, krRes: 0.1 });
-_orb('rare', 'rar_plate', '철갑 구슬', { defMul: 0.09, spdMul: 0.02 });
-_orb('rare', 'rar_silver', '은빛 구슬', { critAdd: 0.07 });
-_orb('rare', 'rar_gold', '황금 구슬', { healMul: 0.25, startHeal: 6 });
-_orb('rare', 'rar_rune', '룬 구슬', { vs: { official: 0.12 } });
-_orb('rare', 'rar_chaos', '혼돈 구슬', { vs: { au: 0.12 }, atkMul: 0.04 });
-_orb('rare', 'rar_dragonscale', '용의 비늘 구슬', { vs: { dragon: 0.12 }, defMul: 0.04 });
-_orb('rare', 'rar_nebula', '성운 구슬', { vs: { special: 0.12 }, spdMul: 0.04 });
-_orb('rare', 'rar_ward', '수호의 구슬', { firstTurnShield: 1, defMul: 0.04 });
-_orb('rare', 'rar_regen', '재생의 구슬', { regen: 3 });
-_orb('rare', 'rar_crit', '치명의 구슬', { critAdd: 0.05, atkMul: 0.05 });
-_orb('rare', 'rar_fortune', '행운의 구슬', { healMul: 0.2, critAdd: 0.03, startHeal: 4 });
+_orb('rare', 'rar_bluemoss', '푸른이끼', { hpMul: 0.08, regen: 1 });
+_orb('rare', 'rar_stardust', '별빛 가루', { critAdd: 0.06, atkMul: 0.05 });
+_orb('rare', 'rar_frost', '서리의 숨결', { burnRes: 0.35, defMul: 0.05 });
+_orb('rare', 'rar_lightning', '번개 줄기', { atkMul: 0.08, spdMul: 0.05 });
+_orb('rare', 'rar_blaze', '붉은 불꽃', { burnRes: 0.4, atkMul: 0.05 });
+_orb('rare', 'rar_wind', '바람의 깃', { spdMul: 0.08, invulnAdd: 0.05 });
+_orb('rare', 'rar_earth', '대지의 맥박', { hpMul: 0.1, defMul: 0.04 });
+_orb('rare', 'rar_water', '푸른 물결', { hpMul: 0.07, healMul: 0.15 });
+_orb('rare', 'rar_shadow', '그림자 장막', { krRes: 0.25, spdMul: 0.04 });
+_orb('rare', 'rar_light', '빛의 가호', { startHeal: 8, healMul: 0.15 });
+_orb('rare', 'rar_iron', '강철의 결', { defMul: 0.05, startShield: 1 });
+_orb('rare', 'rar_crystal', '결정의 핵', { hpMul: 0.06, lowHpDef: 0.12 });
+_orb('rare', 'rar_ember', '붉은 불씨', { burnRes: 0.3, startHeal: 5 });
+_orb('rare', 'rar_iceflower', '얼음꽃', { defMul: 0.06, invulnAdd: 0.06 });
+_orb('rare', 'rar_storm', '폭풍우 핵', { spdMul: 0.07, critAdd: 0.04 });
+_orb('rare', 'rar_moon', '달의 숨결', { krRes: 0.2, invulnAdd: 0.08 });
+_orb('rare', 'rar_sun', '태양의 불꽃', { atkMul: 0.07, startHeal: 4 });
+_orb('rare', 'rar_wood', '나무의 생명', { regen: 2, hpMul: 0.05 });
+_orb('rare', 'rar_fang', '독니', { atkMul: 0.09, krRes: 0.1 });
+_orb('rare', 'rar_plate', '철갑판', { defMul: 0.09, spdMul: 0.02 });
+_orb('rare', 'rar_silver', '은빛 가루', { critAdd: 0.07 });
+_orb('rare', 'rar_gold', '황금빛', { healMul: 0.25, startHeal: 6 });
+_orb('rare', 'rar_rune', '고대 룬', { vs: { official: 0.12 } });
+_orb('rare', 'rar_chaos', '혼돈의 돌', { vs: { au: 0.12 }, atkMul: 0.04 });
+_orb('rare', 'rar_dragonscale', '용의 비늘', { vs: { dragon: 0.12 }, defMul: 0.04 });
+_orb('rare', 'rar_nebula', '성운의 가루', { vs: { special: 0.12 }, spdMul: 0.04 });
+_orb('rare', 'rar_ward', '수호의 성역', { firstTurnShield: 1, defMul: 0.04 });
+_orb('rare', 'rar_regen', '재생의 샘', { regen: 3 });
+_orb('rare', 'rar_crit', '치명의 각인', { critAdd: 0.05, atkMul: 0.05 });
+_orb('rare', 'rar_fortune', '행운의 별', { healMul: 0.2, critAdd: 0.03, startHeal: 4 });
 
 /* ======================= 에픽 20종 (액티브 — 종류 전부 고유) ======================= */
 _orb('epic', 'ep_hourglass', '시간 감속의 모래시계', {},
@@ -1689,6 +1866,63 @@ function _orbRating(o) {
   return clamp(r, band[0], band[1]);
 }
 
+/* =====================================================================
+   v11.5.1 — 오브 표시 분류(ACTIVE / PASSIVE / TRIGGER) + 자동 발동 전환
+   · ACTIVE  : 직접 효과 — 보스 데미지·반사·정화·즉시 회복·패턴 정지 등
+   · PASSIVE : 간접 효과 — 상시 스탯·보호막·무적 시간·공격력/속도/치명타 보조
+   · TRIGGER : 조건 발동 — 전투 시작·턴 시작·저체력·피격·사망 등에서 자동 발동
+   · 수동 버튼형은 메가 가드 + 대표 4종(총 5종)만 유지하고,
+     나머지 기존 버튼형 오브는 조건부 자동 발동으로 전환한다.
+   ===================================================================== */
+const ORB_MANUAL_IDS = ['leg_mega_guard', 'ep_hourglass', 'ep_spear', 'ep_step', 'leg_zero'];
+const ORB_DIRECT_KINDS = {
+  strike: 1, strikeStop: 1, siphon: 1, reflect: 1, purify: 1, heal: 1, fullHeal: 1,
+  balance: 1, cleanse: 1, stop: 1, slow: 1, reviveGuard: 1
+};
+const ORB_AUTO_LABEL = {
+  battle_start: '전투 시작 시 자동 발동',
+  turn_start: '턴 시작 시 자동 발동',
+  low_hp: 'HP 40% 이하 시 자동 발동',
+  on_hit: '피격 시 자동 발동'
+};
+const ORB_AUTO_SHORT = {
+  battle_start: '전투 시작 자동', turn_start: '턴 시작 자동',
+  low_hp: '저체력 자동', on_hit: '피격 자동'
+};
+const ORB_CLASS_LABEL = { ACTIVE: '직접 효과', PASSIVE: '간접 효과', TRIGGER: '조건 발동' };
+function orbDirectEffect(e) {
+  if (!e) return false;
+  if (ORB_DIRECT_KINDS[e.kind]) return true;
+  return !!(e.bonus && orbDirectEffect(e.bonus));
+}
+function orbAutoTriggerFor(o) {
+  if (!o || !o.active || o.trigger) return null;
+  if (ORB_MANUAL_IDS.indexOf(o.id) >= 0) return null;
+  const k = o.active.kind;
+  if (k === 'shield' || k === 'reflect' || k === 'reviveGuard') return 'battle_start';
+  if (k === 'defUp' && !(o.active.turns > 0)) return 'battle_start';
+  if (k === 'overload') return 'battle_start';
+  if (k === 'heal' || k === 'fullHeal' || k === 'balance' || k === 'invuln' || k === 'defUp' || k === 'regen') return 'low_hp';
+  if (k === 'cleanse') return 'on_hit';
+  return 'turn_start';
+}
+function orbClassTag(o) {
+  if (!o) return 'PASSIVE';
+  if (o.trigger || o.auto) return 'TRIGGER';
+  if (o.active) return orbDirectEffect(o.active) ? 'ACTIVE' : 'PASSIVE';
+  const p = o.pass || {};
+  if (p.firstTurnShield || p.lowHpDef || p.regen || p.startShield || p.startHeal) return 'TRIGGER';
+  return 'PASSIVE';
+}
+function orbPassTriggerLabel(o) {
+  const p = (o && o.pass) || {};
+  if (p.startHeal || p.startShield) return '전투 시작 자동';
+  if (p.firstTurnShield) return '첫 적 턴 자동';
+  if (p.lowHpDef) return '저체력 시 자동';
+  if (p.regen) return '턴 시작 자동';
+  return '조건 발동';
+}
+
 /* ---- 문양(기본+장식) 자동 배정 — 150종 모두 서로 다른 조합 ---- */
 for (let i = 0; i < ORB_LIST.length; i++) {
   const o = ORB_LIST[i];
@@ -1700,6 +1934,9 @@ for (let i = 0; i < ORB_LIST.length; i++) {
   o.c1 = P.c1;
   o.c2 = P.c2;
   o.c3 = P.c3;
+  /* v11.5.1 — 수동 버튼형인지 자동 발동형인지 확정 */
+  o.auto = orbAutoTriggerFor(o);
+  o.manual = !!(o.active && !o.auto);
   /* 성능 별점 (v11.5) — 0.5★ ~ 6.0★ */
   o.rating = _orbRating(o);
 }
@@ -1765,11 +2002,14 @@ function orbActiveLines(a) {
 }
 function orbEffectLines(o) {
   const out = [];
+  const cls = orbClassTag(o);
   if (o.desc) out.push(o.desc);
   else {
+    if (cls === 'TRIGGER' && !o.active) out.push('【TRIGGER · ' + orbPassTriggerLabel(o) + '】');
     for (const l of orbPassLines(o)) out.push(l);
     if (o.active) {
-      out.push('【액티브 · ' + o.active.name + ' · 전투당 ' + o.active.charges + '회】');
+      if (o.auto) out.push('【TRIGGER · ' + o.active.name + ' · ' + (ORB_AUTO_LABEL[o.auto] || '자동 발동') + '】');
+      else out.push('【' + cls + ' · ' + o.active.name + ' · 전투당 ' + o.active.charges + '회 버튼】');
       for (const l of orbActiveLines(o.active)) out.push('· ' + l);
     }
   }
@@ -1780,7 +2020,7 @@ function orbEffectLines(o) {
 }
 
 /* =====================================================================
-   v11.4 — 파워 오브 시스템: 저장(localStorage) · 뽑기 · 출석 · 퀘스트 · 장착
+   v11.4 — 파워 오브 시스템: 저장(localStorage) · 제작 · 출석 · 퀘스트 · 장착
    ===================================================================== */
 const ORB_STORE_KEY = 'ut_orbs_v1';
 const ORB_WELCOME_TICKETS = 10;
@@ -1799,7 +2039,7 @@ const ORB_DAILY_QUESTS = [
 const ORB_CHALLENGE_QUESTS = [
   { id: 'c_hard', name: '하드코어 보스 클리어', target: 1, reward: 4 },
   { id: 'c_dragon', name: '드래곤 처치', target: 1, reward: 3 },
-  { id: 'c_10pull', name: '첫 10연차 뽑기', target: 1, reward: 3 },
+  { id: 'c_10pull', name: '첫 10개 제작', target: 1, reward: 3 },
   { id: 'c_legend', name: '레전더리 오브 발동', target: 1, reward: 3 },
   { id: 'c_clear10', name: '보스 누적 10회 클리어', target: 10, reward: 5 }
 ];
@@ -1818,14 +2058,14 @@ function orbDefaultState() {
     shards: {},         // { orbId: 중복 횟수 }  — 다음 업데이트 강화 재료용으로 조용히 누적
     equipped: [null, null],
     attendance: { last: '', streak: 0, cycles: 0 },
-    freeRareDraws: 0,   // 7일차 출석 보너스: 레어 이상 확정 무료 뽑기
+    freeRareDraws: 0,   // 7일차 출석 보너스: 레어 이상 확정 무료 제작
     quests: {
       date: '',
       daily: {}, dailyClaimed: {},
       challenge: {}, challengeClaimed: {},
       bossesToday: []
     },
-    lastResults: []     // 최근 소환 결과(최대 12개, 표시용)
+    lastResults: []     // 최근 제작 결과(최대 12개, 표시용)
   };
 }
 let orbStore = orbDefaultState();
@@ -2048,7 +2288,7 @@ function orbClaimableCount() {
   return orbClaimableQuests() + (orbAttInfo().canClaim ? 1 : 0);
 }
 
-/* --------------------------------------------------------- 뽑기(가챠) */
+/* --------------------------------------------------------- 제작(가챠) */
 function orbRollRarity(minRarity) {
   const order = ORB_RARITY_ORDER;
   const minIdx = minRarity ? Math.max(0, order.indexOf(minRarity)) : 0;
@@ -2096,7 +2336,7 @@ function orbGachaPull(count, opts) {
     if (r === 'epic' || r === 'legendary') hasEpicPlus = true;
     results.push(orbGrantResult(r));
   }
-  // 10연차: 에픽 이상 최소 1개 확정
+  // 10개 제작: 에픽 이상 최소 1개 확정
   if (count === 10 && !hasEpicPlus) {
     const r = orbRollRarity('epic');
     const last = results[9];
@@ -2105,7 +2345,7 @@ function orbGachaPull(count, opts) {
     if (st.owned[last.orbId] <= 0) delete st.owned[last.orbId];
     if (last.dupe) st.shards[last.orbId] = Math.max(0, (st.shards[last.orbId] || 1) - 1);
     st.pulls = Math.max(0, st.pulls - 1);
-    if (r === 'legendary') st.pity = 0;   // 10번째 뽑기가 레전더리로 바뀐 경우만 천장 초기화 (그 외엔 이미 카운트된 그대로)
+    if (r === 'legendary') st.pity = 0;   // 10번째 제작이 레전더리로 바뀐 경우만 천장 초기화 (그 외엔 이미 카운트된 그대로)
     results[9] = orbGrantResult(r);
     if (r === 'legendary') st.pity = 0;
   }
@@ -2118,7 +2358,7 @@ function orbGachaPull(count, opts) {
 }
 function orbPullRarePlus() {
   const st = orbStore;
-  if ((st.freeRareDraws || 0) <= 0) return { ok: false, err: '레어 이상 확정 뽑기권이 없어요.' };
+  if ((st.freeRareDraws || 0) <= 0) return { ok: false, err: '레어 이상 확정 제작권이 없어요.' };
   st.freeRareDraws -= 1;
   const r = orbRollRarity('rare');
   const res = orbGrantResult(r);
@@ -2171,8 +2411,8 @@ const ORB_DEBUG = {
   },
   addFreeRare(n) { orbStore.freeRareDraws = Math.max(0, (orbStore.freeRareDraws || 0) + (n == null ? 1 : n)); orbSave(); return orbStore.freeRareDraws; },
   stats() { return orbPassiveStats(); },
-  list() { return ORB_LIST.map(o => ({ id: o.id, name: o.name, rarity: o.rarity, sigil: o.sigil, accent: o.accent, active: o.active ? o.active.kind : null, trigger: o.trigger || null, pass: o.pass, rating: o.rating })); },
-  def(id) { const o = ORB_BY_ID[id]; if (!o) return null; return { id: o.id, name: o.name, rarity: o.rarity, pass: o.pass, active: o.active || null, trigger: o.trigger || null, desc: o.desc || null, lines: orbEffectLines(o), rating: o.rating }; },
+  list() { return ORB_LIST.map(o => ({ id: o.id, name: o.name, rarity: o.rarity, sigil: o.sigil, accent: o.accent, active: o.active ? o.active.kind : null, trigger: o.trigger || null, auto: o.auto || null, manual: !!o.manual, cls: orbClassTag(o), pass: o.pass, rating: o.rating })); },
+  def(id) { const o = ORB_BY_ID[id]; if (!o) return null; return { id: o.id, name: o.name, rarity: o.rarity, pass: o.pass, active: o.active || null, trigger: o.trigger || null, auto: o.auto || null, manual: !!o.manual, cls: orbClassTag(o), desc: o.desc || null, lines: orbEffectLines(o), rating: o.rating }; },
   resetAll() {
     try { localStorage.removeItem(ORB_STORE_KEY); } catch (e) { }
     orbStore = orbDefaultState();
@@ -2182,10 +2422,34 @@ const ORB_DEBUG = {
 };
 
 /* =====================================================================
-   v11.4 — 파워 오브 UI: 오브·뽑기 화면(장착/도감 · 뽑기 · 퀘스트/출석)
+   v11.4 — 파워 오브 UI: 오브·제작 화면(장착/도감 · 제작 · 퀘스트/출석)
    · 유리 구(球) 안에 고유 문양이 빛나는 Procedural 오브 아이콘
    · 등급 배경: 커먼 회색 / 레어 하늘색 / 에픽 붉은색 / 레전더리 파랑 그라데이션
    ===================================================================== */
+
+/* v11.5.1 — 원본 등급 배지 이미지 (첨부 사진에서 배지 영역만 크롭 · 바깥 배경 투명 WebP) */
+const ORB_BADGE_IMG = {
+  common: { w: 521, h: 97, src: 'data:image/webp;base64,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', img: null },
+  rare: { w: 534, h: 101, src: 'data:image/webp;base64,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', img: null },
+  epic: { w: 496, h: 94, src: 'data:image/webp;base64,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', img: null },
+  legendary: { w: 480, h: 91, src: 'data:image/webp;base64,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', img: null },
+};
+for (const _bk in ORB_BADGE_IMG) {
+  const _b = ORB_BADGE_IMG[_bk];
+  _b.img = new Image();
+  _b.img.decoding = 'async';
+  _b.img.src = _b.src;
+}
+
+/* v11.5.1 — 제작 컷신 타임라인 (스킵 없음 · 약 2.6~3.8초) */
+const GACHA_T = { fall: 0.55, charge: 0.60, impact: 2.18, reveal: 2.58, stagger: 0.10, flip: 0.18 };
+function gachaRevealAt(i) { return GACHA_T.reveal + i * GACHA_T.stagger; }
+function gachaAllShownAt(n) { return GACHA_T.reveal + Math.max(0, n - 1) * GACHA_T.stagger + GACHA_T.flip + 0.08; }
+function gachaTopRarity(results) {
+  let topR = 'common';
+  for (const r of results) if (ORB_RARITY_ORDER.indexOf(r.rarity) > ORB_RARITY_ORDER.indexOf(topR)) topR = r.rarity;
+  return topR;
+}
 
 /* ================================================================
    1) 오브 아이콘 — 유리/크리스탈 구 + 내부 문양 + 반사광
@@ -2654,43 +2918,115 @@ function drawOrbSilhouetteMini(cx, cy, r) {
    · legendary: 라벤더-핑크 → 스카이 블루 → 민트/아쿠아 오로라 + 다이아 반짝이 + 글로우 테두리
    ================================================================ */
 function orbTart(rarity) { return ORB_TART[rarity] || ORB_TART.common; }
+/* ================================================================
+   v11.5.1 — 오브 카드 배경 최적화
+   · 정적 레이어(외곽/내부 프레임/중앙 패널/유리 광택)는 등급·크기별
+     오프스크린 캔버스(2x)에 한 번만 렌더해 두고 drawImage 로 재사용한다.
+   · 무지개 빛줄기·반짝이·대각선 광택·외곽선만 매 프레임 가볍게 얹는다.
+   · 색상 팔레트·형태·애니메이션 타이밍은 기존 v11.5 와 그대로 같다.
+   ================================================================ */
+const ORB_BG_CACHE = {};
+const ORB_BG_S = 2;
+let ORB_GLOW_SPRITE = null;
+function _orbRR(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+function _orbBgLayer(w, h, rarity, r) {
+  const key = rarity + '|' + w.toFixed(2) + '|' + h.toFixed(2) + '|' + r.toFixed(2);
+  if (ORB_BG_CACHE[key]) return ORB_BG_CACHE[key];
+  const c = document.createElement('canvas');
+  c.width = Math.max(2, Math.ceil(w * ORB_BG_S));
+  c.height = Math.max(2, Math.ceil(h * ORB_BG_S));
+  const g = c.getContext('2d');
+  g.setTransform(ORB_BG_S, 0, 0, ORB_BG_S, 0, 0);
+  const T = orbTart(rarity);
+  const m = Math.min(w, h);
+  // 1) 밝은 외곽 프레임
+  _orbRR(g, 0, 0, w, h, r);
+  const og = g.createLinearGradient(0, h * 0.1, w * 0.35, h);
+  og.addColorStop(0, T.outerTop); og.addColorStop(1, T.outerBot);
+  g.fillStyle = og; g.fill();
+  // 2) 안쪽 프레임 (등급 베벨)
+  const b1 = Math.max(2.6, m * 0.055);
+  _orbRR(g, b1, b1, w - b1 * 2, h - b1 * 2, Math.max(1, r - b1 * 0.55));
+  const ig = g.createLinearGradient(0, 0, 0, h);
+  for (let i = 0; i < T.innerStops.length; i++) ig.addColorStop(T.innerStops[i][0], T.innerStops[i][1]);
+  g.fillStyle = ig; g.fill();
+  g.strokeStyle = T.innerEdge; g.lineWidth = Math.max(0.8, m * 0.011); g.stroke();
+  // 3) 중앙 패널
+  const b2 = b1 + Math.max(2.2, m * 0.036);
+  const cr = Math.max(1, r - b2 * 0.72);
+  _orbRR(g, b2, b2, w - b2 * 2, h - b2 * 2, cr);
+  const cg = g.createLinearGradient(0, 0, 0, h);
+  for (let i = 0; i < T.centerStops.length; i++) cg.addColorStop(T.centerStops[i][0], T.centerStops[i][1]);
+  g.fillStyle = cg; g.fill();
+  g.strokeStyle = T.centerEdge; g.lineWidth = Math.max(0.7, m * 0.009); g.stroke();
+  // 4) 패널 내부 — 왼쪽 위 매끈한 유리 광택 (정적)
+  g.save();
+  _orbRR(g, b2, b2, w - b2 * 2, h - b2 * 2, cr); g.clip();
+  const sx = b2 + w * 0.05, sy = b2 + h * 0.03;
+  const glow = g.createRadialGradient(sx, sy, m * 0.02, sx, sy, m * 0.56);
+  glow.addColorStop(0, T.sheen); glow.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = glow; g.fillRect(b2, b2, w * 0.72, h * 0.72);
+  g.restore();
+  // 5) 쿠킹덤 특유의 또렷한 다크 아웃라인 — 정적이므로 캐시 레이어에 함께 굽는다
+  _orbRR(g, 0.9, 0.9, w - 1.8, h - 1.8, Math.max(0, r - 0.9));
+  g.strokeStyle = T.line; g.lineWidth = 1.8; g.stroke();
+  if (rarity === 'legendary') {
+    _orbRR(g, 2.4, 2.4, w - 4.8, h - 4.8, Math.max(1, r - 2.4));
+    g.strokeStyle = 'rgba(255,255,255,0.88)'; g.lineWidth = 1.5; g.stroke();
+  }
+  ORB_BG_CACHE[key] = c;
+  return c;
+}
+const ORB_DIM_CACHE = {};
+function _orbDimLayer(w, h, r) {
+  const key = w.toFixed(2) + '|' + h.toFixed(2) + '|' + r.toFixed(2);
+  if (ORB_DIM_CACHE[key]) return ORB_DIM_CACHE[key];
+  const c = document.createElement('canvas');
+  c.width = Math.max(2, Math.ceil(w * ORB_BG_S)); c.height = Math.max(2, Math.ceil(h * ORB_BG_S));
+  const g = c.getContext('2d'); g.setTransform(ORB_BG_S, 0, 0, ORB_BG_S, 0, 0);
+  _orbRR(g, 0, 0, w, h, r); g.fillStyle = 'rgba(18,20,30,0.56)'; g.fill();
+  ORB_DIM_CACHE[key] = c; return c;
+}
+function _orbGlowSprite() {
+  if (ORB_GLOW_SPRITE) return ORB_GLOW_SPRITE;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  const gg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gg.addColorStop(0, 'rgba(255,255,255,0.85)'); gg.addColorStop(0.5, 'rgba(190,255,236,0.35)'); gg.addColorStop(1, 'rgba(190,255,236,0)');
+  g.fillStyle = gg; g.beginPath(); g.arc(32, 32, 32, 0, TAU); g.fill();
+  return ORB_GLOW_SPRITE = c;
+}
 function orbCardBg(x, y, w, h, rarity, rad, dim) {
   const r = rad == null ? 9 : rad;
   const T = orbTart(rarity);
   const t = G.t;
   const m = Math.min(w, h);
-  ctx.save();
-  // 1) 밝은 외곽 프레임
-  roundRect(x, y, w, h, r);
-  const og = ctx.createLinearGradient(x, y + h * 0.1, x + w * 0.35, y + h);
-  og.addColorStop(0, T.outerTop); og.addColorStop(1, T.outerBot);
-  ctx.fillStyle = og; ctx.fill();
-  // 2) 안쪽 프레임 (등급 베벨)
   const b1 = Math.max(2.6, m * 0.055);
-  roundRect(x + b1, y + b1, w - b1 * 2, h - b1 * 2, Math.max(1, r - b1 * 0.55));
-  const ig = ctx.createLinearGradient(x, y, x, y + h);
-  for (let i = 0; i < T.innerStops.length; i++) ig.addColorStop(T.innerStops[i][0], T.innerStops[i][1]);
-  ctx.fillStyle = ig; ctx.fill();
-  ctx.strokeStyle = T.innerEdge; ctx.lineWidth = Math.max(0.8, m * 0.011);
-  ctx.stroke();
-  // 3) 중앙 패널
   const b2 = b1 + Math.max(2.2, m * 0.036);
   const cr = Math.max(1, r - b2 * 0.72);
-  roundRect(x + b2, y + b2, w - b2 * 2, h - b2 * 2, cr);
-  const cg = ctx.createLinearGradient(x, y, x, y + h);
-  for (let i = 0; i < T.centerStops.length; i++) cg.addColorStop(T.centerStops[i][0], T.centerStops[i][1]);
-  ctx.fillStyle = cg; ctx.fill();
-  ctx.strokeStyle = T.centerEdge; ctx.lineWidth = Math.max(0.7, m * 0.009);
-  ctx.stroke();
-  // 4) 패널 내부 장식
+  const layer = _orbBgLayer(w, h, rarity, r);
   ctx.save();
-  roundRect(x + b2, y + b2, w - b2 * 2, h - b2 * 2, cr);
-  ctx.clip();
-  // 왼쪽 위 매끈한 유리 광택
-  const sx = x + b2 + w * 0.05, sy = y + b2 + h * 0.03;
-  const glow = ctx.createRadialGradient(sx, sy, m * 0.02, sx, sy, m * 0.56);
-  glow.addColorStop(0, T.sheen); glow.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = glow; ctx.fillRect(x + b2, y + b2, w * 0.72, h * 0.72);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
+  ctx.drawImage(layer, x, y, w, h);
+
+  // 4) 패널 내부 동적 장식 (오로라 빛줄기 · 반짝이)
+  ctx.save();
+  ctx.beginPath();
+  const b2x = x + b2, b2y = y + b2, b2w = w - b2 * 2, b2h = h - b2 * 2;
+  ctx.moveTo(b2x + cr, b2y);
+  ctx.arcTo(b2x + b2w, b2y, b2x + b2w, b2y + b2h, cr);
+  ctx.arcTo(b2x + b2w, b2y + b2h, b2x, b2y + b2h, cr);
+  ctx.arcTo(b2x, b2y + b2h, b2x, b2y, cr);
+  ctx.arcTo(b2x, b2y, b2x + b2w, b2y, cr);
+  ctx.closePath(); ctx.clip();
   if (rarity === 'legendary') {
     // 오로라 사선 빛줄기
     for (let i = 0; i < 4; i++) {
@@ -2699,20 +3035,21 @@ function orbCardBg(x, y, w, h, rarity, rad, dim) {
       ctx.globalAlpha = 0.16 + 0.10 * Math.abs(Math.sin(t * 1.5 + i * 2.1));
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.moveTo(bx, y + b2); ctx.lineTo(bx + w * 0.10, y + b2);
-      ctx.lineTo(bx - w * 0.11, y + h); ctx.lineTo(bx - w * 0.21, y + h);
+      ctx.moveTo(bx, b2y); ctx.lineTo(bx + w * 0.10, b2y);
+      ctx.lineTo(bx - w * 0.11, b2y + b2h); ctx.lineTo(bx - w * 0.21, b2y + b2h);
       ctx.closePath(); ctx.fill();
       ctx.restore();
     }
-    // 화이트/민트 다이아 반짝이
+    // 화이트/민트 다이아 반짝이 (글로우 스프라이트 재사용)
     const sp = [[0.16, 0.24, 0.050], [0.82, 0.16, 0.046], [0.88, 0.66, 0.056], [0.24, 0.80, 0.046], [0.60, 0.46, 0.030], [0.44, 0.12, 0.026]];
+    const gs = _orbGlowSprite();
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
     for (let i = 0; i < sp.length; i++) {
       const px = x + w * sp[i][0], py = y + h * sp[i][1], sr = m * sp[i][2];
       const a = 0.5 + 0.45 * Math.abs(Math.sin(t * 2.0 + i * 1.6));
       ctx.save(); ctx.globalAlpha = a;
-      const gg = ctx.createRadialGradient(px, py, 0, px, py, sr * 1.9);
-      gg.addColorStop(0, 'rgba(255,255,255,0.85)'); gg.addColorStop(0.5, 'rgba(190,255,236,0.35)'); gg.addColorStop(1, 'rgba(190,255,236,0)');
-      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(px, py, sr * 1.9, 0, TAU); ctx.fill();
+      const gd = sr * 3.8;
+      ctx.drawImage(gs, px - gd / 2, py - gd / 2, gd, gd);
       ctx.fillStyle = i % 2 ? '#ffffff' : '#d8fff0';
       ctx.beginPath(); ctx.moveTo(px, py - sr); ctx.lineTo(px + sr * 0.6, py); ctx.lineTo(px, py + sr); ctx.lineTo(px - sr * 0.6, py); ctx.closePath(); ctx.fill();
       ctx.restore();
@@ -2729,27 +3066,24 @@ function orbCardBg(x, y, w, h, rarity, rad, dim) {
     }
   }
   ctx.restore();
-  // 5) 지나가는 대각선 광택
+
+  // 5) 지나가는 대각선 광택 — 외곽선(1.8px)은 건드리지 않도록 안쪽으로 클립
   ctx.save();
-  roundRect(x, y, w, h, r); ctx.clip();
+  const ins = 1.8, ir = Math.max(0.1, r - ins);
+  const ix = x + ins, iy = y + ins, iw = w - ins * 2, ih = h - ins * 2;
+  ctx.beginPath();
+  ctx.moveTo(ix + ir, iy); ctx.arcTo(ix + iw, iy, ix + iw, iy + ih, ir); ctx.arcTo(ix + iw, iy + ih, ix, iy + ih, ir);
+  ctx.arcTo(ix, iy + ih, ix, iy, ir); ctx.arcTo(ix, iy, ix + iw, iy, ir); ctx.closePath(); ctx.clip();
   ctx.globalAlpha = rarity === 'legendary' ? 0.30 : 0.22;
   const shx = x + ((t * 26 + (def0Hash(rarity) % 90)) % (w + 120)) - 60;
   ctx.fillStyle = '#ffffff';
   ctx.beginPath(); ctx.moveTo(shx, y - 4); ctx.lineTo(shx + 15, y - 4); ctx.lineTo(shx - 15, y + h + 4); ctx.lineTo(shx - 30, y + h + 4); ctx.closePath(); ctx.fill();
   ctx.restore();
-  // 6) 쿠킹덤 특유의 또렷한 다크 아웃라인
-  ctx.save();
-  roundRect(x + 0.9, y + 0.9, w - 1.8, h - 1.8, Math.max(0, r - 0.9));
-  ctx.strokeStyle = T.line; ctx.lineWidth = 1.8; ctx.stroke();
-  if (rarity === 'legendary') {
-    roundRect(x + 2.4, y + 2.4, w - 4.8, h - 4.8, Math.max(1, r - 2.4));
-    ctx.strokeStyle = 'rgba(255,255,255,0.88)'; ctx.lineWidth = 1.5; ctx.stroke();
-  }
-  ctx.restore();
-  // 7) 미보유 — 어둡고 채도 낮게
+
+  // 6) 미보유 — 어둡고 채도 낮게 (캐시된 딤 레이어)
   if (dim) {
-    roundRect(x, y, w, h, r);
-    ctx.fillStyle = 'rgba(18,20,30,0.56)'; ctx.fill();
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
+    ctx.drawImage(_orbDimLayer(w, h, r), x, y, w, h);
   }
   ctx.restore();
 }
@@ -2759,7 +3093,7 @@ function def0Hash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31
    v11.5 — 오브 카드 부품: 타입 캡슐 · 육각 리본 배지 · 성능 별점
    ================================================================ */
 function orbTypeTag(def) {
-  return def.active ? 'ACTIVE' : def.trigger ? 'TRIGGER' : 'PASSIVE';
+  return orbClassTag(def);
 }
 /* 우상단 타입 캡슐 (xRight = 오른쪽 끝, yTop = 위쪽) */
 function drawOrbTypeTag(xRight, yTop, h, type) {
@@ -2778,9 +3112,28 @@ function drawOrbTypeTag(xRight, yTop, h, type) {
   ctx.restore();
   return w;
 }
-/* 쿠킹덤풍 양끝 뾰족 육각 리본 배지  ⟨ LEGENDARY ⟩  */
+/* v11.5.1 — 등급 배지: 원본 사진에서 잘라낸 투명 WebP 이미지를 비율 그대로 선명하게 그린다. */
 function drawOrbHexBadge(cx, cy, h, rarity, opts) {
   opts = opts || {};
+  const alpha = opts.alpha == null ? 1 : opts.alpha;
+  const B = ORB_BADGE_IMG[rarity];
+  if (B && B.img && B.img.complete && B.img.naturalWidth > 0) {
+    const aspect = B.img.naturalWidth / B.img.naturalHeight;
+    let drawH = h;
+    let drawW = drawH * aspect;
+    const maxW = opts.maxW || 9999;
+    if (drawW > maxW) { drawW = maxW; drawH = drawW / aspect; }
+    const x0 = opts.align === 'left' ? cx : cx - drawW / 2;
+    const y0 = cy - drawH / 2;
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(B.img, x0, y0, drawW, drawH);
+    ctx.restore();
+    return drawW;
+  }
+  /* 로드 전 폴백 — 기존 Canvas 배지 */
   const T = orbTart(rarity);
   const R0 = ORB_RARITY[rarity] || ORB_RARITY.common;
   const en = opts.label || R0.en;
@@ -2797,7 +3150,6 @@ function drawOrbHexBadge(cx, cy, h, rarity, opts) {
   const x0 = opts.align === 'left' ? cx : cx - bw / 2;
   const x1 = x0 + bw, xc = x0 + bw / 2;
   const tip = h * 0.44, hh = h / 2;
-  const alpha = opts.alpha == null ? 1 : opts.alpha;
   ctx.save();
   ctx.globalAlpha *= alpha;
   const hexPath = (inset) => {
@@ -2859,41 +3211,61 @@ function orbStarPath(g, cx, cy, r) {
   g.closePath();
 }
 function orbStarsWidth(r, gap) { return (r * 2 + gap) * 6 - gap; }
-function drawOrbStars(cx, cy, r, rating, opts) {
-  opts = opts || {};
-  const gap = opts.gap == null ? r * 0.42 : opts.gap;
-  const step = r * 2 + gap;
-  const total = step * 6 - gap;
-  const x0 = opts.align === 'left' ? cx : cx - total / 2;
-  ctx.save();
-  if (opts.alpha != null) ctx.globalAlpha *= opts.alpha;
+/* v11.5.1 — 별점 스프라이트 캐시: 카드마다 6개 별을 매 프레임 다시 그리지 않고 한 번 렌더해 재사용 */
+const ORB_STAR_CACHE = {};
+const ORB_STAR_S = 2;
+function _orbStarsCanvas(rating, r, gap) {
+  const rr = Math.round(clamp(rating || 0, 0, 6) * 2) / 2;
+  const key = rr.toFixed(1) + '|' + r.toFixed(3) + '|' + gap.toFixed(3);
+  if (ORB_STAR_CACHE[key]) return ORB_STAR_CACHE[key];
+  const pad = Math.max(1.5, r * 0.34);
+  const step = r * 2 + gap, total = step * 6 - gap;
+  const Wl = total + pad * 2, Hl = r * 2 + pad * 2;
+  const c = document.createElement('canvas');
+  c.width = Math.max(2, Math.ceil(Wl * ORB_STAR_S));
+  c.height = Math.max(2, Math.ceil(Hl * ORB_STAR_S));
+  const g = c.getContext('2d');
+  g.setTransform(ORB_STAR_S, 0, 0, ORB_STAR_S, 0, 0);
+  g.translate(pad, pad + r);
   for (let i = 0; i < 6; i++) {
-    const sx = x0 + i * step + r;
-    const frac = clamp((rating || 0) - i, 0, 1);
+    const sx = i * step + r;
+    const frac = clamp(rr - i, 0, 1);
     const lw = Math.max(0.8, r * 0.20);
     // 빈 별
-    orbStarPath(ctx, sx, cy, r);
-    ctx.fillStyle = 'rgba(255,255,255,0.34)'; ctx.fill();
-    ctx.strokeStyle = 'rgba(72,62,46,0.66)'; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke();
+    orbStarPath(g, sx, 0, r);
+    g.fillStyle = 'rgba(255,255,255,0.34)'; g.fill();
+    g.strokeStyle = 'rgba(72,62,46,0.66)'; g.lineWidth = lw; g.lineJoin = 'round'; g.stroke();
     if (frac > 0) {
-      ctx.save();
-      if (frac < 1) {
-        ctx.beginPath(); ctx.rect(sx - r * 1.15, cy - r * 1.25, r * 1.15, r * 2.5); ctx.clip();
-      }
-      orbStarPath(ctx, sx, cy, r);
-      const sg = ctx.createLinearGradient(sx, cy - r, sx, cy + r);
+      g.save();
+      if (frac < 1) { g.beginPath(); g.rect(sx - r * 1.15, -r * 1.25, r * 1.15, r * 2.5); g.clip(); }
+      orbStarPath(g, sx, 0, r);
+      const sg = g.createLinearGradient(sx, -r, sx, r);
       sg.addColorStop(0, '#fff8be'); sg.addColorStop(0.45, '#ffd23e'); sg.addColorStop(1, '#f2980f');
-      ctx.fillStyle = sg; ctx.fill();
-      ctx.strokeStyle = '#7a4c00'; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      ctx.beginPath(); ctx.ellipse(sx - r * 0.26, cy - r * 0.34, r * 0.22, r * 0.11, -0.5, 0, TAU); ctx.fill();
-      ctx.restore();
+      g.fillStyle = sg; g.fill();
+      g.strokeStyle = '#7a4c00'; g.lineWidth = lw; g.lineJoin = 'round'; g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.75)';
+      g.beginPath(); g.ellipse(sx - r * 0.26, -r * 0.34, r * 0.22, r * 0.11, -0.5, 0, TAU); g.fill();
+      g.restore();
       if (frac < 1) {
-        orbStarPath(ctx, sx, cy, r);
-        ctx.strokeStyle = '#7a4c00'; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke();
+        orbStarPath(g, sx, 0, r);
+        g.strokeStyle = '#7a4c00'; g.lineWidth = lw; g.lineJoin = 'round'; g.stroke();
       }
     }
   }
+  ORB_STAR_CACHE[key] = c;
+  return c;
+}
+function drawOrbStars(cx, cy, r, rating, opts) {
+  opts = opts || {};
+  const gap = opts.gap == null ? r * 0.42 : opts.gap;
+  const total = orbStarsWidth(r, gap);
+  const x0 = opts.align === 'left' ? cx : cx - total / 2;
+  const pad = Math.max(1.5, r * 0.34);
+  const c = _orbStarsCanvas(rating, r, gap);
+  ctx.save();
+  if (opts.alpha != null) ctx.globalAlpha *= opts.alpha;
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
+  ctx.drawImage(c, x0 - pad, cy - r - pad, total + pad * 2, r * 2 + pad * 2);
   ctx.restore();
   return total;
 }
@@ -2920,7 +3292,7 @@ function drawTicketIcon(cx, cy, s, col) {
 
 const ORB_TABS = [
   { key: 'equip', label: '장착 / 도감' },
-  { key: 'gacha', label: '뽑기' },
+  { key: 'gacha', label: '제작' },
   { key: 'quest', label: '퀘스트 / 출석' }
 ];
 /* 도감 정렬 — 레전더리 → 에픽 → 레어 → 커먼 (등급 배경색이 한눈에 보이게) */
@@ -2934,6 +3306,7 @@ function openOrbs(tab) {
   G.scene = 'orbs';
   G.orbTab = tab || 'equip';
   G.orbScroll = 0;
+  G.orbMomentum = 0;
   G.orbDetail = null;
   G.orbToast = null;
   G.gacha = { active: false, t: 0, results: [], count: 0 };
@@ -2941,7 +3314,11 @@ function openOrbs(tab) {
   if (G.sound) AU.sfx('select');
 }
 function orbBack() {
-  if (G.gacha.active) { orbGachaClose(); return; }
+  if (G.gacha.active) {
+    /* v11.5.1 — 컷신·카드 공개 중에는 뒤로가기로도 건너뛰지 않는다. 전부 공개된 뒤에만 닫힘 */
+    if (G.gacha.t >= gachaAllShownAt(G.gacha.results.length)) { orbGachaClose(); if (typeof AU !== 'undefined' && AU.gachaConfirm) AU.gachaConfirm(); }
+    return;
+  }
   if (G.orbDetail) { G.orbDetail = null; return; }
   toTitle();
   if (G.sound) AU.sfx('cancel');
@@ -2950,6 +3327,7 @@ function orbSetTab(tab) {
   if (tab !== 'equip' && tab !== 'gacha' && tab !== 'quest') return;
   G.orbTab = tab;
   G.orbScroll = 0;
+  G.orbMomentum = 0;
   G.orbDetail = null;
   if (G.sound) AU.sfx('select');
 }
@@ -2959,21 +3337,35 @@ function orbToast(text) {
 function orbGachaClose() {
   G.gacha = { active: false, t: 0, results: [], count: 0 };
   G.orbScroll = 0;
+  G.orbMomentum = 0;
+  if (typeof AU !== 'undefined' && AU.gachaStop) AU.gachaStop();
   if (G.sound) AU.sfx('select');
+}
+function orbBeginGachaCutscene(res) {
+  G.gacha = { active: true, t: 0, results: res.results, count: res.results.length };
+  G.orbMomentum = 0;
+  const topR = gachaTopRarity(res.results);
+  const revealTimes = [], revealRarities = [];
+  for (let i = 0; i < res.results.length; i++) {
+    revealTimes.push(gachaRevealAt(i));
+    revealRarities.push(res.results[i].rarity);
+  }
+  /* v11.5.1 — 게임 사운드 ON/OFF와 무관하게 제작 연출음은 항상 재생된다 */
+  if (typeof AU !== 'undefined' && AU.gachaStart) {
+    AU.gachaUnlock();
+    AU.gachaStart(topR, { impactT: GACHA_T.impact, revealTimes: revealTimes, revealRarities: revealRarities });
+  }
+  return res;
 }
 function orbStartGachaPull(count, opts) {
   const res = orbGachaPull(count, opts);
   if (!res.ok) { orbToast(res.err); if (G.sound) AU.sfx('cancel'); return res; }
-  G.gacha = { active: true, t: 0, results: res.results, count: res.results.length };
-  if (G.sound) AU.sfx('select');
-  return res;
+  return orbBeginGachaCutscene(res);
 }
 function orbStartRarePlus() {
   const res = orbPullRarePlus();
   if (!res.ok) { orbToast(res.err); if (G.sound) AU.sfx('cancel'); return res; }
-  G.gacha = { active: true, t: 0, results: res.results, count: res.results.length };
-  if (G.sound) AU.sfx('select');
-  return res;
+  return orbBeginGachaCutscene(res);
 }
 function orbFilteredList() {
   let list = ORB_LIST_SORTED;
@@ -2986,6 +3378,11 @@ function orbFilterCounts() {
   for (const o of ORB_LIST) c[o.rarity]++;
   return c;
 }
+const ORB_QUEST_TOTAL_H = 551;
+function orbQuestTop() {
+  /* drawOrbQuestTab의 noteY 계산과 동일 — 무료 확정 제작 안내가 있으면 6px 아래로 */
+  return ORB_QUEST_AREA.top + ((orbStore.freeRareDraws || 0) > 0 ? 6 : 0);
+}
 function orbScrollMax() {
   if (G.orbTab === 'equip') {
     const n = orbFilteredList().length;
@@ -2994,21 +3391,34 @@ function orbScrollMax() {
     return Math.max(0, totalH - (ORB_GRID.bot - ORB_GRID.top) + 10);
   }
   if (G.orbTab === 'quest') {
-    const totalH = 549;
-    return Math.max(0, totalH - (ORB_QUEST_AREA.bot - ORB_QUEST_AREA.top));
+    return Math.max(0, ORB_QUEST_TOTAL_H - (ORB_QUEST_AREA.bot - orbQuestTop()));
   }
   return 0;
 }
 function gachaRevealedCount() {
   const G0 = G.gacha;
   if (!G0.active) return 0;
-  if (G0.t < 1.05) return 0;
-  return Math.min(G0.results.length, Math.floor((G0.t - 1.05) / 0.085) + 1);
+  if (G0.t < GACHA_T.reveal) return 0;
+  return Math.min(G0.results.length, Math.floor((G0.t - GACHA_T.reveal) / GACHA_T.stagger + 1e-6) + 1);
 }
 function updateOrbsScreen(dt) {
   if (G.orbToast) { G.orbToast.t += dt; if (G.orbToast.t > G.orbToast.dur) G.orbToast = null; }
   if (G.gacha.active) G.gacha.t += dt;
   const maxS = orbScrollMax();
+  const canScroll = !G.gacha.active && !G.orbDetail && G.orbTab !== 'gacha';
+  if (!G.orbDrag && canScroll && G.orbMomentum) {
+    const v = G.orbMomentum;
+    let ns = (G.orbScroll || 0) + v * dt;
+    if (ns <= 0) { ns = 0; G.orbMomentum = 0; }
+    else if (ns >= maxS) { ns = maxS; G.orbMomentum = 0; }
+    else {
+      G.orbMomentum = v * Math.exp(-4.2 * dt);
+      if (Math.abs(G.orbMomentum) < 12) G.orbMomentum = 0;
+    }
+    G.orbScroll = ns;
+  } else if (!canScroll || G.orbDrag) {
+    G.orbMomentum = 0;
+  }
   G.orbScroll = clamp(G.orbScroll || 0, 0, maxS);
 }
 
@@ -3026,7 +3436,7 @@ function drawOrbHeader() {
   txt('← 타이틀', 42, 17, 9.6, '#ffffff', { align: 'center', kfont: true });
   uiRect('orb_back', 10, 8, 64, 28);
   // 제목
-  txt('🔮 오브 · 뽑기', W / 2 + 10, 13, 12.5, '#ffffff', { align: 'center', kfont: true });
+  txt('🔮 오브 · 제작', W / 2 + 10, 13, 12.5, '#ffffff', { align: 'center', kfont: true });
   // 티켓
   const tx = W - 100, ty = 8, tw = 90, th = 28;
   roundRect(tx, ty, tw, th, 14);
@@ -3079,7 +3489,8 @@ function drawOrbHeader() {
 function orbEffectShort(def) {
   if (def.active) {
     const al = orbActiveLines(def.active);
-    return al.join(' / ');
+    const pre = def.auto ? ((ORB_AUTO_SHORT && ORB_AUTO_SHORT[def.auto]) || '자동 발동') + ' · ' : '';
+    return pre + al.join(' / ');
   }
   if (def.trigger === 'time_shard') return '사망 시 이번 턴 스킵 + HP 1 부활';
   if (def.trigger === 'rage') return 'HP 15% 미만 시 격분 (방어+10%·공격+5%·속도+25%)';
@@ -3117,7 +3528,7 @@ function drawOrbSlotCard(slot, x, y, w, h) {
   if (measure(def.name, ns, true) > avail) ns = Math.max(6.8, ns * avail / measure(def.name, ns, true));
   txt(def.name, tx, y + 5, ns, '#1d2028', { kfont: true });
   // 육각 등급 배지
-  drawOrbHexBadge(tx, y + 24, 14, def.rarity, { align: 'left', maxW: avail - 42 });
+  drawOrbHexBadge(tx, y + 24, 14, def.rarity, { align: 'left', maxW: avail });
   // 성능 별점 + 숫자
   const sr = 4.3, sgap = 1.5;
   drawOrbStars(tx + sr, y + 39.5, sr, def.rating || 0, { align: 'left', gap: sgap });
@@ -3146,6 +3557,11 @@ function drawOrbSlotCard(slot, x, y, w, h) {
   uiRect('orb_slot_' + slot, x, y, w, h);
   uiRect('orb_unequip_' + slot, ux, uy, uw, uh);
 }
+function orbCardHitRect(id, x, y, w, h) {
+  /* 스크롤 뷰포트 안에 실제로 보이는 부분만 탭 영역으로 등록 — 헤더·필터를 가리는 유령 카드 탭 방지 */
+  const y0 = Math.max(y, ORB_GRID.top), y1 = Math.min(y + h, ORB_GRID.bot);
+  if (y1 > y0 + 0.01) uiRect(id, x, y0, w, y1 - y0);
+}
 function drawOrbCard(idx, x, y, w, h, def) {
   const owned = orbOwned(def.id);
   const n = orbStore.owned[def.id] || 0;
@@ -3158,7 +3574,7 @@ function drawOrbCard(idx, x, y, w, h, def) {
     txt('???', x + w / 2, y + 71, 9.4, 'rgba(255,255,255,0.94)', { align: 'center', kfont: true });
     drawOrbHexBadge(x + w / 2, y + 95, 17.5, def.rarity, { label: '???', alpha: 0.85, maxW: w - 16 });
     txt('미보유', x + w / 2, y + 113, 8.2, 'rgba(255,255,255,0.84)', { align: 'center', kfont: true });
-    uiRect('orb_card_' + def.id, x, y, w, h);
+    orbCardHitRect('orb_card_' + def.id, x, y, w, h);
     return;
   }
   // v11.5 — 쿠킹덤 타르트 카드 (손그림 레이아웃)
@@ -3187,7 +3603,7 @@ function drawOrbCard(idx, x, y, w, h, def) {
   drawOrbHexBadge(x + w / 2, y + 96, 17.5, def.rarity, { maxW: w - 10 });
   // 성능 별점 0.5★ ~ 6.0★ (6개 별)
   drawOrbStars(x + w / 2, y + 117, 5.0, def.rating || 0, { gap: 1.7 });
-  uiRect('orb_card_' + def.id, x, y, w, h);
+  orbCardHitRect('orb_card_' + def.id, x, y, w, h);
 }
 function drawOrbEquipTab() {
   // 상단 그라데이션 장식
@@ -3247,12 +3663,20 @@ function drawOrbEquipTab() {
   ctx.save();
   ctx.beginPath(); ctx.rect(0, ORB_GRID.top, W, ORB_GRID.bot - ORB_GRID.top); ctx.clip();
   const gx0 = Math.round((W - (ORB_GRID.cols * ORB_GRID.cw + (ORB_GRID.cols - 1) * ORB_GRID.gapX)) / 2);
-  for (let i = 0; i < list.length; i++) {
-    const r = Math.floor(i / ORB_GRID.cols), c = i % ORB_GRID.cols;
-    const x = gx0 + c * (ORB_GRID.cw + ORB_GRID.gapX);
-    const y = ORB_GRID.top + 4 - G.orbScroll + r * (ORB_GRID.ch + ORB_GRID.gapY);
-    if (y + ORB_GRID.ch < ORB_GRID.top - 4 || y > ORB_GRID.bot + 4) continue;
-    drawOrbCard(i, x, y, ORB_GRID.cw, ORB_GRID.ch, list[i]);
+  /* v11.5.1 — 행 단위 컬링: 화면에 보이는 행만 그린다 (150개 전체 순회 제거) */
+  const rowH = ORB_GRID.ch + ORB_GRID.gapY;
+  const totalRows = Math.ceil(list.length / ORB_GRID.cols);
+  const r0 = Math.max(0, Math.floor((G.orbScroll - ORB_GRID.ch - 8) / rowH));
+  const r1 = Math.min(totalRows - 1, Math.floor((G.orbScroll + (ORB_GRID.bot - ORB_GRID.top) + 8) / rowH));
+  for (let r = r0; r <= r1; r++) {
+    const baseY = ORB_GRID.top + 4 - G.orbScroll + r * rowH;
+    if (baseY + ORB_GRID.ch < ORB_GRID.top - 4 || baseY > ORB_GRID.bot + 4) continue;
+    for (let c = 0; c < ORB_GRID.cols; c++) {
+      const i = r * ORB_GRID.cols + c;
+      if (i >= list.length) break;
+      const x = gx0 + c * (ORB_GRID.cw + ORB_GRID.gapX);
+      drawOrbCard(i, x, baseY, ORB_GRID.cw, ORB_GRID.ch, list[i]);
+    }
   }
   ctx.restore();
   if (maxS > 0) {
@@ -3316,8 +3740,11 @@ function drawOrbDetailModal(id) {
   let ns = 17;
   if (measure(def.name, ns, true) > rw) ns = Math.max(10.5, ns * rw / measure(def.name, ns, true));
   txt(def.name, rx, py + 41, ns, '#1d2028', { kfont: true });
-  const tag = def.active ? '액티브 스킬' : def.trigger ? '시그니처 트리거' : '패시브';
-  txt(orbTypeTag(def) + ' · ' + tag + ' · ' + R.label, rx, py + 66, 8.8, '#3a4152', { kfont: true });
+  const clsTag = orbTypeTag(def);
+  const clsTxt = clsTag + ' · ' + (ORB_CLASS_LABEL[clsTag] || '간접 효과') + ' · ' + R.label;
+  let clsFs = 8.8;
+  if (measure(clsTxt, clsFs, true) > rw) clsFs = Math.max(7.2, clsFs * rw / measure(clsTxt, clsFs, true));
+  txt(clsTxt, rx, py + 66, clsFs, '#3a4152', { kfont: true });
   txt('성능', rx, py + 92, 8.4, '#3a2c12', { kfont: true });
   const sr = 6.4, sgap = 2.4;
   const sx0 = rx + 26;
@@ -3369,7 +3796,7 @@ function drawOrbDetailModal(id) {
 }
 
 /* ================================================================
-   5) 그리기 — 뽑기 탭 · 소환 연출
+   5) 그리기 — 제작 탭 · 제작 연출
    ================================================================ */
 function drawOrbGachaTab() {
   const t = G.t, st = orbStore;
@@ -3404,8 +3831,8 @@ function drawOrbGachaTab() {
   const bgd = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
   bgd.addColorStop(0, '#fff3b0'); bgd.addColorStop(0.5, '#ffe27a'); bgd.addColorStop(1, '#9ff0ff');
   ctx.strokeStyle = bgd; ctx.lineWidth = 2.2; ctx.stroke(); ctx.restore();
-  txt('파워 오브 소환', bx + 16, by + 12, 17, '#ffffff', { kfont: true, shadow: true });
-  txt('150종의 파워 오브를 소환한다!', bx + 16, by + 36, 9.2, 'rgba(216,242,255,0.9)', { kfont: true });
+  txt('파워 오브 제작', bx + 16, by + 12, 17, '#ffffff', { kfont: true, shadow: true });
+  txt('150종의 파워 오브를 제작한다!', bx + 16, by + 36, 9.2, 'rgba(216,242,255,0.9)', { kfont: true });
   // 확률 칩
   const rates = [
     { r: 'common', w: 62 }, { r: 'rare', w: 56 }, { r: 'epic', w: 52 }, { r: 'legendary', w: 74 }
@@ -3418,7 +3845,7 @@ function drawOrbGachaTab() {
     txt(R.label + ' ' + ORB_RATE_PCT[rr.r], rx + rr.w / 2, ry + 5.2, 7.4, R.col, { align: 'center', kfont: true });
     rx += rr.w + 4;
   }
-  txt('10연차: 에픽 이상 최소 1개 확정', bx + 16, by + 79, 8.6, '#ffe58a', { kfont: true });
+  txt('10개 제작: 에픽 이상 최소 1개 확정', bx + 16, by + 79, 8.6, '#ffe58a', { kfont: true });
   txt('50회 천장: 레전더리 확정 (남은 ' + Math.max(0, ORB_LEGEND_PITY - (st.pity || 0)) + '회)', bx + 16, by + 93, 8.4, 'rgba(255,255,255,0.82)', { kfont: true });
   // 천장 게이지
   const gx = bx + 16, gw = bw - 32, gy = by + 108, gh = 6;
@@ -3426,12 +3853,12 @@ function drawOrbGachaTab() {
   const pk = Math.min(1, (st.pity || 0) / ORB_LEGEND_PITY);
   if (pk > 0) { roundRect(gx, gy, Math.max(4, gw * pk), gh, 3); ctx.fillStyle = '#ffe27a'; ctx.fill(); }
 
-  // ---- 뽑기 버튼
+  // ---- 제작 버튼
   const y1 = 232, bw2 = Math.floor((W - 28 - 8) / 2), bh2 = 58;
-  drawGachaBtn(14, y1, bw2, bh2, 'gacha_1', '1회 뽑기', 1, st.tickets >= 1, false);
-  drawGachaBtn(14 + bw2 + 8, y1, bw2, bh2, 'gacha_10', '10회 연속 뽑기', 10, st.tickets >= 10, true);
+  drawGachaBtn(14, y1, bw2, bh2, 'gacha_1', '1회 제작', 1, st.tickets >= 1, false);
+  drawGachaBtn(14 + bw2 + 8, y1, bw2, bh2, 'gacha_10', '10개 제작', 10, st.tickets >= 10, true);
 
-  // ---- 레어 이상 확정 무료 뽑기
+  // ---- 레어 이상 확정 무료 제작
   let yAfter = y1 + bh2 + 10;
   if ((st.freeRareDraws || 0) > 0) {
     const fw = W - 28, fh = 38;
@@ -3440,22 +3867,22 @@ function drawOrbGachaTab() {
     fg.addColorStop(0, 'rgba(40,20,110,0.95)'); fg.addColorStop(1, 'rgba(24,96,200,0.95)');
     ctx.fillStyle = fg; ctx.fill();
     ctx.strokeStyle = '#9ff0ff'; ctx.lineWidth = 1.8; ctx.stroke();
-    txt('✦ 레어 이상 확정 뽑기 (무료 ×' + st.freeRareDraws + ')', W / 2, yAfter + 12, 10.4, '#d8f6ff', { align: 'center', kfont: true });
+    txt('✦ 레어 이상 확정 제작 (무료 ×' + st.freeRareDraws + ')', W / 2, yAfter + 12, 10.4, '#d8f6ff', { align: 'center', kfont: true });
     uiRect('gacha_rare', 14, yAfter, fw, fh);
     yAfter += fh + 10;
   }
 
-  // ---- 최근 소환 결과
+  // ---- 최근 제작 결과
   const listTop = Math.max(348, yAfter + 6);
-  txt('최근 소환 결과', 14, listTop, 10.6, '#ffffff', { kfont: true });
+  txt('최근 제작 결과', 14, listTop, 10.6, '#ffffff', { kfont: true });
   txt('보유 ' + orbOwnedCount() + ' / 150', W - 14, listTop + 1, 8.4, 'rgba(255,255,255,0.6)', { align: 'right', kfont: true });
   const recent = st.lastResults || [];
   if (!recent.length) {
     roundRect(14, listTop + 24, W - 28, 78, 10);
     ctx.fillStyle = 'rgba(255,255,255,0.035)'; ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1.2; ctx.stroke();
-    txt('아직 소환 기록이 없어요', W / 2, listTop + 42, 10.4, 'rgba(255,255,255,0.75)', { align: 'center', kfont: true });
-    txt('1회 / 10회 뽑기로 첫 파워 오브를 소환해 보세요!', W / 2, listTop + 62, 8.6, 'rgba(255,255,255,0.5)', { align: 'center', kfont: true });
+    txt('아직 제작 기록이 없어요', W / 2, listTop + 42, 10.4, 'rgba(255,255,255,0.75)', { align: 'center', kfont: true });
+    txt('1회 / 10회 제작으로 첫 파워 오브를 만들어 보세요!', W / 2, listTop + 62, 8.6, 'rgba(255,255,255,0.5)', { align: 'center', kfont: true });
     txt('중복 오브는 보유 수와 파편으로 조용히 저장돼요.', W / 2, listTop + 78, 8, 'rgba(255,255,255,0.38)', { align: 'center', kfont: true });
   } else {
     const rowH = 36, ry0 = listTop + 24;
@@ -3490,117 +3917,372 @@ function drawGachaBtn(x, y, w, h, id, label, cost, enabled, gold) {
   uiRect(id, x, y, w, h);
 }
 
-/* ---- 소환 연출 오버레이 ---- */
+/* ---- v11.5.1 제작 연출 오버레이 — 컷신 풀 리메이크 (스킵 없음) ---- */
+function gachaPalette(topR) {
+  if (topR === 'legendary') return { c1: '#ffe9a8', c2: '#7fe8ff', c3: '#8effc4', glow: '120,232,224', flash: '#fffbe6' };
+  if (topR === 'epic') return { c1: '#ff8fa8', c2: '#ff5a8a', c3: '#ffd0e4', glow: '255,100,130', flash: '#ffe6f0' };
+  if (topR === 'rare') return { c1: '#9fe8ff', c2: '#5fc8ff', c3: '#e0f8ff', glow: '110,210,255', flash: '#e8f8ff' };
+  return { c1: '#e8edf6', c2: '#aeb8cc', c3: '#ffffff', glow: '215,224,240', flash: '#f2f5fb' };
+}
+function gachaRuneGlyph(idx, x, y, s, rot, col, alpha) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(rot);
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = col; ctx.fillStyle = col;
+  ctx.lineWidth = Math.max(1.0, s * 0.17); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  switch (((idx % 8) + 8) % 8) {
+    case 0:
+      ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.72, 0); ctx.lineTo(0, s); ctx.lineTo(-s * 0.72, 0); ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.22, 0, TAU); ctx.fill(); break;
+    case 1:
+      ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.82, s * 0.65); ctx.lineTo(-s * 0.82, s * 0.65); ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-s * 0.5, s * 0.15); ctx.lineTo(s * 0.5, s * 0.15); ctx.stroke(); break;
+    case 2:
+      ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(0, s);
+      ctx.moveTo(-s * 0.68, -s * 0.35); ctx.lineTo(0, s * 0.1); ctx.lineTo(s * 0.68, -s * 0.35); ctx.stroke(); break;
+    case 3:
+      ctx.strokeRect(-s * 0.62, -s * 0.62, s * 1.24, s * 1.24);
+      ctx.beginPath(); ctx.moveTo(-s * 0.62, 0); ctx.lineTo(s * 0.62, 0); ctx.moveTo(0, -s * 0.62); ctx.lineTo(0, s * 0.62); ctx.stroke(); break;
+    case 4:
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.78, 0.5, 5.78); ctx.stroke();
+      ctx.beginPath(); ctx.arc(s * 0.3, -s * 0.15, s * 0.58, 0, TAU); ctx.stroke(); break;
+    case 5:
+      ctx.beginPath(); ctx.moveTo(-s * 0.6, -s * 0.8); ctx.lineTo(s * 0.55, -s * 0.25); ctx.lineTo(-s * 0.55, s * 0.25); ctx.lineTo(s * 0.6, s * 0.8); ctx.stroke(); break;
+    case 6:
+      ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.25, -s * 0.25); ctx.lineTo(s, 0); ctx.lineTo(s * 0.25, s * 0.25);
+      ctx.lineTo(0, s); ctx.lineTo(-s * 0.25, s * 0.25); ctx.lineTo(-s, 0); ctx.lineTo(-s * 0.25, -s * 0.25); ctx.closePath(); ctx.stroke(); break;
+    default:
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.78, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(0, s); ctx.moveTo(-s * 0.45, 0); ctx.lineTo(s * 0.45, 0); ctx.stroke(); break;
+  }
+  ctx.restore();
+}
+function drawGachaMagicCircle(cx, cy, chargeK, topR, t) {
+  const P = gachaPalette(topR);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.globalCompositeOperation = 'lighter';
+  const rings = topR === 'legendary' ? 4 : topR === 'epic' ? 3 : 2;
+  for (let i = 0; i < rings; i++) {
+    ctx.save();
+    ctx.rotate(t * (0.8 + i * 0.42) * (i % 2 ? -1 : 1));
+    ctx.strokeStyle = i === 0 ? P.c1 : i === 1 ? P.c2 : i === 2 ? P.c3 : '#ffffff';
+    ctx.globalAlpha = 0.28 + 0.5 * chargeK - i * 0.055;
+    ctx.lineWidth = i === 0 ? 2.6 : 1.5;
+    ctx.setLineDash(i === 0 ? [18, 9] : i === 1 ? [5, 9] : [14, 12]);
+    ctx.beginPath(); ctx.arc(0, 0, 64 + i * 24 + chargeK * (16 + i * 4), 0, TAU); ctx.stroke();
+    if (i === 0) {
+      ctx.setLineDash([]);
+      const sides = topR === 'legendary' ? 6 : topR === 'epic' ? 5 : 4;
+      const R = 64 + chargeK * 16;
+      ctx.beginPath();
+      for (let k = 0; k <= sides; k++) {
+        const a = k / sides * TAU;
+        const px = Math.cos(a) * R, py = Math.sin(a) * R;
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (topR === 'legendary' || topR === 'epic') {
+    const nR = topR === 'legendary' ? 8 : 5;
+    const Rr = 128 + chargeK * 24;
+    for (let i = 0; i < nR; i++) {
+      const a = i / nR * TAU - t * 0.7;
+      gachaRuneGlyph(i, Math.cos(a) * Rr, Math.sin(a) * Rr, topR === 'legendary' ? 8.5 : 6.5, a + Math.PI / 2, i % 2 ? P.c2 : P.c1, 0.22 + 0.45 * chargeK);
+    }
+  }
+  ctx.restore();
+}
+function drawGachaLegendBurst(cx, cy, t, k, alpha) {
+  /* 레전더리 전용 — 고대 룬 문자 고리 확장 + 회전 + 반짝이는 파편 폭발 */
+  const cols = ['#ffe9a8', '#7fe8ff', '#8effc4', '#ffffff', '#ffd98a'];
+  const R = 62 + easeOut(k) * 170;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.globalCompositeOperation = 'lighter';
+  // 확장하는 이중 룬 고리
+  for (let ring = 0; ring < 2; ring++) {
+    ctx.save();
+    ctx.rotate(t * (ring ? -1.2 : 1.7));
+    ctx.strokeStyle = ring ? '#8effc4' : '#ffe9a8';
+    ctx.globalAlpha = alpha * (ring ? 0.55 : 0.85);
+    ctx.lineWidth = ring ? 1.8 : 3.0;
+    ctx.setLineDash(ring ? [7, 7] : [20, 8]);
+    ctx.beginPath(); ctx.arc(0, 0, R + ring * 20, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+  // 바깥 룬 문자 16개
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * TAU + t * 0.9 * (i % 2 ? 1 : -1);
+    const rr = R + 8 + 7 * Math.sin(t * 5 + i);
+    gachaRuneGlyph(i, Math.cos(a) * rr, Math.sin(a) * rr, 9.5 + 2.5 * Math.sin(i * 1.3), a + Math.PI / 2, cols[i % cols.length], alpha * (0.65 + 0.35 * Math.sin(t * 7 + i)));
+  }
+  // 별빛/룬 파편 폭발
+  for (let i = 0; i < 34; i++) {
+    const a = i * 2.399 + (i % 5) * 0.18;
+    const sp = 0.35 + ((i * 37) % 10) / 10 * 0.95;
+    const rr = R * (0.55 + easeOut(k) * 0.9) * (0.55 + sp * 0.55);
+    const px = Math.cos(a) * rr, py = Math.sin(a) * rr * 0.86;
+    const tw = 0.5 + 0.5 * Math.sin(t * 11 + i * 2.1);
+    ctx.globalAlpha = alpha * (0.35 + 0.55 * tw);
+    ctx.fillStyle = cols[i % cols.length];
+    if (i % 4 === 0) {
+      const sr = 4.6 + 2.6 * tw;
+      ctx.beginPath(); ctx.moveTo(px, py - sr); ctx.lineTo(px + sr * 0.28, py - sr * 0.28); ctx.lineTo(px + sr, py);
+      ctx.lineTo(px + sr * 0.28, py + sr * 0.28); ctx.lineTo(px, py + sr); ctx.lineTo(px - sr * 0.28, py + sr * 0.28);
+      ctx.lineTo(px - sr, py); ctx.lineTo(px - sr * 0.28, py - sr * 0.28); ctx.closePath(); ctx.fill();
+    } else if (i % 5 === 0) {
+      ctx.save(); ctx.translate(px, py); ctx.rotate(t * 2 + i);
+      ctx.fillRect(-3.2, -1.6, 6.4, 3.2); ctx.fillRect(-1.6, -3.2, 3.2, 6.4);
+      ctx.restore();
+    } else {
+      ctx.beginPath(); ctx.arc(px, py, 1.5 + (i % 3) * 0.8, 0, TAU); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+function drawGachaLegendSparkles(x, y, w, h, t, scale) {
+  /* 결과 화면의 레전더리 카드 주위에 은은하게 반짝이는 룬 스파클 */
+  const cols = ['#ffe9a8', '#7fe8ff', '#8effc4', '#ffffff'];
+  const n = scale > 0.8 ? 10 : 6;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) {
+    const a = i / n * TAU + t * 0.35 * (i % 2 ? 1 : -1);
+    const rx = w * 0.5 + (scale > 0.8 ? 8 : 5) + 2.2 * Math.sin(t * 2.1 + i);
+    const ry = h * 0.5 + (scale > 0.8 ? 8 : 4) + 2.2 * Math.cos(t * 1.7 + i * 1.3);
+    const px = x + w / 2 + Math.cos(a) * rx, py = y + h / 2 + Math.sin(a) * ry;
+    const al = 0.28 + 0.5 * Math.abs(Math.sin(t * 3.0 + i * 1.8));
+    gachaRuneGlyph(i, px, py, scale > 0.8 ? 6.0 : 3.8, t * 0.6 + i, cols[i % 4], al);
+  }
+  ctx.restore();
+}
 function drawGachaOverlay() {
   const G0 = G.gacha, t = G0.t, n = G0.results.length;
+  const topR = gachaTopRarity(G0.results);
+  const P = gachaPalette(topR);
+  const topRes = G0.results.find(r => r.rarity === topR) || G0.results[0];
+  const topDef = ORB_BY_ID[topRes.orbId];
+  const CX = W / 2, CY = 372;
+  const T = GACHA_T.impact;
   ctx.save();
-  if (t < 1.05) {
-    ctx.fillStyle = 'rgba(2,4,10,0.95)';
-  } else {
-    ctx.fillStyle = '#04060c';
-  }
-  ctx.fillRect(0, 0, W, H);
-  // 최고 등급 색
-  let topR = 'common';
-  for (const r of G0.results) if (ORB_RARITY_ORDER.indexOf(r.rarity) > ORB_RARITY_ORDER.indexOf(topR)) topR = r.rarity;
-  const topCol = topR === 'legendary' ? '#6fd8ff' : topR === 'epic' ? '#ff6a7a' : topR === 'rare' ? '#7fdcff' : '#dfe4ee';
-  const topGlow = topR === 'legendary' ? 'rgba(90,180,255,' : topR === 'epic' ? 'rgba(255,90,110,' : topR === 'rare' ? 'rgba(110,210,255,' : 'rgba(220,226,238,';
 
-  if (t < 1.05) {
-    // ---- 소환 단계: 빛나는 구슬이 떨어지며 회전 마법진 점등
-    const k = clamp(t / 1.05, 0, 1);
+  /* ---------- 1~3단계: 낙하 → 마법진 차징 → 예고 플래시/폭발 ---------- */
+  if (t < GACHA_T.reveal) {
+    // 암전 배경 + 옅은 별
+    const bgG = ctx.createLinearGradient(0, 0, 0, H);
+    bgG.addColorStop(0, '#02040a'); bgG.addColorStop(0.55, '#050a18'); bgG.addColorStop(1, '#02040a');
+    ctx.fillStyle = bgG; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 28; i++) {
+      const sx = (i * 97.3 + 13) % W, sy = (i * 131.7 + 7) % H;
+      ctx.fillStyle = 'rgba(200,225,255,' + (0.08 + 0.22 * Math.abs(Math.sin(t * 1.3 + i))).toFixed(2) + ')';
+      ctx.fillRect(sx, sy, 1.4, 1.4);
+    }
+
+    const chargeK = clamp((t - 0.55) / (T - 0.55), 0, 1);
+    const shakeAmp = (t > T - 0.28 && t < T + 0.45)
+      ? Math.max(0, 1 - Math.abs(t - T) / 0.45) * (topR === 'legendary' ? 10 : topR === 'epic' ? 7 : topR === 'rare' ? 4 : 2) : 0;
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const rg = ctx.createRadialGradient(W / 2, 430, 4, W / 2, 430, 120 + k * 240);
-    rg.addColorStop(0, topGlow + (0.55 + 0.35 * k).toFixed(2) + ')');
-    rg.addColorStop(0.5, topGlow + (0.18 * k).toFixed(2) + ')');
-    rg.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
-    // 마법진 고리
-    ctx.translate(W / 2, 430);
-    for (let i = 0; i < 3; i++) {
-      ctx.save(); ctx.rotate(t * (0.9 + i * 0.5) * (i % 2 ? -1 : 1));
-      ctx.strokeStyle = i === 0 ? topCol : i === 1 ? '#ffffff' : topCol;
-      ctx.globalAlpha = 0.4 + 0.4 * k - i * 0.08;
-      ctx.lineWidth = i === 0 ? 3 : 1.6;
-      ctx.setLineDash(i === 0 ? [16, 9] : [6, 10]);
-      ctx.beginPath(); ctx.arc(0, 0, 78 + i * 24 + k * 20, 0, TAU); ctx.stroke();
+    if (shakeAmp > 0.15) ctx.translate(Math.sin(t * 137) * shakeAmp, Math.cos(t * 173) * shakeAmp * 0.8);
+
+    // 빛기둥 차징 (t 0.55 ~ impact)
+    if (chargeK > 0) {
+      const bw = 16 + 126 * chargeK + 6 * Math.sin(t * 18);
+      const beam = ctx.createLinearGradient(0, 0, 0, 640);
+      beam.addColorStop(0, 'rgba(' + P.glow + ',0)');
+      beam.addColorStop(0.18, 'rgba(' + P.glow + ',' + (0.10 + 0.26 * chargeK).toFixed(2) + ')');
+      beam.addColorStop(0.62, 'rgba(' + P.glow + ',' + (0.22 + 0.40 * chargeK).toFixed(2) + ')');
+      beam.addColorStop(1, 'rgba(' + P.glow + ',0)');
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = beam; ctx.fillRect(CX - bw / 2, 0, bw, 650);
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.18 + 0.48 * chargeK).toFixed(2) + ')';
+      ctx.fillRect(CX - 2.5, 0, 5, 628);
       ctx.restore();
     }
-    // 떨어지는 구슬 (결과 수만큼)
-    for (let i = 0; i < n; i++) {
-      const rr = G0.results[i];
-      const def = ORB_BY_ID[rr.orbId];
-      const delay = i * 0.055;
-      const kk = clamp((t - delay) / (1.0 - delay), 0, 1);
-      if (kk <= 0) continue;
-      const ang = i / Math.max(1, n) * TAU + t * 2.2;
-      const dist = (1 - kk) * 190 + 12;
-      const px = Math.cos(ang) * dist, py = -210 + kk * 190 + Math.sin(ang) * dist * 0.4;
+
+    // 다중 회전 마법진 (0.55 이후)
+    if (t > 0.55) {
+      const mk = clamp((t - 0.55) / 0.55, 0, 1);
       ctx.save();
-      ctx.globalAlpha = 0.35 + 0.65 * kk;
-      // 궤적
-      ctx.strokeStyle = topCol; ctx.globalAlpha *= 0.4; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(px * 1.7, py - 110); ctx.lineTo(px, py); ctx.stroke();
+      ctx.translate(CX, CY + 16);
+      ctx.scale(0.55 + 0.45 * easeOut(mk), 0.55 + 0.45 * easeOut(mk));
+      ctx.translate(-CX, -(CY + 16));
+      drawGachaMagicCircle(CX, CY + 16, chargeK, topR, t);
       ctx.restore();
-      drawOrbMini(W / 2 + px, 430 + py, 15, def, 1);
     }
+
+    // 위에서 떨어지는 빛나는 제작 구슬 + 바운드
+    let orbY;
+    if (t < GACHA_T.fall) {
+      const k = clamp(t / GACHA_T.fall, 0, 1);
+      orbY = -150 + (CY + 150) * (k * k);
+    } else {
+      const b = clamp((t - GACHA_T.fall) / 0.42, 0, 1);
+      orbY = CY - Math.abs(Math.sin(b * Math.PI * 2)) * (1 - b) * 32 - Math.sin(Math.min(1, b * 1.2) * Math.PI) * 6;
+      orbY += Math.sin(t * 3.2) * 2.0 * (1 - chargeK * 0.5);
+    }
+    const orbScale = 1 + 0.06 * chargeK * Math.sin(t * 19) + 0.10 * chargeK;
+    const orbX = CX + (t > 1.0 ? Math.sin(t * 44) * 2.4 * chargeK : 0);
+
+    // 낙하 궤적
+    if (t < GACHA_T.fall + 0.08) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const tr = ctx.createLinearGradient(0, Math.max(0, orbY - 210), 0, orbY);
+      tr.addColorStop(0, 'rgba(' + P.glow + ',0)'); tr.addColorStop(0.7, 'rgba(' + P.glow + ',0.35)'); tr.addColorStop(1, 'rgba(255,255,255,0.65)');
+      ctx.strokeStyle = tr; ctx.lineWidth = 10; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(CX, Math.max(-20, orbY - 210)); ctx.lineTo(CX, orbY); ctx.stroke();
+      ctx.restore();
+    }
+
+    // 구슬 뒤 광휘
+    const haloR = 70 + 34 * chargeK + 6 * Math.sin(t * 9);
+    const hg = ctx.createRadialGradient(orbX, orbY, 6, orbX, orbY, haloR + 55);
+    hg.addColorStop(0, 'rgba(255,255,255,' + (0.48 + 0.32 * chargeK).toFixed(2) + ')');
+    hg.addColorStop(0.36, 'rgba(' + P.glow + ',' + (0.30 + 0.26 * chargeK).toFixed(2) + ')');
+    hg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(orbX, orbY, haloR + 55, 0, TAU); ctx.fill();
     ctx.restore();
-    // 텍스트
-    const txtY = 618;
+
+    // 구슬 (최고 등급 오브) — 폭발 직전엔 커지며 하얗게 번쩍
+    const burstK = clamp((t - (T - 0.06)) / 0.24, 0, 1);
+    if (burstK < 1) {
+      ctx.save();
+      ctx.globalAlpha = 1 - burstK * 0.85;
+      drawOrbMini(orbX, orbY, 58 * orbScale * (1 + burstK * 0.5), topDef, 1);
+      ctx.restore();
+    }
+    // 10개 제작 — 주위를 도는 작은 오브들 (가볍게)
+    if (n > 1) {
+      for (let i = 0; i < Math.min(n, 9); i++) {
+        const rr = G0.results[i], df = ORB_BY_ID[rr.orbId];
+        const a = i / Math.min(n, 9) * TAU + t * (0.8 + (i % 3) * 0.2);
+        const rad = 96 + 14 * Math.sin(t * 2.3 + i);
+        const px = CX + Math.cos(a) * rad, py = CY + 16 + Math.sin(a) * rad * 0.5;
+        ctx.save(); ctx.globalAlpha = 0.30 + 0.55 * chargeK;
+        ctx.beginPath(); ctx.arc(px, py, 2.2, 0, TAU); ctx.fillStyle = 'rgba(' + P.glow + ',0.8)'; ctx.fill();
+        drawOrbMini(px, py, 13, df, 0.9);
+        ctx.restore();
+      }
+    }
+    // 모여드는 차징 입자
+    if (chargeK > 0.05) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 26; i++) {
+        const ph = (t * (0.55 + (i % 4) * 0.16) + i * 0.137) % 1;
+        const a = i * 2.399 + t * 1.4;
+        const rad = (1 - ph) * (176 + (i % 5) * 16) + 24;
+        const px = orbX + Math.cos(a) * rad, py = orbY + Math.sin(a) * rad * 0.72;
+        ctx.globalAlpha = (0.25 + 0.55 * chargeK) * Math.sin(ph * Math.PI);
+        ctx.fillStyle = i % 3 === 0 ? P.c2 : P.c1;
+        ctx.beginPath(); ctx.arc(px, py, 1.5 + (i % 3) * 0.6, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 등급 예고 플래시 (impact 직전)
+    const preK = clamp((t - (T - 0.28)) / 0.28, 0, 1);
+    if (preK > 0 && t < T + 0.06) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(' + P.glow + ',' + (0.10 * preK).toFixed(2) + ')';
+      ctx.fillRect(-20, -20, W + 40, H + 40);
+      ctx.fillStyle = P.flash;
+      ctx.globalAlpha = 0.10 + 0.42 * preK * (0.65 + 0.35 * Math.sin(t * 36));
+      ctx.fillRect(-20, -20, W + 40, H + 40);
+      ctx.restore();
+      const en = ORB_RARITY[topR].en;
+      ctx.save(); ctx.globalAlpha = 0.55 + 0.45 * preK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '20px ' + KFONT;
+      ctx.shadowColor = P.c1; ctx.shadowBlur = 18;
+      ctx.fillStyle = P.flash; ctx.fillText(en + '!!', CX, CY + 186);
+      ctx.restore();
+    }
+
+    // 임팩트 충격파 + 폭발 (t >= T)
+    const bt = t - T;
+    if (bt >= 0 && bt < 0.60) {
+      const k = clamp(bt / 0.46, 0, 1);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      // 전 화면 섬광
+      ctx.fillStyle = P.flash; ctx.globalAlpha = Math.max(0, 0.82 * Math.pow(1 - k, 2));
+      ctx.fillRect(-20, -20, W + 40, H + 40);
+      // 충격파 고리
+      for (let i = 0; i < 3; i++) {
+        const kk = clamp(k * 1.3 - i * 0.16, 0, 1);
+        if (kk <= 0 || kk >= 1) continue;
+        ctx.strokeStyle = i === 0 ? P.c1 : i === 1 ? P.c2 : P.c3;
+        ctx.globalAlpha = (1 - kk) * 0.9; ctx.lineWidth = (i === 0 ? 6 : 3) * (1 - kk * 0.6);
+        ctx.beginPath(); ctx.arc(CX, CY, 28 + kk * 250, 0, TAU); ctx.stroke();
+      }
+      // 방사형 빛살
+      for (let i = 0; i < 16; i++) {
+        const a = i / 16 * TAU + 0.2;
+        const r0 = 24 + k * 120, r1 = r0 + (36 + (i % 4) * 16) * (1 - k * 0.4);
+        ctx.strokeStyle = i % 2 ? P.c1 : P.c2; ctx.globalAlpha = (1 - k) * 0.65; ctx.lineWidth = i % 2 ? 2.4 : 1.4;
+        ctx.beginPath(); ctx.moveTo(CX + Math.cos(a) * r0, CY + Math.sin(a) * r0);
+        ctx.lineTo(CX + Math.cos(a) * r1, CY + Math.sin(a) * r1); ctx.stroke();
+      }
+      ctx.restore();
+      // 레전더리 — 고대 룬 문자 고리 폭발
+      if (topR === 'legendary') drawGachaLegendBurst(CX, CY, t, k, 1 - Math.pow(k, 2.2));
+    }
+
+    // 하단 안내 문구 (스킵 문구 없음)
     ctx.save(); ctx.textAlign = 'center';
-    ctx.font = '16px ' + KFONT; ctx.fillStyle = '#ffffff';
-    ctx.shadowColor = topCol; ctx.shadowBlur = 12;
-    ctx.fillText(n === 10 ? '10연속 소환 중...' : '소환 중...', W / 2, txtY);
-    ctx.shadowBlur = 0; ctx.font = '9px ' + KFONT; ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    ctx.fillText('탭해서 건너뛰기', W / 2, txtY + 24);
+    ctx.font = '15px ' + KFONT; ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = P.c1; ctx.shadowBlur = 12;
+    const label = (t >= T) ? (topR === 'legendary' ? '전설의 문이 열린다!' : '빛이 터져 나온다!') : (n === 10 ? '10개 제작 중...' : '제작 중...');
+    ctx.fillText(label, CX, 626);
+    ctx.shadowBlur = 0; ctx.font = '8.6px ' + KFONT; ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillText(t < T ? '고대의 기운이 모여드는 중...' : '카드를 펼치는 중...', CX, 648);
     ctx.restore();
-    ctx.restore();
+    ctx.restore();   // shake transform
+    ctx.restore();   // main save
     return;
   }
 
-  // ---- 결과 공개 단계
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const rg2 = ctx.createRadialGradient(W / 2, 250, 10, W / 2, 250, 320);
-  rg2.addColorStop(0, topGlow + '0.22)'); rg2.addColorStop(1, 'rgba(0,0,0,0)');
+  /* ---------- 4단계: 결과 공개 ---------- */
+  ctx.fillStyle = '#04060c'; ctx.fillRect(0, 0, W, H);
+  // 배경 광휘
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const rg2 = ctx.createRadialGradient(CX, 250, 10, CX, 250, 340);
+  rg2.addColorStop(0, 'rgba(' + P.glow + ',0.20)'); rg2.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = rg2; ctx.fillRect(0, 0, W, H);
   ctx.restore();
 
   const revealed = gachaRevealedCount();
-  const allShown = revealed >= n;
-  txt(n === 10 ? '10연차 소환 결과' : '소환 결과', W / 2, 42, 14, '#ffffff', { align: 'center', kfont: true });
-  txt('NEW는 첫 획득 · 중복은 보유 수에 누적', W / 2, 62, 8, 'rgba(255,255,255,0.5)', { align: 'center', kfont: true });
+  const allShown = t >= gachaAllShownAt(n);
+  txt(n === 10 ? '제작 결과 (10개)' : '제작 결과', CX, 42, 14, '#ffffff', { align: 'center', kfont: true });
+  txt('NEW는 첫 획득 · 중복은 보유 수에 누적', CX, 62, 8, 'rgba(255,255,255,0.5)', { align: 'center', kfont: true });
 
   let newN = 0, dupN = 0;
   for (const r of G0.results) { if (r.isNew) newN++; else dupN++; }
 
   if (n <= 1) {
-    // 단일 — 큰 카드
-    const r = G0.results[0], def = ORB_BY_ID[r.orbId], R = ORB_RARITY[r.rarity];
+    const r = G0.results[0], def = ORB_BY_ID[r.orbId];
     const cw = 200, ch = 268, x = (W - cw) / 2, y = 108;
-    const kk = clamp((t - 1.05) / 0.2, 0, 1);
+    const kk = clamp((t - GACHA_T.reveal) / GACHA_T.flip, 0, 1);
     drawGachaResultCard(x, y, cw, ch, r, def, kk, true);
   } else {
-    // 10연차 — 2행 × 5열
     const gap = 4, cw = Math.floor((W - 24 - gap * 4) / 5), ch = 118;
     const x0 = Math.round((W - (cw * 5 + gap * 4)) / 2);
     for (let i = 0; i < n; i++) {
       const r = G0.results[i], def = ORB_BY_ID[r.orbId];
       const col = i % 5, row = Math.floor(i / 5);
       const x = x0 + col * (cw + gap), y = 104 + row * (ch + 12);
-      const revealAt = 1.05 + i * 0.085;
-      const kk = clamp((t - revealAt) / 0.18, 0, 1);
+      const kk = clamp((t - gachaRevealAt(i)) / GACHA_T.flip, 0, 1);
       drawGachaResultCard(x, y, cw, ch, r, def, kk, false);
     }
   }
   // 요약 + 확인
   const sumY = n <= 1 ? 412 : 392;
   if (allShown) {
-    roundRect(W / 2 - 140, sumY, 280, 30, 15);
+    roundRect(CX - 140, sumY, 280, 30, 15);
     ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.2; ctx.stroke();
-    txt('신규 ' + newN + '  ·  중복 ' + dupN + '   (보유 ' + orbOwnedCount() + '/150)', W / 2, sumY + 9, 9.4, '#ffe58a', { align: 'center', kfont: true });
+    txt('신규 ' + newN + '  ·  중복 ' + dupN + '   (보유 ' + orbOwnedCount() + '/150)', CX, sumY + 9, 9.4, '#ffe58a', { align: 'center', kfont: true });
     const bw = 190, bh = 50, bx = (W - bw) / 2, by = sumY + 44;
     roundRect(bx, by, bw, bh, 12);
     const g = ctx.createLinearGradient(bx, by, bx, by + bh);
@@ -3609,11 +4291,10 @@ function drawGachaOverlay() {
     ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = 2; ctx.stroke();
     txt('확인', bx + bw / 2, by + 16, 15, '#2a1a00', { align: 'center', kfont: true });
     uiRect('gacha_done', bx, by, bw, bh);
-  } else {
-    txt('탭해서 모두 공개', W / 2, sumY + 10, 9.6, 'rgba(255,255,255,0.55)', { align: 'center', kfont: true });
   }
   ctx.restore();
 }
+
 function drawGachaResultCard(x, y, w, h, r, def, kk, big) {
   const R = ORB_RARITY[r.rarity];
   ctx.save();
@@ -3666,6 +4347,8 @@ function drawGachaResultCard(x, y, w, h, r, def, kk, big) {
     ctx.strokeStyle = r.isNew ? 'rgba(138,90,0,0.85)' : 'rgba(255,255,255,0.3)'; ctx.lineWidth = 0.9; ctx.stroke();
     txt(badge, x + w / 2, y + h - 18.6, 6.2, r.isNew ? '#231800' : '#ffffff', { align: 'center', kfont: true });
   }
+  /* v11.5.1 — 레전더리 결과 카드 주위에 은은한 룬 스파클 유지 */
+  if (r.rarity === 'legendary' && kk > 0.55) drawGachaLegendSparkles(x, y, w, h, G.t, big ? 1 : 0.6);
   ctx.restore();
 }
 
@@ -3727,14 +4410,14 @@ function drawOrbQuestTab() {
   }
   let noteY = 272;
   if ((orbStore.freeRareDraws || 0) > 0) {
-    txt('✦ 레어 이상 확정 뽑기 ×' + orbStore.freeRareDraws + ' 보유 — 뽑기 탭에서 사용하세요', 14, noteY, 8.2, '#9ff0ff', { kfont: true });
+    txt('✦ 레어 이상 확정 제작 ×' + orbStore.freeRareDraws + ' 보유 — 제작 탭에서 사용하세요', 14, noteY, 8.2, '#9ff0ff', { kfont: true });
     noteY += 12;
   }
 
   // ---- 퀘스트 (스크롤 영역)
   const maxS = orbScrollMax();
   G.orbScroll = clamp(G.orbScroll || 0, 0, maxS);
-  const QTOP = Math.max(ORB_QUEST_AREA.top, noteY + 6);
+  const QTOP = orbQuestTop();
   const viewH = ORB_QUEST_AREA.bot - QTOP;
   ctx.save();
   ctx.beginPath(); ctx.rect(0, QTOP, W, viewH); ctx.clip();
@@ -3792,8 +4475,8 @@ function drawOrbQuestTab() {
   if (maxS > 0) {
     const sx = W - 5, sy = QTOP + 2, sh = viewH - 6;
     ctx.fillStyle = 'rgba(255,255,255,0.1)'; roundRect(sx, sy, 3, sh, 2); ctx.fill();
-    const totalH = 549;
-    const th = Math.max(30, sh * viewH / totalH);
+    const totalH = ORB_QUEST_TOTAL_H;
+    const th = Math.max(30, Math.min(sh, sh * viewH / totalH));
     const ty = sy + (sh - th) * (G.orbScroll / Math.max(1, maxS));
     ctx.fillStyle = 'rgba(255,255,255,0.55)'; roundRect(sx, ty, 3, th, 2); ctx.fill();
   }
@@ -3845,13 +4528,14 @@ function drawOrbsScreen() {
    ================================================================ */
 function orbPointerDown(e, p) {
   AU.unlock();
+  if (G.orbDrag) return;   // 두 번째 손가락·추가 포인터는 드래그를 덮어쓰지 않는다
+  G.orbMomentum = 0;
   if (G.gacha.active) {
+    /* v11.5.1 — 컷신 스킵 제거: 완전히 공개된 뒤 확인 버튼만 받는다 */
     const id = hitUI(p.x, p.y);
-    if (id === 'gacha_done') { orbGachaClose(); return; }
-    const n = G.gacha.results.length;
-    if (gachaRevealedCount() < n) {
-      // 모두 공개로 건너뛰기
-      G.gacha.t = Math.max(G.gacha.t, 1.05 + n * 0.085 + 0.25);
+    if (id === 'gacha_done' && G.gacha.t >= gachaAllShownAt(G.gacha.results.length)) {
+      orbGachaClose();
+      if (typeof AU !== 'undefined' && AU.gachaConfirm) AU.gachaConfirm();
     }
     return;
   }
@@ -3892,8 +4576,8 @@ function orbPointerDown(e, p) {
     else { orbToast('아래 도감에서 장착할 오브를 탭하세요'); }
     return;
   }
-  if (id && id.indexOf('orb_filter_') === 0) { G.orbFilter = id.slice(11); G.orbScroll = 0; if (G.sound) AU.sfx('select'); return; }
-  if (id === 'orb_owned_only') { G.orbOwnedOnly = !G.orbOwnedOnly; G.orbScroll = 0; if (G.sound) AU.sfx('select'); return; }
+  if (id && id.indexOf('orb_filter_') === 0) { G.orbFilter = id.slice(11); G.orbScroll = 0; G.orbMomentum = 0; if (G.sound) AU.sfx('select'); return; }
+  if (id === 'orb_owned_only') { G.orbOwnedOnly = !G.orbOwnedOnly; G.orbScroll = 0; G.orbMomentum = 0; if (G.sound) AU.sfx('select'); return; }
   if (id === 'gacha_1') { orbStartGachaPull(1); return; }
   if (id === 'gacha_10') { orbStartGachaPull(10); return; }
   if (id === 'gacha_rare') { orbStartRarePlus(); return; }
@@ -3916,12 +4600,12 @@ function orbPointerDown(e, p) {
   }
   if (id && id.indexOf('orb_card_') === 0) {
     // 드래그 스크롤과 구분하기 위해 손을 뗄 때 확정
-    G.orbDrag = { sy: p.y, scroll: G.orbScroll, moved: false, pendingId: id };
+    G.orbDrag = { pid: e.pointerId, sy: p.y, scroll: G.orbScroll, moved: false, pendingId: id, ly: p.y, lt: performance.now(), vel: 0 };
     try { cvs.setPointerCapture(e.pointerId); } catch (err) { }
     return;
   }
   if (!id) {
-    G.orbDrag = { sy: p.y, scroll: G.orbScroll, moved: false, pendingId: null };
+    G.orbDrag = { pid: e.pointerId, sy: p.y, scroll: G.orbScroll, moved: false, pendingId: null, ly: p.y, lt: performance.now(), vel: 0 };
     try { cvs.setPointerCapture(e.pointerId); } catch (err) { }
     return;
   }
@@ -3931,17 +4615,37 @@ function addOrbRewardFx() {
 }
 function orbPointerMove(e, p) {
   if (!G.orbDrag) return;
-  const dy = p.y - G.orbDrag.sy;
-  if (!G.orbDrag.moved && Math.abs(dy) > 7) G.orbDrag.moved = true;
-  if (G.orbDrag.moved) {
+  const d = G.orbDrag;
+  if (e && e.pointerId != null && d.pid != null && e.pointerId !== d.pid) return;
+  const dy = p.y - d.sy;
+  if (!d.moved && Math.abs(dy) > 6) d.moved = true;
+  if (d.moved) {
+    const now = (e && e.timeStamp) ? e.timeStamp : performance.now();
+    const dt = Math.max(0.001, (now - d.lt) / 1000);
+    const v = -(p.y - d.ly) / dt;
+    d.vel = d.vel * 0.55 + v * 0.45;
+    d.ly = p.y; d.lt = now;
     const maxS = orbScrollMax();
-    G.orbScroll = clamp(G.orbDrag.scroll - dy, 0, maxS);
+    G.orbScroll = clamp(d.scroll - dy, 0, maxS);
   }
 }
 function orbPointerUp(e, p) {
   if (!G.orbDrag) return;
-  const d = G.orbDrag; G.orbDrag = null;
-  if (d.pendingId && !d.moved) {
+  const d = G.orbDrag;
+  if (e && e.pointerId != null && d.pid != null && e.pointerId !== d.pid) return;
+  G.orbDrag = null;
+  const cancelled = !!(e && e.type === 'pointercancel');
+  if (d.moved) {
+    if (!cancelled) {
+      const now = (e && e.timeStamp) ? e.timeStamp : performance.now();
+      const idle = Math.max(0, (now - d.lt) / 1000);
+      let v = d.vel;
+      if (idle > 0.06) v *= Math.exp(-18 * idle);
+      G.orbMomentum = clamp(v, -5200, 5200);
+    } else G.orbMomentum = 0;
+    return;
+  }
+  if (!cancelled && d.pendingId) {
     const id2 = hitUI(p.x, p.y);
     if (id2 === d.pendingId) {
       G.orbDetail = d.pendingId.slice(9);
@@ -3954,7 +4658,11 @@ function orbWheel(e) {
   const maxS = orbScrollMax();
   if (maxS <= 0) return;
   e.preventDefault();
-  G.orbScroll = clamp((G.orbScroll || 0) + e.deltaY * 0.62, 0, maxS);
+  let dy = e.deltaY || 0;
+  if (e.deltaMode === 1) dy *= 16;
+  else if (e.deltaMode === 2) dy *= (ORB_GRID.bot - ORB_GRID.top);
+  G.orbMomentum = 0;
+  G.orbScroll = clamp((G.orbScroll || 0) + dy * 0.85, 0, maxS);
 }
 
 /* =====================================================================
@@ -3996,7 +4704,7 @@ function orbOnBattleStart(bossId, practice) {
     hasPhoenix: !!phoenixDef, phoenixPct: phoenixDef ? (phoenixDef.triggerPct || 0.35) : 0.35,
     timeShardUsed: false, phoenixUsed: false,
     rage: { active: false, t: 0 },
-    btns: [],
+    btns: [], autoOrbs: [], autoStartDone: false, firstTurnAutoDone: false,
     shield: 0, firstTurnShieldUsed: false,
     defBattle: 0, defBuffPct: 0, defBuffTurns: 0,
     atkBuffPct: 0, atkBuffTurns: 0,
@@ -4011,9 +4719,13 @@ function orbOnBattleStart(bossId, practice) {
   };
   for (let s = 0; s < 2; s++) {
     const o = eq[s];
-    if (o && o.active) O.btns.push({
+    if (!o) continue;
+    if (o.active && !o.auto) O.btns.push({
       slot: s, orbId: o.id, name: o.active.name, orbName: o.name, rarity: o.rarity,
       kind: o.active.kind, left: o.active.charges, max: o.active.charges
+    });
+    if (o.auto && o.active) O.autoOrbs.push({
+      slot: s, orbId: o.id, kind: o.auto, left: o.active.charges || 1, max: o.active.charges || 1, armed: true
     });
   }
   G.orb = O;
@@ -4055,6 +4767,8 @@ function orbOnPlayerTurn() {
     G.player.hp = Math.min(G.player.maxhp, G.player.hp + O.passive.regen);
     if (G.player.hp > before) addFx('+' + (G.player.hp - before), G.soul.x + rnd(-10, 10), G.soul.y - 38, '#9effc0', 0.9);
   }
+  /* v11.5.1 — 턴 시작 자동 발동(TRIGGER) 오브 */
+  if (typeof orbAutoFire === 'function') orbAutoFire('turn_start');
 }
 
 /* ---------------------------------------------------- 패시브 조회 */
@@ -4168,6 +4882,64 @@ function orbExecEffect(e, isSub) {
     default: break;
   }
   if (e.bonus) orbExecEffect(e.bonus, true);
+}
+/* =====================================================================
+   v11.5.1 — 조건부 자동 발동 오브 (TRIGGER)
+   · 수동 버튼 오브는 5종만 유지하고, 나머지는 조건 충족 시 자동 발동한다.
+   · 기존 전투 효과(orbExecEffect)를 그대로 실행하므로 동작·수치·VFX가 유지된다.
+   ===================================================================== */
+function orbAutoCast(ao) {
+  const O = G.orb; if (!O || O.sealed || !ao || ao.left <= 0) return false;
+  const def = ORB_BY_ID[ao.orbId]; if (!def || !def.active) return false;
+  ao.left--;
+  const act = def.active;
+  orbExecEffect(act, false);
+  const baseVfx = act.vfx || { style: 'star', c1: '#ffe58a', c2: '#4a8dff' };
+  const lines = orbActiveLines(act);
+  orbPushVfx({
+    style: baseVfx.style, c1: baseVfx.c1, c2: baseVfx.c2, dur: 1.9,
+    title: act.name + '!',
+    sub: ((typeof ORB_AUTO_SHORT !== 'undefined' && ORB_AUTO_SHORT[ao.kind]) || '자동 발동') + (lines.length ? ' · ' + lines[lines.length - 1] : ''),
+    sigil: def.sigil, c1o: def.c1
+  });
+  orbQuestEvent('cast', { rarity: def.rarity, orbId: def.id });
+  return true;
+}
+function orbAutoFire(kind) {
+  const O = G.orb; if (!O || O.sealed || !O.autoOrbs) return 0;
+  let n = 0;
+  for (const ao of O.autoOrbs) {
+    if (ao.kind !== kind || ao.left <= 0) continue;
+    if (kind === 'battle_start') {
+      if (!ao.armed) continue;
+      ao.armed = false;
+      if (orbAutoCast(ao)) n++;
+    } else if (kind === 'turn_start' || kind === 'on_hit') {
+      if (orbAutoCast(ao)) n++;
+    }
+  }
+  return n;
+}
+/* 피격 후 자동 발동 (cleanse 계열) — hurtPlayer에서 피해 반영 뒤 호출 */
+function orbOnPlayerHit() {
+  const O = G.orb; if (!O || O.sealed || !O.autoOrbs) return 0;
+  if (G.player.hp <= 0) return 0;
+  return orbAutoFire('on_hit');
+}
+/* 저체력(HP 40% 이하) 시 자동 발동 — 힐/무적/방어/재생 계열 */
+function orbAutoCheckLowHp() {
+  const O = G.orb; if (!O || O.sealed || !O.autoOrbs || G.player.maxhp <= 0 || G.player.hp <= 0) return 0;
+  const ratio = G.player.hp / G.player.maxhp;
+  let n = 0;
+  for (const ao of O.autoOrbs) {
+    if (ao.kind !== 'low_hp') continue;
+    if (ratio > 0.44) { ao.armed = true; continue; }
+    if (ao.armed && ao.left > 0 && ratio <= 0.40) {
+      ao.armed = false;
+      if (orbAutoCast(ao)) n++;
+    }
+  }
+  return n;
 }
 function orbUseActive(i) {
   const O = G.orb;
@@ -4304,6 +5076,21 @@ function orbUpdateBattle(dt) {
     if (G.scene === 'battle' && (G.phase === 'enemy' || G.phase === 'fightresult')) endEnemyTurn();
     return;
   }
+  /* v11.5.1 — 인트로가 끝나 플레이어 조작이 열리는 순간 전투 시작/첫 턴 자동 오브 발동 */
+  if (!O.autoStartDone && !G.introLock) {
+    O.autoStartDone = true;
+    orbAutoFire('battle_start');
+    if (G.turn === 0 && G.phase === 'menu') {
+      O.firstTurnAutoDone = true;
+      orbAutoFire('turn_start');
+    }
+  }
+  if (!O.firstTurnAutoDone && !G.introLock && G.turn === 0 && G.phase === 'menu') {
+    O.firstTurnAutoDone = true;
+    orbAutoFire('turn_start');
+  }
+  /* 저체력 조건 자동 발동 */
+  orbAutoCheckLowHp();
   // 격분: 체력 15% 미만
   if (O.hasRage && !O.rage.active && G.player.hp > 0 && G.player.maxhp > 0 && G.player.hp / G.player.maxhp < 0.15) {
     O.rage.active = true; O.rage.t = 0;
@@ -4347,7 +5134,7 @@ function orbDockItems() {
   let bi = 0;
   for (let s = 0; s < 2; s++) {
     const o = eq[s]; if (!o) continue;
-    if (o.active) { items.push({ kind: 'btn', btnIdx: bi, orb: o, b: O.btns[bi] }); bi++; }
+    if (o.active && !o.auto) { items.push({ kind: 'btn', btnIdx: bi, orb: o, b: O.btns[bi] }); bi++; }
     else items.push({ kind: 'passive', orb: o });
   }
   return items;
@@ -4437,7 +5224,7 @@ function drawOrbBattleUI() {
           ctx.strokeStyle = def.rarity === 'legendary' ? 'rgba(255,226,122,0.55)' : def.rarity === 'epic' ? 'rgba(255,154,162,0.55)' : def.rarity === 'rare' ? 'rgba(159,233,255,0.5)' : 'rgba(255,255,255,0.28)';
           ctx.lineWidth = 1.5; ctx.stroke();
           drawOrbMini(x + 22, y + H0 / 2, 14, def, 0.92);
-          txt('패시브', x + w / 2 + 8, y + H0 / 2 - 9, 8.2, 'rgba(255,255,255,0.75)', { align: 'center', kfont: true });
+          txt(orbTypeTag(def), x + w / 2 + 8, y + H0 / 2 - 9, 8.2, 'rgba(255,255,255,0.75)', { align: 'center', kfont: true });
           txt(def.rarity === 'legendary' ? '레전드' : def.rarity === 'rare' ? '레어' : def.rarity === 'epic' ? '에픽' : '커먼', x + w / 2 + 8, y + H0 / 2 + 2, 7.4, R.col, { align: 'center', kfont: true });
         }
         x += w + gap;
@@ -7318,7 +8105,7 @@ const G = {
   // v5 — 메타톤 EX 시청률 / 언다인 속도 보정
   rating: 0, ratingGoal: 12000, ratingFlash: 0, ratingPulse: 0,
   undyneSpd: 1, undyneChal: 0, undynePlead: 0,
-  // v11.4 — 파워 오브·뽑기 화면 상태
+  // v11.4 — 파워 오브·제작 화면 상태
   orbTab: 'equip', orbFilter: 'all', orbOwnedOnly: false, orbScroll: 0,
   orbDetail: null, orbToast: null, orbDrag: null, hoverOrb: null,
   gacha: { active: false, t: 0, results: [], count: 0 }
@@ -9111,6 +9898,7 @@ function hurtPlayer(n, kind, status) {
     else if (status === 'ragfire5') ragAddFire(5);
     else if (status === 'ragmeteor') { ragAddFire(5); ragStun(RAG_STUN_DUR); }
   }
+  if (G.player.hp > 0 && typeof orbOnPlayerHit === 'function') orbOnPlayerHit();   // v11.5.1 — 피격 시 자동 발동 오브
   if (G.player.hp <= 0) gameOver();
   return true;
 }
@@ -39235,7 +40023,7 @@ function v11BotThreat(px, py, ahead) {
 
 /* =====================================================================
    v11.4 TITLE — 빈 공간 개편
-   · 상단 미니 허브 바: 장착된 오브 2슬롯 + 🔮 오브 · 뽑기 버튼(티켓 · 수령 알림 뱃지)
+   · 상단 미니 허브 바: 장착된 오브 2슬롯 + 🔮 오브 · 제작 버튼(티켓 · 수령 알림 뱃지)
    · 테마 전용 하이라이트 헤더 배너 (공식 / AU / 드래곤 / 스페셜)
    · 2~4명 탭: 가로 전체폭 대형 배너 카드/큰 2열 카드로 화면을 꽉 채움
    · 공식 보스 8명: 2열 대형 카드(108px) 4행으로 여백 없이 꽉 차게
@@ -39347,14 +40135,14 @@ function drawTitleHubBarV114(y) {
   const tickets = (typeof orbStore !== 'undefined') ? orbStore.tickets : 0;
   txt(String(tickets), tx + 19, y + 9, 9, '#ffe58a', { kfont: true });
   txt('티켓', tx + 20 + measure(String(tickets), 9, true) + 3, y + 10, 7, 'rgba(255,229,138,0.6)', { kfont: true });
-  // 오른쪽 — 🔮 오브 · 뽑기 버튼
+  // 오른쪽 — 🔮 오브 · 제작 버튼
   const bw = 126, bx = x + w - bw - 4, by = y + 3, bh = h - 6;
   roundRect(bx, by, bw, bh, 7);
   const g = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
   g.addColorStop(0, 'rgba(48,120,240,0.96)'); g.addColorStop(0.55, 'rgba(26,78,200,0.96)'); g.addColorStop(1, 'rgba(70,170,255,0.96)');
   ctx.fillStyle = g; ctx.fill();
   ctx.strokeStyle = 'rgba(150,226,255,0.9)'; ctx.lineWidth = 1.4; ctx.stroke();
-  txt('🔮 오브 · 뽑기', bx + bw / 2, by + 6.5, 8.8, '#ffffff', { align: 'center', kfont: true });
+  txt('🔮 오브 · 제작', bx + bw / 2, by + 6.5, 8.8, '#ffffff', { align: 'center', kfont: true });
   uiRect('orb_hub', bx, by, bw, bh);
   // 수령 가능 알림 뱃지
   const claim = (typeof orbClaimableCount === 'function') ? orbClaimableCount() : 0;
@@ -39624,7 +40412,7 @@ function drawTitle() {
 
   // 테마 탭 5개 (공식 보스 / AU / 드래곤 / 스페셜 / THE END)
   drawTitleFilterTabs(54);
-  // 미니 허브 바 — 장착 오브 2슬롯 + 🔮 오브 · 뽑기 버튼
+  // 미니 허브 바 — 장착 오브 2슬롯 + 🔮 오브 · 제작 버튼
   drawTitleHubBarV114(88);
 
   const f = G.titleFilter || 'official';
@@ -39967,7 +40755,7 @@ cvs.addEventListener('pointerdown', (e) => {
     return;
   }
 
-  if (G.scene === 'orbs') { orbPointerDown(e, p); return; }   // v11.4 — 오브·뽑기 화면
+  if (G.scene === 'orbs') { orbPointerDown(e, p); return; }   // v11.4 — 오브·제작 화면
   const id = hitUI(p.x, p.y);
   if (id && id.indexOf('card_') === 0) {
     // v11.3 — 카드 탭은 손을 뗄 때 확정(pointerup). 끌면 스크롤로 넘어가 카드가 잘못 시작되지 않는다
@@ -40918,14 +41706,17 @@ if (typeof ORB_DEBUG !== 'undefined') {
   window.__ut.orbTab = function (tab) { orbSetTab(tab); return G.orbTab; };
   window.__ut.orbDetail = function (id) { G.orbDetail = id || null; return G.orbDetail; };
   window.__ut.orbFilter = function (f, ownedOnly) { if (f !== undefined) G.orbFilter = f; if (ownedOnly !== undefined) G.orbOwnedOnly = !!ownedOnly; G.orbScroll = 0; return [G.orbFilter, G.orbOwnedOnly, orbFilteredList().length]; };
-  window.__ut.orbScroll = function (v) { if (v != null) G.orbScroll = clamp(v, 0, orbScrollMax()); return { scroll: G.orbScroll, max: orbScrollMax() }; };
+  window.__ut.orbScroll = function (v) { if (v != null) { G.orbScroll = clamp(v, 0, orbScrollMax()); G.orbMomentum = 0; } return { scroll: G.orbScroll, max: orbScrollMax(), momentum: G.orbMomentum || 0 }; };
   window.__ut.orbUse = function (i) { return orbUseActive(i); };
+  window.__ut.orbClass = function (id) { const o = ORB_BY_ID[id]; return o ? orbClassTag(o) : null; };
   window.__ut.orbState = function () {
     const O = G.orb; if (!O) return null;
     return {
       sealed: O.sealed, equip: O.equip.slice(), hasTimeShard: O.hasTimeShard, hasRage: O.hasRage, hasPhoenix: O.hasPhoenix,
       timeShardUsed: O.timeShardUsed, phoenixUsed: O.phoenixUsed, rage: { active: O.rage.active, t: +O.rage.t.toFixed(2) },
       btns: O.btns.map(b => ({ orbId: b.orbId, name: b.name, kind: b.kind, left: b.left, max: b.max })),
+      autoOrbs: (O.autoOrbs || []).map(a => ({ orbId: a.orbId, kind: a.kind, left: a.left, max: a.max, armed: a.armed })),
+      autoStartDone: !!O.autoStartDone, firstTurnAutoDone: !!O.firstTurnAutoDone,
       shield: O.shield, megaStacks: O.megaStacks, defBattle: +O.defBattle.toFixed(2), defBuffPct: +O.defBuffPct.toFixed(2), defBuffTurns: O.defBuffTurns,
       atkBuffPct: +O.atkBuffPct.toFixed(2), atkBuffTurns: O.atkBuffTurns, critNext: O.critNext,
       slowT: +O.slowT.toFixed(2), slowMul: O.slowMul, stopT: +O.stopT.toFixed(2), purifyLeft: O.purifyLeft,
@@ -40944,11 +41735,15 @@ if (typeof ORB_DEBUG !== 'undefined') {
       patDt: (typeof orbPatternDt === 'function') ? orbPatternDt(1) : null
     };
   };
-  window.__ut.gacha = function () { return { active: G.gacha.active, t: +G.gacha.t.toFixed(2), count: G.gacha.results.length, revealed: gachaRevealedCount(), results: G.gacha.results.map(r => ({ orbId: r.orbId, rarity: r.rarity, isNew: r.isNew, count: r.count })) }; };
-  window.__ut.gachaSkip = function () { if (G.gacha.active) G.gacha.t = Math.max(G.gacha.t, 1.05 + G.gacha.results.length * 0.085 + 0.25); return G.gacha.t; };
+  window.__ut.gacha = function () { return { active: G.gacha.active, t: +G.gacha.t.toFixed(3), count: G.gacha.results.length, revealed: gachaRevealedCount(), allShownAt: gachaAllShownAt(G.gacha.results.length), allShown: G.gacha.active && G.gacha.t >= gachaAllShownAt(G.gacha.results.length), results: G.gacha.results.map(r => ({ orbId: r.orbId, rarity: r.rarity, isNew: r.isNew, count: r.count })) }; };
   window.__ut.gachaClose = function () { orbGachaClose(); return G.gacha.active; };
   window.__ut.orbToast = function () { return G.orbToast ? G.orbToast.text : null; };
   window.__ut.orbRects = function () { return UI.rects.map(r => r.id); };
+  window.__ut.orbBadgeImgs = function () {
+    const out = {};
+    for (const k in ORB_BADGE_IMG) { const b = ORB_BADGE_IMG[k]; out[k] = { loaded: !!(b.img && b.img.complete && b.img.naturalWidth > 0), w: b.img ? b.img.naturalWidth : 0, h: b.img ? b.img.naturalHeight : 0 }; }
+    return out;
+  };
 }
 
 </script>
