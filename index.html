@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v11.4 · 2026-12-22';
+const BUILD_TAG = 'v11.4.1 · 2026-12-22';
 
 /* ------------------------------------------------------------------
    v6.5 — 난이도: normal(일반) / hardcore(하드코어)
@@ -1233,6 +1233,55 @@ const ORB_RARITY = {
   }
 };
 
+/* =====================================================================
+   v11.4.1 — 구슬(orb sphere) 등급별 통일 팔레트
+   · 같은 등급의 오브는 모두 같은 색감으로 그려진다 (개별 hue 없음).
+   · 문양(sigil)·장식(accent) 조합 150종의 고유함은 그대로 유지.
+   · common    : 실버·슬레이트 그레이 유리 구슬
+   · rare      : 스카이 블루 / 아쿠아 블루 유리 구슬
+   · epic      : 루비 / 크림슨 레드 유리 구슬
+   · legendary : 딥 로열 사파이어 → 시안/아이스 블루 코어 + 샴페인 골드/화이트 림 + 별빛
+   ===================================================================== */
+const ORB_BALL = {
+  common: {
+    c3: '#f4f7fc', c1: '#aeb9cc', c2: '#4a5468', core: '#151a25',
+    halo: [[0, 'rgba(232,238,248,0.52)'], [0.55, 'rgba(150,164,188,0.20)'], [1, 'rgba(0,0,0,0)']],
+    rim: [[0, '#ffffff'], [0.34, '#e6ecf6'], [0.68, '#a9b5c9'], [1, '#7c879b']],
+    rimW: 0.075,
+    sigil: '#ffffff', sigilShadow: 'rgba(255,255,255,0.92)', accent: 'rgba(255,255,255,0.94)',
+    inner: 'rgba(255,255,255,0.34)', depth: 'rgba(5,8,16,0.62)', shadow: 'rgba(6,8,16,0.55)',
+    innerRim: 'rgba(255,255,255,0.36)', spark: false
+  },
+  rare: {
+    c3: '#e4faff', c1: '#3fc4ff', c2: '#0a58bf', core: '#041f56',
+    halo: [[0, 'rgba(140,232,255,0.58)'], [0.55, 'rgba(40,160,240,0.22)'], [1, 'rgba(0,0,0,0)']],
+    rim: [[0, '#ffffff'], [0.30, '#d8f8ff'], [0.64, '#63d4ff'], [1, '#1a86e0']],
+    rimW: 0.078,
+    sigil: '#f4feff', sigilShadow: 'rgba(210,248,255,0.95)', accent: 'rgba(235,252,255,0.95)',
+    inner: 'rgba(255,255,255,0.36)', depth: 'rgba(2,16,48,0.62)', shadow: 'rgba(2,12,40,0.60)',
+    innerRim: 'rgba(220,250,255,0.40)', spark: false
+  },
+  epic: {
+    c3: '#ffe6e9', c1: '#ff4a64', c2: '#a30e2f', core: '#3e0414',
+    halo: [[0, 'rgba(255,120,140,0.62)'], [0.55, 'rgba(225,40,75,0.24)'], [1, 'rgba(0,0,0,0)']],
+    rim: [[0, '#fff6dc'], [0.32, '#ffffff'], [0.64, '#ffd0d6'], [1, '#ff8a9a']],
+    rimW: 0.082,
+    sigil: '#fff5f6', sigilShadow: 'rgba(255,228,214,0.95)', accent: 'rgba(255,240,235,0.94)',
+    inner: 'rgba(255,255,255,0.36)', depth: 'rgba(40,2,12,0.64)', shadow: 'rgba(30,2,10,0.62)',
+    innerRim: 'rgba(255,230,220,0.40)', spark: false
+  },
+  legendary: {
+    c3: '#e8fcff', c1: '#2fa6ff', c2: '#0b2c96', core: '#040b3d',
+    halo: [[0, 'rgba(120,212,255,0.60)'], [0.50, 'rgba(70,132,255,0.24)'], [0.80, 'rgba(255,226,140,0.16)'], [1, 'rgba(0,0,0,0)']],
+    rim: [[0, '#fff6c8'], [0.26, '#ffe27a'], [0.50, '#ffffff'], [0.74, '#aef2ff'], [1, '#ffe9a8']],
+    rimW: 0.09,
+    sigil: null, /* 레전더리 문양은 샴페인 화이트→순백→아이스 화이트 그라데이션으로 12c에서 생성 */
+    sigilShadow: 'rgba(255,236,170,0.98)', accent: 'rgba(255,246,214,0.96)',
+    inner: 'rgba(255,255,255,0.38)', depth: 'rgba(2,6,40,0.68)', shadow: 'rgba(2,6,30,0.68)',
+    innerRim: 'rgba(255,244,205,0.42)', spark: true
+  }
+};
+
 /* 보스 테마 분류 — 오브 저항/상성 계산용 */
 function orbBossGroup(id) {
   if (id === 'awakened' || id === 'chara') return 'au';
@@ -1519,13 +1568,11 @@ for (let i = 0; i < ORB_LIST.length; i++) {
   o.index = i;
   if (!o.sigil) o.sigil = ORB_SIGILS[i % ORB_SIGILS.length];
   if (!o.accent) o.accent = ORB_ACCENTS[Math.floor(i / ORB_SIGILS.length) % ORB_ACCENTS.length];
-  /* 색 — 황금각 분포로 150종 모두 다른 색조 */
-  const hue = Math.round((i * 137.508 + 12) % 360);
-  const sat = o.rarity === 'common' ? 38 : o.rarity === 'rare' ? 72 : o.rarity === 'epic' ? 84 : 90;
-  const lig = o.rarity === 'common' ? 70 : o.rarity === 'rare' ? 68 : o.rarity === 'epic' ? 68 : 72;
-  o.c1 = 'hsl(' + hue + ',' + sat + '%,' + lig + '%)';
-  o.c2 = 'hsl(' + ((hue + 42) % 360) + ',' + sat + '%,' + Math.max(34, lig - 22) + '%)';
-  o.c3 = 'hsl(' + ((hue + 300) % 360) + ',' + Math.min(100, sat + 8) + '%,' + Math.min(92, lig + 16) + '%)';
+  /* 색(v11.4.1) — 같은 등급끼리 완전 통일: 개별 hue 랜덤 제거, 등급 팔레트만 사용 */
+  const P = ORB_BALL[o.rarity] || ORB_BALL.common;
+  o.c1 = P.c1;
+  o.c2 = P.c2;
+  o.c3 = P.c3;
 }
 
 const ORB_BY_ID = {};
@@ -2338,27 +2385,32 @@ function drawOrbAccent(g, cx, cy, R, acc, color) {
   g.restore();
 }
 
-/* 유리 구(球) 아이콘을 오프스크린 캔버스에 그린다 */
+/* 유리 구(球) 아이콘을 오프스크린 캔버스에 그린다 — v11.4.1 등급별 통일 색감 */
 function drawOrbIconCanvas(g, cx, cy, R, def) {
   const Rr = ORB_RARITY[def.rarity] || ORB_RARITY.common;
+  const P = (typeof ORB_BALL !== 'undefined' && ORB_BALL[def.rarity]) ? ORB_BALL[def.rarity] : ORB_BALL.common;
   g.save();
-  // 등급별 바깥 후광
+  // 등급별 바깥 후광 (캔버스 가장자리에서 잘리지 않도록 1.22R 안에서 투명해짐)
   g.save();
-  const halo = g.createRadialGradient(cx, cy, R * 0.6, cx, cy, R * 1.42);
-  if (def.rarity === 'legendary') { halo.addColorStop(0, 'rgba(110,200,255,0.55)'); halo.addColorStop(0.6, 'rgba(80,140,255,0.22)'); halo.addColorStop(1, 'rgba(0,0,0,0)'); }
-  else if (def.rarity === 'epic') { halo.addColorStop(0, 'rgba(255,120,130,0.5)'); halo.addColorStop(0.6, 'rgba(220,40,70,0.2)'); halo.addColorStop(1, 'rgba(0,0,0,0)'); }
-  else if (def.rarity === 'rare') { halo.addColorStop(0, 'rgba(140,230,255,0.5)'); halo.addColorStop(0.6, 'rgba(40,150,240,0.18)'); halo.addColorStop(1, 'rgba(0,0,0,0)'); }
-  else { halo.addColorStop(0, 'rgba(220,226,238,0.25)'); halo.addColorStop(1, 'rgba(0,0,0,0)'); }
-  g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, R * 1.42, 0, TAU); g.fill();
+  const halo = g.createRadialGradient(cx, cy, R * 0.62, cx, cy, R * 1.22);
+  for (let i = 0; i < P.halo.length; i++) halo.addColorStop(P.halo[i][0], P.halo[i][1]);
+  g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, R * 1.22, 0, TAU); g.fill();
   g.restore();
 
-  // 구(球) 몸통 — 유리/크리스탈
-  const body = g.createRadialGradient(cx - R * 0.34, cy - R * 0.4, R * 0.06, cx, cy, R);
+  // 드롭 섀도 — 카드 배경 위에서 구슬이 묻히지 않도록 어두운 접지 그림자
+  g.save();
+  g.shadowColor = P.shadow; g.shadowBlur = R * 0.20; g.shadowOffsetY = R * 0.075;
+  g.fillStyle = P.core;
+  g.beginPath(); g.arc(cx, cy, R * 0.94, 0, TAU); g.fill();
+  g.restore();
+
+  // 구(球) 몸통 — 등급 통일 유리/크리스탈 (밝은 코어 → 등급색 → 깊은 바닥)
+  const body = g.createRadialGradient(cx - R * 0.36, cy - R * 0.42, R * 0.04, cx + R * 0.02, cy + R * 0.04, R * 1.02);
   body.addColorStop(0, '#ffffff');
-  body.addColorStop(0.18, def.c3 || '#e8f6ff');
-  body.addColorStop(0.48, def.c1 || '#6fd8ff');
-  body.addColorStop(0.82, def.c2 || '#1e56b8');
-  body.addColorStop(1, 'rgba(6,10,26,0.98)');
+  body.addColorStop(0.13, P.c3);
+  body.addColorStop(0.42, P.c1);
+  body.addColorStop(0.78, P.c2);
+  body.addColorStop(1, P.core);
   g.beginPath(); g.arc(cx, cy, R * 0.94, 0, TAU);
   g.fillStyle = body; g.fill();
 
@@ -2367,44 +2419,66 @@ function drawOrbIconCanvas(g, cx, cy, R, def) {
   g.beginPath(); g.arc(cx, cy, R * 0.86, 0, TAU); g.clip();
   // 내부 발광
   const ig = g.createRadialGradient(cx, cy, 0, cx, cy, R * 0.78);
-  ig.addColorStop(0, 'rgba(255,255,255,0.34)');
+  ig.addColorStop(0, P.inner);
   ig.addColorStop(0.6, 'rgba(255,255,255,0.06)');
-  ig.addColorStop(1, 'rgba(0,0,0,0.22)');
+  ig.addColorStop(1, 'rgba(0,0,0,0.20)');
   g.fillStyle = ig; g.fillRect(cx - R, cy - R, R * 2, R * 2);
-  g.shadowColor = 'rgba(255,255,255,0.95)';
-  g.shadowBlur = Math.max(4, R * 0.22);
-  const sigCol = 'rgba(255,255,255,0.95)';
+  // 문양 색 — 등급 통일 (레전더리는 샴페인 화이트→순백→아이스 화이트 그라데이션)
+  let sigCol = P.sigil;
+  if (def.rarity === 'legendary') {
+    sigCol = g.createLinearGradient(cx, cy - R * 0.52, cx, cy + R * 0.52);
+    sigCol.addColorStop(0, '#fff7d6'); sigCol.addColorStop(0.5, '#ffffff'); sigCol.addColorStop(1, '#d8f6ff');
+  }
+  g.save();
+  g.shadowColor = P.sigilShadow;
+  g.shadowBlur = Math.max(4, R * (def.rarity === 'legendary' ? 0.30 : 0.22));
   drawOrbSigil(g, cx, cy, R * 0.52, def.sigil, sigCol);
-  drawOrbAccent(g, cx, cy, R * 0.52, def.accent, 'rgba(255,255,255,0.92)');
-  g.shadowBlur = 0;
+  drawOrbAccent(g, cx, cy, R * 0.52, def.accent, P.accent);
+  g.restore();
+  // 깊이감 — 가장자리로 갈수록 등급 고유의 어두운 바닥색으로 가라앉아 문양 대비를 살림
+  const dg = g.createRadialGradient(cx - R * 0.08, cy - R * 0.10, R * 0.30, cx, cy, R * 0.94);
+  dg.addColorStop(0, 'rgba(0,0,0,0)');
+  dg.addColorStop(0.62, 'rgba(0,0,0,0)');
+  dg.addColorStop(1, P.depth);
+  g.fillStyle = dg; g.fillRect(cx - R, cy - R, R * 2, R * 2);
   // 아래쪽 어두운 그라데이션 (입체감)
   const sh = g.createLinearGradient(cx, cy - R * 0.2, cx, cy + R);
-  sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,10,0.55)');
+  sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,10,0.5)');
   g.fillStyle = sh; g.fillRect(cx - R, cy - R, R * 2, R * 2);
   // 반사광 (위쪽 유리 하이라이트)
-  g.fillStyle = 'rgba(255,255,255,0.72)';
-  g.beginPath(); g.ellipse(cx - R * 0.36, cy - R * 0.48, R * 0.3, R * 0.17, -0.62, 0, TAU); g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.9)';
+  g.fillStyle = 'rgba(255,255,255,0.78)';
+  g.beginPath(); g.ellipse(cx - R * 0.36, cy - R * 0.48, R * 0.3, R * 0.16, -0.62, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.95)';
   g.beginPath(); g.ellipse(cx - R * 0.52, cy - R * 0.56, R * 0.08, R * 0.05, -0.62, 0, TAU); g.fill();
   // 아래쪽 반사 아크
-  g.strokeStyle = 'rgba(255,255,255,0.34)'; g.lineWidth = Math.max(1, R * 0.055);
+  g.strokeStyle = 'rgba(255,255,255,0.36)'; g.lineWidth = Math.max(1, R * 0.055);
   g.beginPath(); g.arc(cx, cy, R * 0.78, Math.PI * 0.18, Math.PI * 0.56); g.stroke();
+  // 레전더리 — 별빛 광택 (샴페인 화이트 4갈래 별 + 반짝이 점)
+  if (P.spark) {
+    const drawGlint = (gx, gy, s) => {
+      const gg = g.createRadialGradient(gx, gy, 0, gx, gy, s * 1.6);
+      gg.addColorStop(0, 'rgba(255,250,220,0.75)'); gg.addColorStop(1, 'rgba(255,250,220,0)');
+      g.fillStyle = gg; g.beginPath(); g.arc(gx, gy, s * 1.6, 0, TAU); g.fill();
+      g.fillStyle = '#fffbe6';
+      g.beginPath();
+      g.moveTo(gx, gy - s); g.lineTo(gx + s * 0.22, gy - s * 0.22); g.lineTo(gx + s, gy); g.lineTo(gx + s * 0.22, gy + s * 0.22);
+      g.lineTo(gx, gy + s); g.lineTo(gx - s * 0.22, gy + s * 0.22); g.lineTo(gx - s, gy); g.lineTo(gx - s * 0.22, gy - s * 0.22); g.closePath(); g.fill();
+    };
+    drawGlint(cx + R * 0.44, cy - R * 0.42, R * 0.19);
+    drawGlint(cx + R * 0.58, cy - R * 0.10, R * 0.09);
+    g.fillStyle = 'rgba(255,250,225,0.9)';
+    g.beginPath(); g.arc(cx - R * 0.28, cy + R * 0.52, R * 0.055, 0, TAU); g.fill();
+  }
   g.restore();
 
-  // 등급 테두리 (유리 림)
+  // 등급 통일 림 라이트 (선명한 외곽 유리 테두리)
   g.save();
-  let rim, rimW = Math.max(1.6, R * 0.07);
-  if (def.rarity === 'legendary') {
-    const rg = g.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
-    rg.addColorStop(0, '#fff3b0'); rg.addColorStop(0.4, '#ffe27a'); rg.addColorStop(0.7, '#7fe6ff'); rg.addColorStop(1, '#ffffff');
-    rim = rg; rimW = Math.max(2, R * 0.085);
-  } else if (def.rarity === 'epic') rim = '#ffd3d8';
-  else if (def.rarity === 'rare') rim = '#d2f5ff';
-  else rim = '#e2e6ee';
-  g.strokeStyle = rim; g.lineWidth = rimW;
+  const rimG = g.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+  for (let i = 0; i < P.rim.length; i++) rimG.addColorStop(P.rim[i][0], P.rim[i][1]);
+  g.strokeStyle = rimG; g.lineWidth = Math.max(1.8, R * P.rimW);
   g.beginPath(); g.arc(cx, cy, R * 0.94, 0, TAU); g.stroke();
   // 안쪽 얇은 림
-  g.strokeStyle = 'rgba(255,255,255,0.32)'; g.lineWidth = Math.max(1, R * 0.03);
+  g.strokeStyle = P.innerRim; g.lineWidth = Math.max(1, R * 0.03);
   g.beginPath(); g.arc(cx, cy, R * 0.82, 0, TAU); g.stroke();
   g.restore();
   g.restore();
