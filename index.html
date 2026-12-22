@@ -1197,6 +1197,11 @@ const AU = (function () {
       const now = ac.currentTime + 0.03;
       const T = (opts && opts.impactT != null) ? opts.impactT : 2.20;
       const rank = topRarity === 'legendary' ? 3 : topRarity === 'epic' ? 2 : topRarity === 'rare' ? 1 : 0;
+      // 0) 낙하 시작 — 부드러운 차임 휘이잉 + 바운드 착지음
+      _gNoise(now, 0.50, 0.05, 'bandpass', 320, 1.3, 2100, bus, 0.06);
+      _gTone(now, 660, 0.42, 0.042, 'sine', 1320, bus, 0.06);
+      _gTone(now + 0.55, 110, 0.16, 0.085, 'sine', 62, bus, 0.012);
+      _gTone(now + 0.57, 1760, 0.22, 0.038, 'triangle', null, bus, 0.012);
       // 1) 차징 스윕 — 최고 등급 기준으로 길고 깊어진다 (끝은 모두 impact 시각에 맞춤)
       const dur = [0.50, 0.88, 1.24, 1.64][rank];
       const st = now + Math.max(0, T - dur - 0.02);
