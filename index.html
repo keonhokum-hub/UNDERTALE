@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v12.3.2 · 2026-12-23';
+const BUILD_TAG = 'v12.3.3 · 2026-12-23';
 
 /* ------------------------------------------------------------------
    v6.5 — 난이도: normal(일반) / hardcore(하드코어)
@@ -9566,6 +9566,12 @@ function drawOrbEnhRowBig(cx, cy, lv, opts) {
                    ② 폭발·칠흑 침묵(1.35~2.05, 백열 섬광·유리 파편→암전, 미세한 푸른 불씨 쿵-쿵) →
                    ③ 청염 초신성(2.05~3.05, 푸른 충격파 링 3겹·시안 불길 흡입·1.25배 3D 청염 테서렉트 점화) →
                    ④ 타이틀 슬램(3.05~5.0, '작열하는 화염의 원천' / 'BLAZING SOURCE OF FLAME')
+       격파(완파) 5.0초 (v12.3.3 4단계 — 2페이즈 격파 → death 컷신 → 승리 대사 4줄 → winGame('fight')):
+                   ① 균열 확산(0~1.85, 거대 1.25× 3D 청염 테서렉트가 점점 느려지며 덜덜 떨림 — 표면 균열 4→10→26줄 거미줄,
+                      틈새 백청광·진동 1→14px·파란 불티/파편 낙하 · vh_crack 점점 빠르게/높게) →
+                   ② 완전 파열(1.85~2.65, 백청 섬광·방사 광선·충격파 링 3겹 + 유리/크리스탈 파편 68조각 완전 소멸 · vh_death·BGM 정지) →
+                   ③ 재·불씨 여운(2.65~3.85, 텅 빈 자리·칠흑 속 식어가는 재와 희미한 푸른 불씨 · 낮은 여운음) →
+                   ④ 격파 타이틀 슬램(3.85~5.0, '화염의 원천, 소멸' / 'SOURCE OF FLAME · SHATTERED' / 'FINAL BOSS DEFEATED')
    · 공격 10종 (기존 v12.2 그대로):
        ① 불지네 소환 (centipede)        ② 지네 파고들기 (burrow)
        ③ 필멸의 각인 (brand)            ④ 화염의 원천 박동 (heartbeat)
@@ -9587,8 +9593,12 @@ const VH_SLOW_MUL = 0.78;               // 심장의 고동 진정: 다음 공�
 const VH_BONUS = 1.30;                  // 화염 응시: 다음 FIGHT +30%
 const VH_CUT_INTRO = 3.2;               // 등장 컷신 길이(초) — v12.1 강화
 const VH_CUT_REVIVE = 5.0;              // 부활/진화 컷신 길이(초) — v12.3.2 시네마틱 4단계
+const VH_CUT_DEATH = 5.0;               // 격파(완파) 컷신 길이(초) — v12.3.3 시네마틱 4단계
 const VH_CUT_INTRO_LOCK = 0.8;          // v12.1 — 컷신 시작 직후 최소 스킵 보호(초)
 const VH_CUT_REVIVE_LOCK = 0.9;         // v12.1 — 부활 컷신 최소 스킵 보호(초)
+const VH_CUT_DEATH_LOCK = 0.9;          // v12.3.3 — 격파 컷신 최소 스킵 보호(초)
+/* v12.3.3 — 격파 컷신 균열 사운드 스케줄(초) — 점점 짧아지는 간격으로 빠르게 연속 */
+const VH_DEATH_CRACK_T = [0.16, 0.42, 0.66, 0.88, 1.06, 1.22, 1.36, 1.48, 1.58, 1.67, 1.75, 1.81];
 /* v12.3.1 — 작열 모드(2페이즈) 전용 강화 + 공격 템포 */
 const VH_P2_DMG = 2;                    // 2페이즈 모든 공격 피해 ×2
 const VH_P2_SIZE = 1.20;                // 2페이즈 투사체·공격 크기·판정 ×1.20
@@ -9703,13 +9713,29 @@ function voidHeartStartRevive() {
   if (G.sound) { AU.stopMusic(); AU.sfx('vh_crack'); }
   return true;
 }
+/* v12.3.3 — 2페이즈 〈작열하는 화염의 원천〉 격파(사망) → 완파 컷신 시작 (5.0초) */
+function voidHeartStartDeath() {
+  const A = G.vh; if (!A) return false;
+  G.bullets.length = 0; G.pattern = null; G.subKind = null; G.enemy = null;
+  A.cut = { kind: 'death', t: 0, dur: VH_CUT_DEATH, crackI: 0, boom: false, ash1: false, ash2: false, slamed: false,
+            skipLock: VH_CUT_DEATH_LOCK, guardUntil: performance.now() + VH_CUT_DEATH_LOCK * 1000 + 60 };
+  A.burnT = 0; A.burnTickT = 0; A.burnTick = 0; A.burnFlash = 0;
+  G.phase = 'cutscene';
+  G.soul.mode = 'red';
+  G.invuln = 99;
+  setBox(LAY.box);
+  return true;
+}
 /* 컷신이 끝났을 때의 후처리 (스킵 포함) */
 function vhCutEnd() {
   const A = G.vh; if (!A || !A.cut) return;
   const kind = A.cut.kind;
   A.cut = null;
   if (G.scene !== 'battle' || G.bossId !== 'voidheart') return;
-  if (kind === 'intro') {
+  if (kind === 'death') {
+    // 격파 컷신 종료 — 기존 승리 대사 4줄 → winGame('fight')
+    vhWinSay();
+  } else if (kind === 'intro') {
     G.flash = Math.max(G.flash, 0.25); G.flashCol = '#ff2a10';
     G.invuln = 1.0;   // 컷신 동안의 99 무적을 해제하고 짧은 무적만 남긴다
     G.phase = 'dialog';
@@ -9752,6 +9778,10 @@ function vhCutSkip() {
     G.flash = Math.max(G.flash, 0.85); G.flashCol = '#bff2ff';
     G.shake = Math.max(G.shake, 18);
     vhBurst(LAY.bossCx, 150, 40, true);
+  } else if (kind === 'death') {
+    // 격파 컷신 스킵 — 음악을 끊고 곧바로 승리 대사로
+    if (G.sound) AU.stopMusic();
+    G.flash = Math.max(G.flash, 0.35); G.flashCol = '#bfeaff';
   } else {
     G.flash = Math.max(G.flash, 0.2); G.flashCol = '#ff2a10';
   }
@@ -9836,19 +9866,24 @@ function vhDrawBurnFx(s) {
   ctx.restore();
 }
 
-/* ---------------------------------------------- 승리 대사 */
+/* ---------------------------------------------- 승리 대사
+   v12.3.3 — 곧바로 대사로 가지 않고 격파(완파) 컷신(death, 5.0초)을 먼저 재생한다.
+   컷신이 끝나면(vhCutEnd → kind==='death') vhWinSay() 로 기존 4줄 승리 대사 → winGame('fight'). */
 function vhWinDialogue() {
   if (G.scene !== 'battle') return;
-  G.bullets.length = 0; G.pattern = null; G.enemy = null;
+  G.bullets.length = 0; G.pattern = null; G.subKind = null; G.enemy = null;
+  if (G.vh && !G.vh.cut) { voidHeartStartDeath(); return; }
+  vhWinSay();
+}
+/* 기존 4줄 승리 대사 → winGame('fight') (격파 컷신 종료·스킵 뒤에 호출) */
+function vhWinSay() {
+  if (G.scene !== 'battle') return;
   const blue = vhPhase() >= 2;
-  G.flash = 1; G.flashCol = blue ? '#d6f8ff' : '#ffe0b0';
-  G.shake = 20;
+  G.bullets.length = 0; G.pattern = null; G.enemy = null;
   G.phase = 'dialog';
   setBox(LAY.box);
   G.soul.mode = 'red';
   G.invuln = 99;
-  if (G.sound) { AU.sfx('vh_death'); }
-  vhBurst(LAY.bossCx, 150, 60, blue);
   say([
     blue ? '* 푸른 불꽃이 천천히 잦아들며, 테서렉트의 빛이 꺼져 간다.' : '* 주황 불꽃이 흩어지며, 테서렉트가 식어 간다.',
     '* 작열하는 화염의 원천: ...끝내, 꺼뜨리는 자가 나타났구나.',
@@ -9940,6 +9975,25 @@ function updateVoidHeart(dt) {
       if (t > 0.98 && Math.random() < 0.6) {
         addPart({ x: LAY.bossCx + rnd(-110, 110), y: 250 + rnd(-70, 40), vx: rnd(-34, 34), vy: rnd(-160, -60), life: rnd(0.4, 0.9), max: 0.9, color: pick(['#ff2a10', '#ff6a1a', '#ffb020', '#ffe9a0']), size: rnd(1.6, 3.4), noGrav: true });
       }
+    } else if (C.kind === 'death') {
+      // 격파(완파) — v12.3.3 타임라인(5.0초):
+      //   0~1.85 균열 확산(vh_crack 점점 빠르게/높게) → 1.85 완전 파열(vh_death·BGM 정지·칠흑 침묵) →
+      //   2.65~3.85 재·불씨 여운(낮은 여운음) → 3.85 타이틀 슬램(vh_slam) → 5.0 종료 → 승리 대사 4줄
+      while (C.crackI < VH_DEATH_CRACK_T.length && t >= VH_DEATH_CRACK_T[C.crackI]) {
+        C.crackI++;
+        // 뒤로 갈수록 vh_shard(고음 균열)를 섞어 '점점 높게' 연속으로 들리게 한다
+        if (G.sound) AU.sfx(C.crackI >= 6 && (C.crackI % 2 === 0) ? 'vh_shard' : 'vh_crack');
+        G.shake = Math.max(G.shake, 3 + C.crackI * 0.9);
+      }
+      if (!C.boom && t >= 1.85) {   // 완전 파열 — vh_death + 음악 정지(칠흑 침묵의 시작)
+        C.boom = true;
+        if (G.sound) { AU.stopMusic(); AU.sfx('vh_death'); }
+        G.shake = Math.max(G.shake, 28); G.flash = Math.max(G.flash, 0.5); G.flashCol = '#e8fbff';
+        G.parts.length = 0;
+      }
+      if (!C.ash1 && t >= 2.78) { C.ash1 = true; if (G.sound) AU.sfx('vh_heartbeat_lo'); G.shake = Math.max(G.shake, 1.5); }
+      if (!C.ash2 && t >= 3.34) { C.ash2 = true; if (G.sound) AU.sfx('vh_heartbeat_lo'); G.shake = Math.max(G.shake, 1.2); }
+      if (!C.slamed && t >= 3.85) { C.slamed = true; if (G.sound) AU.sfx('vh_slam'); G.shake = Math.max(G.shake, 18); }
     } else {
       // 부활/진화 — v12.3.2 타임라인(5.0초):
       //   0~1.35 과부하·균열 → 1.35~2.05 폭발·칠흑 침묵(푸른 불씨 쿵-쿵) → 2.05~3.05 청염 초신성 → 3.05~5.0 타이틀 슬램
@@ -46521,7 +46575,7 @@ function drawTitle() {
    v12.3 DRAW — 〈화염의 원천〉 (SOURCE OF FLAME → 작열하는 화염의 원천) · 테서렉트
    · 아트: VH_P1_SRC(주황·호박 불꽃 테서렉트) / VH_P2_SRC(찬란한 푸른 불꽃 테서렉트) — 투명 알파 WebP data URI (08f-v12-art.js)
    · 보스: 부유·맥동·미세 3D 회전(요우) + 모서리 블룸 + 내부 불티 소용돌이 + 위로 타오르는 불꽃 혀 + 불씨
-   · 2페이즈 1.2배 · 컷신: 등장(3.2초) · 부활/진화(5.0초 · v12.3.2 시네마틱 4단계) — 전체 화면 오버레이
+   · 2페이즈 1.2배 · 컷신: 등장(3.2초) · 부활/진화(5.0초 · v12.3.2 시네마틱 4단계) · 격파/완파(5.0초 · v12.3.3 시네마틱 4단계) — 전체 화면 오버레이
    · 탄막: vhcent · vhember · vhcrack · vhbrand · vhfrag · vhring · vhspark · vhbeam · vhshard …
    · 배경(BG91_STATIC/FX) · THE END 두 보스 쇼케이스(심연 + 화염의 원천)
    ===================================================================== */
@@ -47398,6 +47452,7 @@ function vhCutInwardTongues(cx, cy, t, p, blue, n) {
    · opt: { beat, glow, flash, alpha, crack, hot }
    ===================================================================== */
 let VH_CUT_CRACKS = null;
+let VH_CUT_CRACKS_DEEP = null;
 function vhCutFacePt(f, u, v) {
   switch (f) {
     case 0: return [u, v, -1];
@@ -47428,6 +47483,41 @@ function vhCutCrackPaths() {
   VH_CUT_CRACKS = out;
   return out;
 }
+/* v12.3.3 격파 컷신 전용 — 거미줄처럼 촘촘한 26줄 균열 (메인 14줄 + 가지 12줄) — v12.3.2 부활 컷신의 12줄 균열은 그대로 둔다 */
+function vhCutCrackPathsDeep() {
+  if (VH_CUT_CRACKS_DEEP) return VH_CUT_CRACKS_DEEP;
+  const out = [];
+  for (let i = 0; i < 14; i++) {
+    const f = (i * 5 + 1) % 6;
+    const a0 = i * 1.795 + 0.31;
+    let u = Math.cos(a0) * 0.10, v = Math.sin(a0) * 0.10;
+    const du = Math.cos(a0), dv = Math.sin(a0);
+    const pts = [];
+    for (let s = 0; s <= 6; s++) {
+      pts.push(vhCutFacePt(f, u, v));
+      const zig = (s % 2 ? 1 : -1) * (0.08 + 0.06 * ((i + s) % 3));
+      u = clamp(u + du * 0.19 - dv * zig, -1, 1);
+      v = clamp(v + dv * 0.19 + du * zig, -1, 1);
+    }
+    out.push({ pts: pts, delay: (i / 14) * 0.36 });
+  }
+  for (let j = 0; j < 12; j++) {
+    const f = (j * 7 + 3) % 6;
+    const a0 = j * 2.13 + 1.1;
+    let u = Math.cos(a0) * 0.38, v = Math.sin(a0) * 0.38;
+    const du = Math.cos(a0 + 0.6), dv = Math.sin(a0 + 0.6);
+    const pts = [];
+    for (let s = 0; s <= 4; s++) {
+      pts.push(vhCutFacePt(f, u, v));
+      const zig = (s % 2 ? -1 : 1) * (0.09 + 0.06 * ((j + s) % 2));
+      u = clamp(u + du * 0.20 - dv * zig, -1, 1);
+      v = clamp(v + dv * 0.20 + du * zig, -1, 1);
+    }
+    out.push({ pts: pts, delay: 0.22 + (j / 12) * 0.30 });
+  }
+  VH_CUT_CRACKS_DEEP = out;
+  return out;
+}
 function vhCut3DTess(cx, cy, size, yaw, tiltX, rollZ, blue, opt) {
   opt = opt || {};
   const beat = opt.beat != null ? opt.beat : 0.5;
@@ -47435,6 +47525,10 @@ function vhCut3DTess(cx, cy, size, yaw, tiltX, rollZ, blue, opt) {
   const fl = clamp(opt.flash || 0, 0, 1);
   const baseA = clamp(opt.alpha != null ? opt.alpha : 1, 0, 1);
   const crackK = clamp(opt.crack || 0, 0, 1);
+  const crackDeep = !!opt.crackDeep;
+  const centerMul = opt.centerMul != null ? clamp(opt.centerMul, 0, 1) : 1;   // v12.3.3 — 격파 컷신: 중심 백열을 낮춰 거미줄 균열이 읽히게
+  const coreA = opt.coreAlpha != null ? clamp(opt.coreAlpha, 0, 1) : 0.96;
+  const coreK = opt.coreK != null ? opt.coreK : 1;
   const hot = clamp(opt.hot || 0, 0, 1);
   if (baseA <= 0.004 || size <= 2) return;
   const P = vhPalette(blue);
@@ -47523,12 +47617,12 @@ function vhCut3DTess(cx, cy, size, yaw, tiltX, rollZ, blue, opt) {
   ctx.restore();
 
   // 3) 내부 코어 — 유리 큐브 안에서 살아 숨 쉬는 불꽃 구름
-  const coreD = size * 0.64;
+  const coreD = size * 0.64 * coreK;
   const coreRot = Math.sin(yaw * 0.5 + (blue ? 0.8 : 0)) * 0.22 + yaw * (blue ? 0.14 : 0.09);
   const coreScale = 1 + 0.03 * Math.sin(yaw * (blue ? 3.4 : 2.6)) + 0.05 * (beat - 0.5);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = clamp(0.32 + 0.16 * beat + 0.14 * glow + 0.16 * hot, 0, 0.9) * baseA;
+  ctx.globalAlpha = clamp((0.32 + 0.16 * beat + 0.14 * glow + 0.16 * hot) * centerMul, 0, 0.9) * baseA;
   const hr = coreD * 0.74;
   ctx.drawImage(vhGlowSprite(blue), cx - hr, cy - hr, hr * 2, hr * 2);
   ctx.restore();
@@ -47536,7 +47630,7 @@ function vhCut3DTess(cx, cy, size, yaw, tiltX, rollZ, blue, opt) {
     const cd = coreD * coreScale;
     ctx.save();
     ctx.translate(cx, cy); ctx.rotate(coreRot);
-    ctx.globalAlpha = 0.96 * baseA;
+    ctx.globalAlpha = coreA * baseA;
     ctx.drawImage(core, -cd / 2, -cd / 2, cd, cd);
     ctx.restore();
     if (fl + hot > 0.02) {
@@ -47550,7 +47644,7 @@ function vhCut3DTess(cx, cy, size, yaw, tiltX, rollZ, blue, opt) {
   }
   // 중심 백열 핵 박동
   vhGlow(cx, cy, size * (blue ? 0.25 : 0.22) * (0.84 + 0.28 * beat + 0.18 * glow + 0.28 * hot), blue,
-    clamp((blue ? 0.40 : 0.30) + 0.14 * beat + 0.16 * glow + 0.22 * hot, 0, 0.95) * baseA);
+    clamp((blue ? 0.40 : 0.30) + 0.14 * beat + 0.16 * glow + 0.22 * hot, 0, 0.95) * centerMul * baseA);
 
   // 4) 큐브 안을 도는 불티·화염 기류
   ctx.save();
@@ -47640,7 +47734,7 @@ function vhCut3DTess(cx, cy, size, yaw, tiltX, rollZ, blue, opt) {
 
   // 8) 표면 백열 균열 — 3D 면 위에 박혀 테서렉트와 함께 회전하며 쫙쫙 번진다
   if (crackK > 0.01) {
-    const paths = vhCutCrackPaths();
+    const paths = crackDeep ? vhCutCrackPathsDeep() : vhCutCrackPaths();
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -47667,10 +47761,10 @@ function vhCut3DTess(cx, cy, size, yaw, tiltX, rollZ, blue, opt) {
         ctx.lineTo(a.x + (b.x - a.x) * fr, a.y + (b.y - a.y) * fr);
       }
       ctx.globalAlpha = baseA;
-      ctx.strokeStyle = blue ? 'rgba(40,190,255,0.78)' : 'rgba(255,104,14,0.92)';
-      ctx.lineWidth = 5.8; ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,244,' + (0.95 * Math.min(1, pk * 3)).toFixed(3) + ')';
-      ctx.lineWidth = 2.0; ctx.stroke();
+      ctx.strokeStyle = blue ? (crackDeep ? 'rgba(80,214,255,0.88)' : 'rgba(40,190,255,0.78)') : 'rgba(255,104,14,0.92)';
+      ctx.lineWidth = crackDeep ? 7.0 : 5.8; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,244,' + ((crackDeep ? 0.98 : 0.95) * Math.min(1, pk * 3)).toFixed(3) + ')';
+      ctx.lineWidth = crackDeep ? 2.5 : 2.0; ctx.stroke();
     }
     ctx.restore();
   }
@@ -47680,9 +47774,16 @@ function vhCut3DTess(cx, cy, size, yaw, tiltX, rollZ, blue, opt) {
     ctx.globalCompositeOperation = 'lighter';
     const hr2 = size * (0.18 + 0.32 * hot);
     const hg = ctx.createRadialGradient(cx, cy, 2, cx, cy, hr2);
-    hg.addColorStop(0, 'rgba(255,252,238,' + (0.52 * hot * baseA).toFixed(3) + ')');
-    hg.addColorStop(0.45, 'rgba(255,170,70,' + (0.34 * hot * baseA).toFixed(3) + ')');
-    hg.addColorStop(1, 'rgba(255,80,0,0)');
+    if (blue) {
+      // v12.3.3 — 청염 팔레트(보라·붉은기 0%): 균열 사이로 새어 나오는 백청광
+      hg.addColorStop(0, 'rgba(242,253,255,' + (0.58 * hot * baseA).toFixed(3) + ')');
+      hg.addColorStop(0.45, 'rgba(96,212,255,' + (0.38 * hot * baseA).toFixed(3) + ')');
+      hg.addColorStop(1, 'rgba(0,70,190,0)');
+    } else {
+      hg.addColorStop(0, 'rgba(255,252,238,' + (0.52 * hot * baseA).toFixed(3) + ')');
+      hg.addColorStop(0.45, 'rgba(255,170,70,' + (0.34 * hot * baseA).toFixed(3) + ')');
+      hg.addColorStop(1, 'rgba(255,80,0,0)');
+    }
     ctx.fillStyle = hg;
     ctx.beginPath(); ctx.arc(cx, cy, hr2, 0, TAU); ctx.fill();
     ctx.restore();
@@ -47820,6 +47921,280 @@ function drawVoidHeartCutscene() {
         ctx.globalAlpha = (1 - k2) * 0.9;
         ctx.drawImage(vhGlowSprite(false), cx + Math.cos(a) * rr * 1.2 - gs, 634 + Math.sin(a) * rr * 0.55 - gs, gs * 2, gs * 2);
       }
+      ctx.restore();
+    }
+  } else if (C.kind === 'death') {
+    /* ================= 〈작열하는 화염의 원천〉 격파(완파) 컷신 (v12.3.3 · 5.0초 · 시네마틱 4단계) =================
+       ① 0.00 ~ 1.85  균열 확산 — 거대(1.25×) 3D 청염 이중 테서렉트가 점점 느려지며 버티듯 덜덜 떨림,
+                        표면 균열이 4 → 10 → 26줄 거미줄처럼 촘촘하고 깊게 번짐. 틈 사이로 눈부신 백청광,
+                        진동 1→14px, 파란 불티·작은 파편이 떨어져 나간다 (순수 청염/시안/화이트 — 보라·붉은기 0%)
+       ② 1.85 ~ 2.65  완전 파열 — 백청 섬광 + 방사 광선 + 충격파 링 3겹 + 유리/크리스탈 파편 68조각이 회전하며
+                        산산조각 → 테서렉트 완전 소멸 (칠흑·정적)
+       ③ 2.65 ~ 3.85  재·불씨 여운 — 텅 빈 자리, 칠흑 속 식어가는 재와 희미한 푸른 불씨가 천천히 흩날리며 떨어진다
+       ④ 3.85 ~ 5.00  격파 타이틀 슬램 — '화염의 원천, 소멸' / 'SOURCE OF FLAME · SHATTERED' / 'FINAL BOSS DEFEATED'
+       ============================================================================================================ */
+    const T_SHAT = 1.85, T_ASH = 2.65, T_SLAM_D = 3.85;
+    const tY = tessYR;
+    const baseSz = Math.min(W * 0.62, 242);
+    const szD = baseSz * 1.25;                       // 2P — 거대 1.25×
+    // 식어가는 재(회백) · 희미한 푸른 불씨 — 3·4단계 공용 여운 필드
+    const drawAshField = (alphaMul) => {
+      const at = Math.max(0, t - T_ASH);
+      ctx.save();
+      for (let i = 0; i < 70; i++) {
+        const h1 = ((i * 0.618 + 0.21) % 1), h2 = ((i * 0.377 + 0.57) % 1), h3 = ((i * 0.754 + 0.33) % 1);
+        const cyc = ((at * (0.11 + 0.12 * h2) + h3) % 1 + 1) % 1;
+        const ax = cx + Math.sin(i * 2.39 + t * 0.9) * (30 + 150 * h1) + (h1 - 0.5) * 70;
+        const ay = tY - 190 + cyc * 470;
+        const al = Math.sin(cyc * Math.PI) * (0.40 + 0.45 * h3) * alphaMul;
+        const sz = 1.7 + 2.6 * h1;
+        ctx.globalAlpha = clamp(al, 0, 1);
+        ctx.fillStyle = i % 4 === 0 ? 'rgba(170,186,208,1)' : (i % 4 === 1 ? 'rgba(128,146,170,1)' : (i % 4 === 2 ? 'rgba(98,112,134,1)' : 'rgba(78,90,110,1)'));
+        ctx.fillRect(ax - sz * 0.5, ay, sz, sz * (0.7 + 0.6 * h2));
+      }
+      ctx.restore();
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 30; i++) {
+        const h1 = ((i * 0.618 + 0.41) % 1), h2 = ((i * 0.377 + 0.13) % 1), h3 = ((i * 0.754 + 0.71) % 1);
+        const cyc = ((at * (0.16 + 0.16 * h2) + h3) % 1 + 1) % 1;
+        const ex = cx + Math.sin(i * 2.39 + 0.7 + t * 0.7) * (24 + 140 * h1);
+        const ey = tY + 150 - cyc * 360;
+        const al = Math.sin(cyc * Math.PI) * (0.48 + 0.40 * h3) * alphaMul;
+        const gs = Math.max(1.6, 3.6 + 3.6 * (1 - cyc) * h2 + 1.2 * Math.sin(t * 3 + i));
+        ctx.globalAlpha = clamp(al * (0.7 + 0.3 * Math.sin(t * 5 + i * 1.7)), 0, 1);
+        ctx.drawImage(vhGlowSprite(true), ex - gs, ey - gs, gs * 2, gs * 2);
+      }
+      ctx.restore();
+    };
+    if (t < T_SHAT) {
+      /* ---------------- ① 균열 확산 (0 ~ 1.85) ---------------- */
+      const ok = clamp(t / T_SHAT, 0, 1);
+      const ok2 = ok * ok;
+      // 어둠 속에서 번지는 푸른 열광
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const vg = ctx.createRadialGradient(cx, tY, 8, cx, tY, 170 + 260 * ok);
+      vg.addColorStop(0, 'rgba(40,150,255,' + (0.14 + 0.20 * ok2).toFixed(3) + ')');
+      vg.addColorStop(0.5, 'rgba(0,70,200,' + (0.05 + 0.12 * ok2).toFixed(3) + ')');
+      vg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+      // 화면 진동 — 점점 격해진다 (1 → 14px)
+      const sh = 1.0 + 13.0 * ok2;
+      const shX = Math.sin(t * 113) * sh + Math.sin(t * 59 + 1.1) * sh * 0.5;
+      const shY = Math.cos(t * 97 + 0.6) * sh + Math.sin(t * 71 + 2.3) * sh * 0.5;
+      ctx.save();
+      ctx.translate(shX, shY);
+      // 점점 느려지며 버티는 회전 (2.6 → 0.75 rad/s) + 덜덜 떨림
+      const yawD = 0.45 + t * (2.6 - 1.85 * ok);
+      const tr = 0.04 + 0.05 * ok;
+      const tiltD = 0.36 + Math.sin(t * (23 + 15 * ok)) * tr + Math.sin(t * 7.3) * 0.05;
+      const rollD = Math.cos(t * (19 + 13 * ok)) * tr * 0.9 + Math.sin(t * 3.1) * 0.04;
+      const beatD = 0.5 + 0.5 * Math.sin(t * (9 + 16 * ok));
+      const jit = (0.5 + 3.0 * ok) * Math.sin(t * 87);
+      const jitY = (0.4 + 2.4 * ok) * Math.cos(t * 79 + 0.7);
+      // 뒤편 후광
+      vhCutTessGlow(cx + jit, tY + jitY, szD * 0.50, szD * 0.50, true, 0.5 + 0.32 * ok);
+      // 실시간 3D 청염 이중 테서렉트 — 표면 균열이 4 → 10 → 26줄로 거미줄처럼 번지고, 틈으로 백청광이 난다
+      const ck = clamp((t - 0.06) / (T_SHAT - 0.14), 0, 1);
+      // v12.3.3 — 격파 컷신: 코어 불꽃이 메마르며(centerMul·coreAlpha↓) 균열 거미줄이 선명하게 읽힌다
+      vhCut3DTess(cx + jit, tY + jitY, szD * (1 + 0.02 * ok + 0.012 * Math.sin(t * 37) * ok),
+        yawD, tiltD, rollD, true,
+        { beat: beatD, glow: 0.35 + 0.15 * ok, crack: ck, crackDeep: true, hot: Math.max(0, (ok - 0.5) / 0.5) * 0.25,
+          centerMul: 0.25, coreAlpha: 0.45, coreK: 0.85 });
+      // 감싸는 청염 코로나 — 불길이 점점 메마르며 흔들린다
+      vhFlameCorona(cx + jit, tY + jitY, szD * 0.20 * (0.95 - 0.10 * ok), szD * 0.20 * (0.95 - 0.10 * ok), t, true,
+        clamp(0.42 - 0.20 * ok + 0.10 * Math.sin(t * 21), 0.1, 0.8), ok > 0.78, 0.7);
+      ctx.restore();
+      // 갈라진 틈 사이로 새어 나오는 눈부신 백청광 (점점 강해진다)
+      if (ok > 0.30) {
+        const lk = (ok - 0.30) / 0.70;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const fg2 = ctx.createRadialGradient(cx, tY, 4, cx, tY, 50 + 150 * lk);
+        fg2.addColorStop(0, 'rgba(244,253,255,' + (0.04 * lk + 0.14 * lk * lk).toFixed(3) + ')');
+        fg2.addColorStop(0.45, 'rgba(120,220,255,' + (0.10 * lk).toFixed(3) + ')');
+        fg2.addColorStop(1, 'rgba(0,60,180,0)');
+        ctx.fillStyle = fg2; ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+      // 파란 불티·작은 파편이 떨어져 나간다 (균열이 커질수록 많아진다)
+      ctx.save();
+      for (let i = 0; i < 40; i++) {
+        if (i >= 12 + Math.floor(28 * ok)) continue;
+        const h1 = ((i * 0.618 + 0.11) % 1), h2 = ((i * 0.377 + 0.31) % 1), h3 = ((i * 0.754 + 0.07) % 1);
+        const ang = h1 * TAU + 0.25 + Math.sin(t * 2.3 + i) * 0.10 + (i % 2 ? Math.PI : 0);
+        const ph = ((t * (0.8 + 0.75 * h2) + h3) % 1 + 1) % 1;
+        const r0 = szD * (0.34 + 0.08 * ok);
+        const rr = r0 + ph * ph * (90 + 220 * ok) * (0.6 + 0.5 * h3);
+        const px = cx + Math.cos(ang) * rr, py = tY + Math.sin(ang) * rr * 0.82 + ph * ph * 46 * (0.5 + ok);
+        const al = clamp((1 - ph) * (0.30 + 0.70 * ok), 0, 1) * clamp(ph * 6, 0, 1);
+        if (i % 4 === 0) {
+          const szf = (4 + 6 * h2) * (1 - ph * 0.35) * (0.8 + 0.4 * ok);
+          const rot = i * 1.7 + ph * 6.5 * (i % 2 ? 1 : -1);
+          ctx.save(); ctx.translate(px, py); ctx.rotate(rot);
+          ctx.globalAlpha = al;
+          ctx.fillStyle = i % 8 === 0 ? '#e6fbff' : (i % 8 === 4 ? '#6fe2ff' : '#2a7cff');
+          ctx.beginPath(); ctx.moveTo(0, -szf); ctx.lineTo(szf * 0.78, szf * 0.58); ctx.lineTo(-szf * 0.62, szf * 0.42); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = 'rgba(240,253,255,0.9)'; ctx.lineWidth = 1; ctx.stroke();
+          ctx.restore();
+        } else {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const gs = (3.4 + 3.4 * (1 - ph)) * (0.7 + 0.5 * ok);
+          ctx.globalAlpha = al * 0.9;
+          ctx.drawImage(vhGlowSprite(true), px - gs, py - gs, gs * 2, gs * 2);
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+      // 파열 직전 — 백청 섬광이 균열 전체로 부풀어 오른다 (마지막 0.13초)
+      if (ok > 0.93) {
+        const fk = (ok - 0.93) / 0.07;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const fg3 = ctx.createRadialGradient(cx, tY, 4, cx, tY, 70 + 200 * fk);
+        fg3.addColorStop(0, 'rgba(244,253,255,' + (0.62 * fk).toFixed(3) + ')');
+        fg3.addColorStop(0.5, 'rgba(120,220,255,' + (0.34 * fk).toFixed(3) + ')');
+        fg3.addColorStop(1, 'rgba(0,60,180,0)');
+        ctx.fillStyle = fg3; ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+    } else if (t < T_ASH) {
+      /* ---------------- ② 완전 파열 (1.85 ~ 2.65) ---------------- */
+      const tb = t - T_SHAT;                    // 0 ~ 0.80
+      // 강렬한 백청 섬광 — 파열 직후 0.20초
+      if (tb < 0.20) {
+        const fa = Math.pow(1 - tb / 0.20, 1.25);
+        ctx.save();
+        const fg = ctx.createRadialGradient(cx, tY, 6, cx, tY, Math.max(W, H) * 0.80);
+        fg.addColorStop(0, 'rgba(248,254,255,' + (0.99 * fa).toFixed(3) + ')');
+        fg.addColorStop(0.42, 'rgba(150,232,255,' + (0.80 * fa).toFixed(3) + ')');
+        fg.addColorStop(0.72, 'rgba(30,130,255,' + (0.50 * fa).toFixed(3) + ')');
+        fg.addColorStop(1, 'rgba(0,20,90,' + (0.20 * fa).toFixed(3) + ')');
+        ctx.fillStyle = fg; ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+      // 파열 — 백청 파열광 + 방사 광선 20 + 충격파 링 3겹
+      const p = clamp(tb / 0.66, 0, 1);
+      const ep = easeOut(p);
+      const a = Math.pow(1 - p, 1.2);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const rg = ctx.createRadialGradient(cx, tY, 4, cx, tY, 40 + ep * 330);
+      rg.addColorStop(0, 'rgba(248,254,255,' + (0.96 * a).toFixed(3) + ')');
+      rg.addColorStop(0.35, 'rgba(120,224,255,' + (0.80 * a).toFixed(3) + ')');
+      rg.addColorStop(1, 'rgba(0,70,200,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(cx, tY, 40 + ep * 330, 0, TAU); ctx.fill();
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 20; i++) {
+        const an = (i / 20) * TAU + 0.12 + Math.sin(i * 2.7) * 0.08;
+        const r1 = 22 + ep * (95 + (i % 3) * 46);
+        const r2 = r1 + 46 + (i % 4) * 36;
+        ctx.strokeStyle = i % 2 ? 'rgba(232,251,255,' + (0.90 * a).toFixed(3) + ')' : 'rgba(96,206,255,' + (0.82 * a).toFixed(3) + ')';
+        ctx.lineWidth = (i % 3 === 0 ? 3.2 : 1.8) * (0.4 + 0.6 * a);
+        ctx.beginPath(); ctx.moveTo(cx + Math.cos(an) * r1, tY + Math.sin(an) * r1 * 0.86);
+        ctx.lineTo(cx + Math.cos(an) * r2, tY + Math.sin(an) * r2 * 0.86); ctx.stroke();
+      }
+      for (let j = 0; j < 3; j++) {
+        const rj = (tb - j * 0.08) / 0.62;
+        if (rj <= 0) continue;
+        const rp = clamp(rj, 0, 1);
+        const rr = 34 + easeOut(rp) * (380 + j * 70);
+        const ra = Math.pow(1 - rp, 1.35);
+        ctx.strokeStyle = j === 0 ? 'rgba(238,253,255,' + (0.94 * ra).toFixed(3) + ')' : 'rgba(90,206,255,' + (0.74 * ra).toFixed(3) + ')';
+        ctx.lineWidth = (7.5 - j * 1.8) * (0.5 + 0.5 * ra);
+        ctx.beginPath(); ctx.arc(cx, tY, rr, 0, TAU); ctx.stroke();
+        if (j === 0) {
+          ctx.strokeStyle = 'rgba(255,255,255,' + (0.44 * ra).toFixed(3) + ')'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(cx, tY, rr + 5, 0, TAU); ctx.stroke();
+        }
+      }
+      ctx.restore();
+      // 유리·크리스탈 파편 68조각 (시안 · 화이트 · 딥블루) — 회전하며 사방으로 산산조각
+      for (let i = 0; i < 68; i++) {
+        const h1 = ((i * 0.618 + 0.13) % 1), h2 = ((i * 0.377 + 0.29) % 1), h3 = ((i * 0.754 + 0.47) % 1);
+        const ang = h1 * TAU + 0.18 + (i % 5) * 0.03;
+        const dist = 18 + ep * (150 + 330 * h2) * (1.0 + 0.15 * h3);
+        const dx = cx + Math.cos(ang) * dist;
+        const dy = tY + Math.sin(ang) * dist * 0.82 + p * p * 58;
+        const sz = (6 + 12 * h3) * (1 - p * 0.35);
+        const rot = ang + tb * (5.5 + 6.5 * h2) * (i % 2 ? 1 : -1);
+        ctx.save(); ctx.translate(dx, dy); ctx.rotate(rot);
+        ctx.globalAlpha = clamp(Math.pow(1 - p, 1.15) * 1.3, 0, 1);
+        const csel = i % 5;
+        ctx.fillStyle = csel === 0 ? 'rgba(240,253,255,0.97)' : csel === 1 ? 'rgba(150,236,255,0.95)' : csel === 2 ? 'rgba(60,170,255,0.94)' : csel === 3 ? 'rgba(30,100,230,0.94)' : 'rgba(200,248,255,0.95)';
+        ctx.beginPath();
+        if (i % 3 === 0) { ctx.moveTo(0, -sz); ctx.lineTo(sz * 0.82, sz * 0.58); ctx.lineTo(-sz * 0.66, sz * 0.44); }
+        else if (i % 3 === 1) { ctx.moveTo(-sz * 0.7, -sz * 0.6); ctx.lineTo(sz * 0.9, -sz * 0.1); ctx.lineTo(sz * 0.2, sz * 0.85); ctx.lineTo(-sz * 0.55, sz * 0.3); }
+        else { ctx.moveTo(0, -sz * 0.9); ctx.lineTo(sz * 0.7, 0); ctx.lineTo(0, sz * 0.9); ctx.lineTo(-sz * 0.7, 0); }
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(244,253,255,0.95)'; ctx.lineWidth = 1.25; ctx.stroke();
+        ctx.restore();
+      }
+      // 잔광이 흩어진 뒤 — 어둠이 천천히 내려앉아 완전히 빈 자리로
+      if (tb > 0.34) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,' + (0.86 * clamp((tb - 0.34) / 0.44, 0, 1)).toFixed(3) + ')';
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+    } else if (t < T_SLAM_D) {
+      /* ---------------- ③ 재·불씨 여운 (2.65 ~ 3.85) ---------------- */
+      const tt = t - T_ASH;                     // 0 ~ 1.20
+      const k = clamp(tt / 1.20, 0, 1);
+      // 완전히 빈 자리 — 아주 옅은 푸른 잔광만 서서히 사라진다
+      const gl = 0.26 * (1 - k) * (1 - k);
+      if (gl > 0.01) vhCutTessGlow(cx, tY, 46 + 60 * (1 - k), 46 + 60 * (1 - k), true, gl);
+      drawAshField(0.85 + 0.15 * Math.sin(tt * 2.2));
+    } else {
+      /* ---------------- ④ 격파 타이틀 슬램 (3.85 ~ 5.0) ---------------- */
+      const tt = t - T_SLAM_D;                  // 0 ~ 1.15
+      const k = clamp(tt / 0.62, 0, 1);
+      const sk = clamp(k * 1.3, 0, 1);
+      // 남아 있는 재·불씨가 슬램 뒤에도 계속 천천히 내려앉는다
+      drawAshField(0.55);
+      // 착지 충격 — 셰이크 + 백청 방사 섬광
+      const land = Math.exp(-tt * 3.2);
+      const shS = 18 * land;
+      const shX = Math.sin(t * 127) * shS, shY = Math.cos(t * 109) * shS * 0.8;
+      if (tt < 0.28) {
+        const fa = Math.pow(1 - tt / 0.28, 1.5);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const fg = ctx.createRadialGradient(cx, 580, 8, cx, 580, Math.max(W, H) * 0.52);
+        fg.addColorStop(0, 'rgba(236,252,255,' + (0.86 * fa).toFixed(3) + ')');
+        fg.addColorStop(0.45, 'rgba(70,180,255,' + (0.40 * fa).toFixed(3) + ')');
+        fg.addColorStop(1, 'rgba(0,30,110,0)');
+        ctx.fillStyle = fg; ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+      // 타이틀 씬 스크림
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,4,18,' + (0.60 * sk).toFixed(3) + ')'; ctx.fillRect(0, 512, W, 240);
+      ctx.fillStyle = 'rgba(0,2,12,' + (0.22 * clamp((tt - 0.4) / 0.5, 0, 1)).toFixed(3) + ')'; ctx.fillRect(0, 524, W, 228);
+      ctx.restore();
+      // 격파 타이틀 슬램 — 어둠 위로 내려앉는다
+      ctx.save(); ctx.translate(shX, shY);
+      vhCutTitle('화염의 원천, 소멸', cx, 562, 36, '#f0fcff', '#0090ff', k, 0);
+      const la = clamp((k - 0.3) / 0.5, 0, 1);
+      if (la > 0) {
+        ctx.save(); ctx.globalAlpha = la;
+        ctx.fillStyle = 'rgba(0,229,255,0.9)'; ctx.fillRect(cx - 140 * la, 632, 280 * la, 2);
+        txt('SOURCE OF FLAME · SHATTERED', cx, 640, 11, '#d2f6ff', { align: 'center' });
+        txt('FINAL BOSS DEFEATED', cx, 662, 9.5, 'rgba(160,236,255,0.95)', { align: 'center', kfont: true });
+        ctx.restore();
+      }
+      // 슬램 충격 불씨
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const k2 = clamp(tt / 0.55, 0, 1);
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * TAU + 0.2;
+        const rr = 40 + easeOut(k2) * 170;
+        const gs = 6.5 * (1 - k2 * 0.6);
+        ctx.globalAlpha = (1 - k2) * 0.85;
+        ctx.drawImage(vhGlowSprite(true), cx + Math.cos(a) * rr * 1.25 - gs, 592 + Math.sin(a) * rr * 0.5 - gs, gs * 2, gs * 2);
+      }
+      ctx.restore();
       ctx.restore();
     }
   } else {
@@ -51845,7 +52220,7 @@ window.__ut = {
     const A = G.vh; if (!A) return null;
     return {
       phase: A.phase, revivesLeft: A.revivesLeft, slowNext: A.slowNext, slowT: +A.slowT.toFixed(2),
-      bonusNext: A.bonusNext, cut: A.cut ? { kind: A.cut.kind, t: +A.cut.t.toFixed(2), dur: A.cut.dur } : null,
+      bonusNext: A.bonusNext, cut: A.cut ? { kind: A.cut.kind, t: +A.cut.t.toFixed(2), dur: A.cut.dur, skipLock: A.cut.skipLock } : null,
       bannerTxt: A.bannerTxt || '', hpRatio: +(G.boss.hp / Math.max(1, G.boss.maxhp)).toFixed(3),
       bossHp: G.boss.hp, bossMax: G.boss.maxhp, playerHp: G.player.hp, playerMax: G.player.maxhp,
       pattern: G.pattern ? G.pattern.name : null, kind: G.pattern ? G.pattern.kind : null,
@@ -51880,12 +52255,21 @@ window.__ut = {
     const revived = voidHeartStartRevive();
     return { revived, phase: G.vh.phase, hp: G.boss.hp, maxhp: G.boss.maxhp, cut: G.vh.cut ? G.vh.cut.kind : null, phaseNow: G.phase };
   },
+  /* v12.3.3 — 격파(완파) 컷신 검증용: 2페이즈 HP 0 → death 컷신 시작 */
+  vhDeathNow() {
+    if (G.bossId !== 'voidheart' || !G.vh) return null;
+    G.vh.phase = 2; G.vh.revivesLeft = 0;
+    G.boss.hp = 0;
+    const started = voidHeartStartDeath();
+    return { started, cut: G.vh.cut ? G.vh.cut.kind : null, dur: G.vh.cut ? G.vh.cut.dur : null, skipLock: G.vh.cut ? G.vh.cut.skipLock : null, phaseNow: G.phase };
+  },
   vhCutAt(t) {
     if (G.bossId !== 'voidheart' || !G.vh || !G.vh.cut) return null;
     const C = G.vh.cut;
     C.t = t == null ? 0 : t;
     C.skipLock = 0; C.guardUntil = 0;   // v12.1 — 테스트 훅은 스킵 보호를 해제한다
     C.beat1 = C.beat2 = C.opened = C.boom = C.flipped = C.slamed = (C.t > 0.01);
+    if (C.kind === 'death') { C.crackI = 999; C.ash1 = C.ash2 = (C.t > 0.01); }
     return C.t;
   },
   vhCutSkip() { return (typeof vhCutSkip === 'function') ? vhCutSkip() : false; },
