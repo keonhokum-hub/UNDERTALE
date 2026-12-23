@@ -31042,7 +31042,11 @@ function drawWin() {
   drawHeart(cx, 300, 2.4, G.bossId === 'abyss' ? '#ffffff' : G.bossId === 'voidheart' ? ((typeof vhPhase === 'function' && vhPhase() >= 2) ? '#6fe8ff' : '#ff4a2a') : G.bossId === 'awakened_flame' ? '#f472b6' : G.bossId === 'reddragon' ? '#ff5a3c' : G.bossId === 'yellowdragon' ? '#ffd23a' : G.bossId === 'pinkdragon' ? '#ff7ad9' : C.red);
   const lines = winLinesFor(G.bossId, G.endKind);
   for (let i = 0; i < lines.length; i++) {
-    txt(lines[i], cx, 356 + i * 26, 16, 'rgba(255,255,255,0.8)', { align: 'center', kfont: true });
+    // v13 — 한 줄이 화면 폭을 넘으면(긴 승리 대사) 자동으로 글자 크기를 줄여 좌우 잘림 없이 보여 준다
+    let lfs = 16;
+    const lw0 = measure(lines[i], lfs, true);
+    if (lw0 > W - 24) lfs = Math.max(10.5, lfs * (W - 24) / lw0);
+    txt(lines[i], cx, 356 + i * 26 + (16 - lfs) * 0.5, lfs, 'rgba(255,255,255,0.8)', { align: 'center', kfont: true });
   }
   // v13 — 〈화염의 원천〉 격파로 〈각성한 화염의 원천〉 해금 배지
   if (G.bossId === 'voidheart' && G.awNewUnlock && typeof awIsUnlocked === 'function' && awIsUnlocked()) {
