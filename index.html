@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v13.1 · 2026-12-24';
+const BUILD_TAG = 'v13.1.1 · 2026-12-24';
 
 /* ------------------------------------------------------------------
    v6.5 — 난이도: normal(일반) / hardcore(하드코어)
@@ -1371,6 +1371,55 @@ const AU = (function () {
     return true;
   }
 
+  /* ------------------------------------------- v13.1.1 — 승급 축하 효과음
+     상승 아르페지오 → 0.72초 차임과 함께 '슬램' 임팩트 → 반짝이는 하이 차임.
+     기존 뮤트 설정(enabled)을 그대로 따른다 — 꺼져 있으면 아무 소리도 내지 않는다. */
+  function promoteVfx(tier) {
+    if (!ac || !enabled) return false;
+    try {
+      if (ac.state === 'suspended') ac.resume().catch(e => errors.push('resume ' + e));
+      tier = tier >= 3 ? 3 : tier >= 2 ? 2 : 1;
+      const scale = tier === 3
+        ? [392.00, 523.25, 659.25, 783.99, 987.77, 1046.50, 1318.51, 1567.98, 2093.00, 2637.02]
+        : tier === 2
+          ? [523.25, 659.25, 783.99, 987.77, 1046.50, 1318.51, 1567.98, 2093.00]
+          : [523.25, 587.33, 659.25, 783.99, 1046.50, 1318.51];
+      const span = 600;                       // 마지막 음이 시작되는 시각(ms)
+      const step = span / Math.max(1, scale.length - 1);
+      scale.forEach((f, i) => {
+        later(() => {
+          blip(f, 0.32, 'triangle', 0.075);
+          blip(f * 2, 0.20, 'sine', 0.028);
+        }, Math.round(i * step));
+      });
+      const hit = 720;                        // VFX 별 슬램과 같은 순간
+      later(() => {
+        blip(88, 0.34, 'sine', 0.20, 42);
+        nz(0.26, 0.13, 'highpass', 2200, 0.9, 6000);
+      }, hit);
+      later(() => {
+        const chord = tier === 3
+          ? [783.99, 1046.50, 1318.51, 1567.98, 2093.00, 2637.02, 3135.96]
+          : tier === 2
+            ? [1046.50, 1318.51, 1567.98, 2093.00, 2637.02]
+            : [1046.50, 1318.51, 1567.98, 2093.00];
+        chord.forEach((f, i) => {
+          later(() => {
+            blip(f, 0.78, 'sine', 0.068);
+            blip(f, 0.50, 'triangle', 0.026);
+          }, i * 30);
+        });
+        nz(0.5, 0.045, 'bandpass', 5200, 1.2, 7600);
+        if (tier === 3) {
+          blip(62, 0.62, 'sine', 0.17, 40);
+          [392.00, 523.25, 783.99].forEach((f, i) => later(() => blip(f, 0.72, 'sawtooth', 0.05), 20 + i * 20));
+          later(() => [1567.98, 2093.00, 2637.02, 3135.96].forEach((f, i) => later(() => blip(f, 0.42, 'sine', 0.05), i * 40)), 240);
+        }
+      }, hit + 30);
+    } catch (e) { errors.push('promoteVfx ' + e); }
+    return true;
+  }
+
   /* ------------------------------------------------------- 피크 측정 */
   function readPeak() {
     if (!anal || !analBuf) return peak;
@@ -1436,7 +1485,7 @@ const AU = (function () {
   return {
     init, unlock, play, stopMusic, sfx, setEnabled, readPeak, spectrum, debugRender,
     pause, resumeAudio, unpause, hardStop,
-    gachaUnlock, gachaStart, gachaStop, gachaConfirm,
+    gachaUnlock, gachaStart, gachaStop, gachaConfirm, promoteVfx,
     chainInfo() {
       return {
         built: !!(master && lowShelf && lowpassWarm && comp && limiter && monoOut),
@@ -3681,6 +3730,7 @@ function openOrbs(tab) {
   if (G.sound) AU.sfx('select');
 }
 function orbBack() {
+  if (typeof v1311ClosePromoteVfx === 'function' && v1311ClosePromoteVfx(false)) return;   // v13.1.1 — 승급 축하 VFX 먼저 닫기
   if (G.gacha.active) {
     /* v11.5.1 — 컷신·카드 공개 중에는 뒤로가기로도 건너뛰지 않는다. 전부 공개된 뒤에만 닫힘 */
     if (G.gacha.t >= gachaAllShownAt(G.gacha.results.length)) { orbGachaClose(); if (typeof AU !== 'undefined' && AU.gachaConfirm) AU.gachaConfirm(); }
@@ -3771,6 +3821,7 @@ function gachaRevealedCount() {
   return Math.min(G0.results.length, Math.floor((G0.t - GACHA_T.reveal) / GACHA_T.stagger + 1e-6) + 1);
 }
 function updateOrbsScreen(dt) {
+  if (typeof v1311UpdatePromoteVfx === 'function') v1311UpdatePromoteVfx(dt);   // v13.1.1 — 승급 VFX 타이머
   if (G.orbToast) { G.orbToast.t += dt; if (G.orbToast.t > G.orbToast.dur) G.orbToast = null; }
   if (G.gacha.active) G.gacha.t += dt;
   const maxS = orbScrollMax();
@@ -3850,6 +3901,7 @@ function drawOrbHeader() {
     let badge = 0;
     if (tb.key === 'quest') badge = claim;
     if (tb.key === 'gacha') badge = freeR;
+    if (tb.key === 'equip' && typeof orbPromotableCount === 'function') badge = orbPromotableCount();   // v13.1.1 — 승급 가능 오브 수
     if (badge > 0) {
       const bx = x + tw2 - 8, by = y + 2;
       ctx.fillStyle = '#ff3a52';
@@ -3937,6 +3989,7 @@ function drawOrbSlotCard(slot, x, y, w, h) {
   ctx.restore();
   // 승급 별 (맨 아래 왼쪽) — 쿠키런식 · v11.7.2 크게
   if (typeof drawOrbEnhRow === 'function') drawOrbEnhRow(x + 7, y + h - 12.5, 3.4, lv, { big: true, align: 'left', maxW: 98, maxH: 22, fs: 6.4, pill: 'side', pillGap: 3 });
+  if (typeof v1311DrawPromoteSlotFx === 'function') v1311DrawPromoteSlotFx(x, y, w, h, def);   // v13.1.1 — 승급 가능 펄스 링
   // 해제 버튼 — 하단 오른쪽
   const ux = x + w - 44, uy = y + h - 21, uw = 38, uh = 16;
   roundRect(ux, uy, uw, uh, 8);
@@ -4005,6 +4058,7 @@ function drawOrbCard(idx, x, y, w, h, def) {
   drawOrbHexBadge(x + w / 2, y + 87, 15.0, def.rarity, { maxW: w - 14 });
   // 승급 별 0~12강 — v11.7.2 카드 폭의 ~80% 로 크게 (Lv 필은 오른쪽 아래 모서리)
   if (typeof drawOrbEnhRow === 'function') drawOrbEnhRow(x + w / 2, y + 119, 4.3, lv, { big: true, maxW: w - 14, maxH: 29, fs: 6.4, pill: 'corner', padX: 1.5, padY: 0.5 });
+  if (typeof v1311DrawPromoteCardFx === 'function') v1311DrawPromoteCardFx(x, y, w, h, def);   // v13.1.1 — 승급 가능 배지·글로우
   orbCardHitRect('orb_card_' + def.id, x, y, w, h);
 }
 function drawOrbEquipTab() {
@@ -5292,6 +5346,7 @@ function drawOrbsScreen() {
   if (G.gacha.active) drawGachaOverlay();
   if (typeof v131DrawOrbOverlays === 'function') v131DrawOrbOverlays();
   drawOrbToast();
+  if (typeof v1311DrawPromoteVfx === 'function') v1311DrawPromoteVfx();   // v13.1.1 — 승급 축하 VFX 최상위
 }
 
 /* ================================================================
@@ -5316,7 +5371,8 @@ function orbPointerDown(e, p) {
     const id = hitUI(p.x, p.y);
     if (typeof v131DetailTap === 'function' && v131DetailTap(id)) return;   // v13.1 — 강화 버튼
     if (id === 'orb_detail_close') { G.orbDetail = null; if (G.sound) AU.sfx('cancel'); return; }
-    if (id === 'orb_upgrade') {   // v11.7 — 오브 승급 (파편 소모 · 1강씩)
+    if (id === 'orb_upgrade') {   // v11.7 — 오브 승급 (파편 소모 · 1강씩) · v13.1.1 — 승급 축하 VFX
+      if (typeof v1311PromoteTap === 'function' && v1311PromoteTap(G.orbDetail)) return;
       const r = (typeof orbEnhanceUp === 'function') ? orbEnhanceUp(G.orbDetail) : { ok: false, err: 'no' };
       if (!r.ok) { orbToast(r.err); if (G.sound) AU.sfx('cancel'); }
       else { orbToast('승급 성공! Lv.' + r.level + (r.level >= 12 ? ' MAX 달성!' : '')); if (G.sound) AU.sfx('save'); }
@@ -12087,12 +12143,27 @@ function drawOrbDetailModalV131(id) {
   const ubW = 88, ubH = 30, ubX = px + pw - 20 - ubW, ubY = pY + 12;
   roundRect(ubX, ubY, ubW, ubH, 9);
   if (owned && canUp.ok) {
+    /* v13.1.1 — 승급 가능: 황금 펄스 강조 + 빨간 `!` 알림 점 */
+    const pulse2 = 0.5 + 0.5 * Math.sin((G.t || 0) * 6.2);
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,220,90,' + (0.55 + 0.45 * pulse2).toFixed(2) + ')';
+    ctx.shadowBlur = 9 + 9 * pulse2;
+    roundRect(ubX, ubY, ubW, ubH, 9);
     const ug2 = ctx.createLinearGradient(ubX, ubY, ubX, ubY + ubH);
-    ug2.addColorStop(0, 'rgba(255,232,122,0.97)'); ug2.addColorStop(1, 'rgba(232,160,30,0.97)');
+    ug2.addColorStop(0, 'rgba(255,246,180,0.99)'); ug2.addColorStop(0.5, 'rgba(255,228,126,0.99)'); ug2.addColorStop(1, 'rgba(255,196,52,0.99)');
     ctx.fillStyle = ug2; ctx.fill();
-    ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,252,224,' + (0.72 + 0.28 * pulse2).toFixed(2) + ')';
+    ctx.lineWidth = 1.7 + 0.7 * pulse2; ctx.stroke();
+    ctx.restore();
     txt('승급 → ' + (lv + 1) + '성', ubX + ubW / 2, ubY + 4, 9.4, '#2a1a00', { align: 'center', kfont: true });
     txt('파편 ' + need + '개', ubX + ubW / 2, ubY + 16, 7.2, 'rgba(60,36,0,0.82)', { align: 'center', kfont: true });
+    const dpx = ubX + ubW - 4, dpy = ubY + 2;
+    ctx.save();
+    ctx.globalAlpha = 0.68 + 0.32 * pulse2;
+    ctx.fillStyle = '#ff3a52'; ctx.beginPath(); ctx.arc(dpx, dpy, 5.8, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.restore();
+    txt('!', dpx, dpy - 4.4, 7.8, '#fff', { align: 'center', kfont: true });
     uiRect('orb_upgrade', ubX, ubY, ubW, ubH);
   } else {
     ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fill();
@@ -12202,6 +12273,10 @@ function v131DrawOrbOverlays() {
 function v131PointerDown(e, p) {
   const stt = v131State();
   if (G.scene !== 'orbs') return false;
+  if (G.promoteVfx && G.promoteVfx.active) {   // v13.1.1 — 승급 축하 VFX가 떠 있으면 모든 입력을 여기서 처리
+    if (typeof v1311PromoteVfxPointer === 'function') return v1311PromoteVfxPointer(p);
+    return true;
+  }
   const id = hitUI(p.x, p.y);
   // ---- 오브 선택상자 모달
   if (stt.boxOpen) {
@@ -12313,6 +12388,680 @@ const V131_DEBUG = {
   dustState() { return { dust: orbStore.dust || 0, boxes: orbStore.boxes || 0, redBoxDate: orbStore.redBoxDate || '', forge: Object.assign({}, orbStore.forge || {}) }; },
   winDust() { const wd = v131State().winDust; return wd ? Object.assign({}, wd) : null; },
   clearDustAmount(bossId, hard) { return v131ClearDustAmount(bossId, !!hard); }
+};
+
+/* =====================================================================
+   v13.1.1 — 승급 가능 표시 + 승급 축하 이펙트 (승급할 때도 이펙트!)
+   ① 파편이 다음 승급 비용 이상인 보유 오브(0~11성)에
+      · 도감 카드: 황금/에메랄드 펄스 `↑ 승급!` 배지 + 반짝이 테두리 글로우
+      · 장착 슬롯 카드: 구슬 둘레 펄스 링 + ↑ 미니 뱃지
+      · 오브 상세 모달 `승급` 버튼: 황금 펄스 강조 + 빨간 `!` 점
+      · 상단 `장착 / 도감` 탭 · 타이틀 `🔮 오브 · 제작` 버튼: 빨간 알림 배지
+   ② `승급하기` 성공 시 약 2.4초 풀스크린 승급 축하 VFX
+      · 티어별 빛기둥·방사형 광선(1~5성 금/초월 · 6~10성 시안/오로라 · 11~12성 왕별 크라운 오로라)
+      · 화면 플래시 + 별·파편 파티클 폭죽(90+)
+      · 구 등급 별 → 새 등급 별 스케일업 슬램
+      · 새로 해금된 `N성 특수 능력` 배너 카드
+      · WebAudio 상승 아르페지오 + 차임(뮤트 설정 준수) · 0.6초 후 탭/확인으로 닫기
+   ===================================================================== */
+
+/* ---------------------------------------------------------- 1) 승급 가능 판정 */
+function orbPromotable(id) {
+  if (!id || typeof ORB_BY_ID === 'undefined' || !ORB_BY_ID[id]) return false;
+  if (!orbOwned(id)) return false;
+  const lv = orbEnhLevel(id);
+  if (lv >= ORB_ENH_MAX) return false;
+  const need = orbEnhNeed(lv);
+  if (need <= 0) return false;
+  return orbEnhShards(id) >= need;
+}
+function orbPromotableIds() {
+  const out = [];
+  if (typeof orbStore === 'undefined' || !orbStore || !orbStore.owned) return out;
+  for (const id in orbStore.owned) {
+    if (orbPromotable(id)) out.push(id);
+  }
+  return out;
+}
+function orbPromotableCount() {
+  const ids = orbPromotableIds();
+  return ids.length;
+}
+
+/* ---------------------------------------------------------- 2) 티어 팔레트 */
+function v1311TierOf(star) {
+  star = Math.floor(Number(star) || 0);
+  if (star >= 11) return 3;   // 11~12성 — 왕별 크라운 오로라
+  if (star >= 6) return 2;    // 6~10성 — 시안/오로라
+  return 1;                   // 1~5성 — 금/초월
+}
+const V1311_PAL = {
+  1: {
+    glow: '255,214,80',
+    beam: ['rgba(255,248,206,0.96)', 'rgba(255,214,90,0.60)', 'rgba(255,160,30,0)'],
+    rays: ['#fff3b0', '#ffd84a', '#ffb31a', '#ffe58a', '#ff9fe0'],
+    spark: ['#fff6c8', '#ffd94a', '#ffb31a', '#ffe9a0', '#ff9fe0', '#ffffff'],
+    banner: ['#ffe98a', '#ffc23c', '#ff9a3c'],
+    ink: '#3a2200', sub: '#ffe9b0'
+  },
+  2: {
+    glow: '80,220,255',
+    beam: ['rgba(222,250,255,0.96)', 'rgba(64,206,255,0.60)', 'rgba(96,96,255,0)'],
+    rays: ['#d8fbff', '#3fe6ff', '#6a8cff', '#b48cff', '#7dffd0'],
+    spark: ['#d8fbff', '#3fe6ff', '#8fb0ff', '#b48cff', '#8affc1', '#ffffff'],
+    banner: ['#9ff0ff', '#4fc3f7', '#6a8cff'],
+    ink: '#04203a', sub: '#d8f6ff'
+  },
+  3: {
+    glow: '255,150,235',
+    beam: ['rgba(255,252,236,0.98)', 'rgba(255,150,232,0.60)', 'rgba(130,130,255,0)'],
+    rays: ['#fff3b0', '#ff7ad9', '#7fe8ff', '#8affc1', '#b48cff', '#ffe25c'],
+    spark: ['#fff6c8', '#ff7ad9', '#7fe8ff', '#8affc1', '#ffe25c', '#b48cff', '#ffffff'],
+    banner: ['#ffe25c', '#ff7ad9', '#7fe8ff'],
+    ink: '#2a0a3a', sub: '#fff0ff'
+  }
+};
+
+/* ---------------------------------------------------------- 3) 카드·슬롯 승급 표시 */
+/* 도감 카드 — 반짝이 테두리 글로우 + `↑ 승급!` 펄스 배지 (+N 배지와 안 겹치게 좌상단) */
+function v1311DrawPromoteCardFx(x, y, w, h, def) {
+  if (!def || !orbPromotable(def.id)) return;
+  const t = G.t || 0;
+  const ph = (def.index || 0) * 0.83;
+  const pulse = 0.5 + 0.5 * Math.sin(t * 5.4 + ph);
+  // 1) 테두리 글로우 (금 ↔ 에메랄드가 흐르는 펄스)
+  ctx.save();
+  roundRect(x + 1.2, y + 1.2, w - 2.4, h - 2.4, 8.2);
+  const rim = ctx.createLinearGradient(x, y, x + w, y + h);
+  const sw = (Math.sin(t * 2.2 + ph) + 1) / 2;
+  rim.addColorStop(0, '#ffe27a');
+  rim.addColorStop(clamp(0.22 + 0.56 * sw, 0.04, 0.96), '#7dffbe');
+  rim.addColorStop(1, '#ffe27a');
+  ctx.strokeStyle = rim;
+  ctx.lineWidth = 2.0 + 0.9 * pulse;
+  ctx.shadowColor = 'rgba(255,214,80,' + (0.42 + 0.38 * pulse).toFixed(2) + ')';
+  ctx.shadowBlur = 7 + 8 * pulse;
+  ctx.stroke();
+  ctx.restore();
+  // 2) 모서리 반짝이 4개
+  const spk = [
+    [x + 11, y + 9, 0.0], [x + w - 12, y + 36, 1.7], [x + 10, y + h - 30, 3.1], [x + w - 17, y + h - 13, 4.4]
+  ];
+  for (let i = 0; i < spk.length; i++) {
+    const kk = 0.5 + 0.5 * Math.sin(t * 6.5 + spk[i][2] + ph);
+    if (kk < 0.18) continue;
+    if (typeof _enhSparkleAt === 'function') _enhSparkleAt(ctx, spk[i][0], spk[i][1], 2.3 + 2.3 * kk, i % 2 ? '#ffffff' : '#b6ffd8', 0.55 + 0.45 * kk, spk[i][2]);
+  }
+  // 3) `↑ 승급!` 펄스 배지 — 좌상단(장착/중복 배지 아래), 우상단 +N 배지와 겹치지 않는다
+  const label = '↑ 승급!';
+  const fs = 7.6;
+  const tw = measure(label, fs, true);
+  const pw = Math.ceil(tw + 11), phh = 14.5;
+  const bx = x + 4, by = y + 18 + Math.sin(t * 5.4 + ph) * 0.7;
+  ctx.save();
+  roundRect(bx, by, pw, phh, phh / 2);
+  const bg = ctx.createLinearGradient(bx, by, bx + pw, by + phh);
+  bg.addColorStop(0, '#fff2a0');
+  bg.addColorStop(0.52, '#8dffc4');
+  bg.addColorStop(1, '#ffd84a');
+  ctx.fillStyle = bg; ctx.fill();
+  ctx.shadowColor = 'rgba(120,255,190,' + (0.45 + 0.45 * pulse).toFixed(2) + ')';
+  ctx.shadowBlur = 5 + 6 * pulse;
+  ctx.strokeStyle = 'rgba(255,255,255,' + (0.72 + 0.28 * pulse).toFixed(2) + ')';
+  ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.restore();
+  txt(label, bx + pw / 2, by + 3.1, fs, '#0c2a1a', { align: 'center', kfont: true });
+}
+
+/* 장착 슬롯 카드 — 구슬 둘레 펄스 링 + ↑ 미니 뱃지 */
+function v1311DrawPromoteSlotFx(x, y, w, h, def) {
+  if (!def || !orbPromotable(def.id)) return;
+  const t = G.t || 0;
+  const pulse = 0.5 + 0.5 * Math.sin(t * 5.4 + 1.2);
+  const ox = x + 33, oy = y + 43, r = 24.5 + pulse * 1.3;
+  ctx.save();
+  ctx.strokeStyle = '#ffe27a';
+  ctx.shadowColor = 'rgba(255,214,80,' + (0.5 + 0.4 * pulse).toFixed(2) + ')';
+  ctx.shadowBlur = 6 + 6 * pulse;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.arc(ox, oy, r, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = 'rgba(125,255,190,' + (0.35 + 0.55 * pulse).toFixed(2) + ')';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.arc(ox, oy, r + 3.4, 0, TAU); ctx.stroke();
+  ctx.restore();
+  const bx = ox + 15, by = oy - 22;
+  ctx.save();
+  ctx.shadowColor = 'rgba(120,255,190,0.85)'; ctx.shadowBlur = 5 + 4 * pulse;
+  ctx.fillStyle = '#ffd84a';
+  ctx.beginPath(); ctx.arc(bx, by, 7.4, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.restore();
+  txt('↑', bx, by - 5.3, 8.8, '#2a1a00', { align: 'center', kfont: true });
+}
+
+/* 타이틀 `🔮 오브 · 제작` 버튼 알림 — 승급 가능 오브가 있으면 빨간 점/배지 */
+function v1311DrawTitleOrbBadge(bx, by, bw, bh, claim) {
+  const n = orbPromotableCount();
+  if (n <= 0) return;
+  const t = G.t || 0;
+  const pul = 0.72 + 0.28 * Math.sin(t * 5.2);
+  if (claim > 0) {
+    // 출석/퀘스트 숫자 배지(우상단)는 그대로 — 승급 알림은 그 왼쪽에 빨간 ↑ 배지로 나란히
+    const cx2 = bx + bw - 22, cy2 = by + 3;
+    ctx.save(); ctx.globalAlpha = pul;
+    ctx.fillStyle = '#ff3a52'; ctx.beginPath(); ctx.arc(cx2, cy2, 6.8, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore();
+    txt('↑', cx2, cy2 - 4.8, 8.4, '#fff', { align: 'center', kfont: true });
+  } else {
+    const cx2 = bx + bw - 5, cy2 = by + 2;
+    ctx.save(); ctx.globalAlpha = pul;
+    ctx.fillStyle = '#ff3a52'; ctx.beginPath(); ctx.arc(cx2, cy2, 8.2, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore();
+    txt(n > 1 ? String(Math.min(99, n)) : '↑', cx2, cy2 - 4.5, 7.6, '#fff', { align: 'center', kfont: true });
+  }
+}
+
+/* ---------------------------------------------------------- 4) 승급 VFX 상태 */
+function v1311Rng(seed) {
+  let s = (seed >>> 0) || 1;
+  return function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+}
+function v1311BuildVfxParticles(V) {
+  const P = V1311_PAL[V.tier] || V1311_PAL[1];
+  const r = v1311Rng(V.seed || 20261224);
+  const parts = [];
+  /* 별·파편 폭죽 — 슬램 순간 중심에서 48개가 터진다 */
+  const shapes = ['star4', 'star4', 'star5', 'diamond', 'dot'];
+  for (let i = 0; i < 48; i++) {
+    const ang = r() * TAU;
+    const sp = 130 + r() * 420;
+    parts.push({
+      kind: 'burst', shape: shapes[(r() * shapes.length) | 0],
+      ang, sp, delay: 0.72 + r() * 0.16, life: 0.85 + r() * 0.8,
+      size: 4.6 + r() * 7.0, grav: 460 + r() * 260,
+      col: P.spark[(r() * P.spark.length) | 0],
+      rot: r() * TAU, rotV: (r() - 0.5) * 7
+    });
+  }
+  /* 아래에서 위로 솟는 반짝이 24개 */
+  for (let i = 0; i < 24; i++) {
+    parts.push({
+      kind: 'rise', xN: r(), y0N: 0.50 + r() * 0.46,
+      delay: 0.12 + r() * 1.45, life: 1.0 + r() * 0.9,
+      vy: 110 + r() * 140, sway: 8 + r() * 24, swf: 2 + r() * 2.6, ph: r() * TAU,
+      size: 2.4 + r() * 3.8, col: P.spark[(r() * P.spark.length) | 0]
+    });
+  }
+  /* 위에서 흩날리는 색종이 20개 */
+  for (let i = 0; i < 20; i++) {
+    parts.push({
+      kind: 'conf', xN: r(), delay: 0.24 + r() * 1.35, life: 1.4 + r() * 0.8,
+      vy: 150 + r() * 150, sway: 10 + r() * 24, swf: 1.6 + r() * 2, ph: r() * TAU,
+      w: 4 + r() * 5, h: 2 + r() * 2.6,
+      col: P.spark[(r() * P.spark.length) | 0],
+      rot: r() * TAU, rotV: (r() > 0.5 ? 1 : -1) * (2 + r() * 4)
+    });
+  }
+  V.parts = parts;   // 48 + 24 + 20 = 92개 (요구 60+)
+}
+function v1311StartPromoteVfx(id, fromLv, toLv) {
+  const def = ORB_BY_ID[id]; if (!def) return null;
+  fromLv = clamp(Math.floor(Number(fromLv) || 0), 0, 12);
+  toLv = clamp(Math.floor(Number(toLv) || 0), 1, 12);
+  const tier = v1311TierOf(toLv);
+  const abil = (typeof orbStarAbility === 'function') ? orbStarAbility(toLv) : null;
+  const V = {
+    active: true, id, name: def.name, rarity: def.rarity, fromLv, toLv, tier,
+    ability: abil ? { star: abil.star, name: abil.name, text: abil.text } : null,
+    t: 0, slamT: 0.72, dur: 2.4, closeReadyAt: 0.6,
+    seed: ((toLv * 7919 + id.length * 131 + fromLv * 17 + (def.index || 0) * 37) >>> 0) || 1,
+    parts: []
+  };
+  v1311BuildVfxParticles(V);
+  G.promoteVfx = V;
+  if (G.sound && typeof AU !== 'undefined' && typeof AU.promoteVfx === 'function') AU.promoteVfx(tier);
+  return V;
+}
+function v1311UpdatePromoteVfx(dt) {
+  const V = G.promoteVfx; if (!V || !V.active) return;
+  if (G.scene !== 'orbs') { V.active = false; G.promoteVfx = null; return; }
+  V.t += dt;
+}
+/* 0.6초 뒤부터 탭/확인/뒤로가기로 닫힌다. 반환값 true = 입력을 가로챘다 */
+function v1311ClosePromoteVfx(force) {
+  const V = G.promoteVfx; if (!V || !V.active) return false;
+  if (!force && V.t < (V.closeReadyAt || 0.6)) return true;
+  V.active = false; G.promoteVfx = null;
+  if (G.sound && typeof AU !== 'undefined') AU.sfx('select');
+  return true;
+}
+function v1311PromoteVfxPointer(p) {
+  const V = G.promoteVfx; if (!V || !V.active) return true;
+  if (V.t < (V.closeReadyAt || 0.6)) return true;
+  v1311ClosePromoteVfx(false);
+  return true;
+}
+/* 상세 모달 `승급` 버튼 처리 — 성공하면 승급 VFX 재생 */
+function v1311PromoteTap(id) {
+  if (!id) return true;
+  if (G.promoteVfx && G.promoteVfx.active) return true;
+  const before = orbEnhLevel(id);
+  const r = (typeof orbEnhanceUp === 'function') ? orbEnhanceUp(id) : { ok: false, err: 'no' };
+  if (!r.ok) {
+    orbToast(r.err || '승급할 수 없어요');
+    if (G.sound && typeof AU !== 'undefined') AU.sfx('cancel');
+    return true;
+  }
+  G.orbToast = null;
+  v1311StartPromoteVfx(id, before, r.level);
+  return true;
+}
+
+/* ---------------------------------------------------------- 5) 승급 VFX 그리기 */
+function v1311Spark4(x, y, s, col, alpha, rot) {
+  if (typeof _enhSparkleAt === 'function') { _enhSparkleAt(ctx, x, y, s, col, alpha, rot); return; }
+  ctx.save(); ctx.globalAlpha *= (alpha == null ? 1 : alpha); ctx.translate(x, y); ctx.rotate(rot || 0); ctx.fillStyle = col;
+  ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.3, 0); ctx.lineTo(0, s); ctx.lineTo(-s * 0.3, 0); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function v1311Star5(x, y, r, col, alpha, rot) {
+  ctx.save(); ctx.globalAlpha *= (alpha == null ? 1 : alpha); ctx.translate(x, y); ctx.rotate(rot || 0);
+  if (typeof _enhStarPath === 'function') { _enhStarPath(ctx, 0, 0, r, 0.46, true); ctx.fillStyle = col; ctx.fill(); }
+  else { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, r * 0.62, 0, TAU); ctx.fill(); }
+  ctx.restore();
+}
+function v1311DrawPillar(cx, cy, kOut, t, P) {
+  if (kOut <= 0) return;
+  const topY = lerp(cy, 22, kOut), botY = lerp(cy, H - 22, kOut);
+  const wob = 1 + 0.06 * Math.sin(t * 7.5);
+  const beamPath = (half) => {
+    const yA = lerp(topY, cy, 0.30), yB = lerp(botY, cy, 0.30);
+    ctx.beginPath();
+    ctx.moveTo(cx, topY);
+    ctx.quadraticCurveTo(cx - half * 0.55, lerp(topY, cy, 0.42), cx - half, yA);
+    ctx.lineTo(cx - half, yB);
+    ctx.quadraticCurveTo(cx - half * 0.55, lerp(botY, cy, 0.42), cx, botY);
+    ctx.quadraticCurveTo(cx + half * 0.55, lerp(botY, cy, 0.42), cx + half, yB);
+    ctx.lineTo(cx + half, yA);
+    ctx.quadraticCurveTo(cx + half * 0.55, lerp(topY, cy, 0.42), cx, topY);
+    ctx.closePath();
+  };
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const half = 66 * wob;
+  let pg = ctx.createLinearGradient(cx - half, 0, cx + half, 0);
+  pg.addColorStop(0, 'rgba(' + P.glow + ',0)');
+  pg.addColorStop(0.30, 'rgba(' + P.glow + ',0.42)');
+  pg.addColorStop(0.5, P.beam[0]);
+  pg.addColorStop(0.70, 'rgba(' + P.glow + ',0.42)');
+  pg.addColorStop(1, 'rgba(' + P.glow + ',0)');
+  beamPath(half); ctx.fillStyle = pg; ctx.fill();
+  const half2 = 24 * wob;
+  let pg2 = ctx.createLinearGradient(cx - half2, 0, cx + half2, 0);
+  pg2.addColorStop(0, 'rgba(255,255,255,0)');
+  pg2.addColorStop(0.5, 'rgba(255,255,255,0.92)');
+  pg2.addColorStop(1, 'rgba(255,255,255,0)');
+  beamPath(half2); ctx.fillStyle = pg2; ctx.fill();
+  ctx.restore();
+}
+function v1311DrawRays(cx, ry, t, P, tier, kRay) {
+  if (kRay <= 0) return;
+  const nR = tier === 3 ? 30 : tier === 2 ? 26 : 22;
+  ctx.save();
+  ctx.translate(cx, ry);
+  ctx.rotate(t * 0.42);
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < nR; i++) {
+    const a = i * TAU / nR;
+    const len = (tier === 3 ? 540 : 480) * kRay * (0.72 + 0.28 * Math.sin(t * 3 + i * 1.7));
+    const wid = (i % 2 ? 0.032 : 0.058);
+    const col = P.rays[i % P.rays.length];
+    ctx.save();
+    ctx.rotate(a);
+    const rg = ctx.createLinearGradient(0, 0, len, 0);
+    rg.addColorStop(0, 'rgba(255,255,255,0.72)');
+    rg.addColorStop(0.22, col);
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.globalAlpha = (0.17 + 0.10 * Math.sin(t * 6 + i * 1.3)) * kRay;
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(len, -len * Math.tan(wid));
+    ctx.lineTo(len, len * Math.tan(wid));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+  /* 6~12성 — 오로라 물결 띠 */
+  if (tier >= 2) {
+    const bands = tier === 3 ? 4 : 2;
+    for (let b = 0; b < bands; b++) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.30 * kRay;
+      const yy = 190 + b * (tier === 3 ? 130 : 170);
+      const grd = ctx.createLinearGradient(0, 0, W, 0);
+      const len = P.rays.length;
+      for (let s = 0; s <= 4; s++) grd.addColorStop(s / 4, P.rays[(b * 2 + s) % len]);
+      ctx.beginPath();
+      for (let x = -10; x <= W + 10; x += 12) {
+        const y = yy + Math.sin(x * 0.027 + t * (2.2 + b * 0.25) + b * 1.9) * 34;
+        if (x === -10) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.lineWidth = tier === 3 ? 24 : 18;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = grd;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+function v1311DrawParticles(V, t, cx, cy) {
+  const P = V1311_PAL[V.tier] || V1311_PAL[1];
+  const parts = V.parts || [];
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    const tl = t - p.delay;
+    if (tl < 0 || tl > p.life) continue;
+    if (p.kind === 'burst') {
+      const k = tl / p.life;
+      const alpha = Math.pow(clamp(1 - k, 0, 1), 0.72);
+      const dist = p.sp * tl;
+      const x = cx + Math.cos(p.ang) * dist;
+      const y = cy + Math.sin(p.ang) * dist + 0.5 * p.grav * tl * tl * 0.62;
+      const sz = p.size * (1 - 0.35 * k);
+      const rot = p.rot + p.rotV * tl;
+      if (p.shape === 'star4') v1311Spark4(x, y, sz * 1.45, p.col, alpha, rot);
+      else if (p.shape === 'star5') v1311Star5(x, y, sz * 1.0, p.col, alpha, rot);
+      else if (p.shape === 'diamond') {
+        ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.rotate(rot); ctx.fillStyle = p.col;
+        ctx.fillRect(-sz * 0.5, -sz * 0.5, sz, sz); ctx.restore();
+      } else {
+        ctx.save(); ctx.globalAlpha *= alpha; ctx.fillStyle = p.col;
+        ctx.beginPath(); ctx.arc(x, y, sz * 0.36, 0, TAU); ctx.fill(); ctx.restore();
+      }
+    } else if (p.kind === 'rise') {
+      const k = tl / p.life;
+      const x = p.xN * W + Math.sin(tl * p.swf + p.ph) * p.sway;
+      const y = H * p.y0N - p.vy * tl;
+      const edge = Math.sin(Math.PI * clamp(k, 0, 1));
+      const tw = 0.55 + 0.45 * Math.sin(tl * 10 + p.ph);
+      v1311Spark4(x, y, p.size, p.col, edge * tw, p.ph + tl * 1.5);
+    } else {   // conf — 위에서 흩날리는 색종이
+      const x = p.xN * W + Math.sin(tl * p.swf + p.ph) * p.sway;
+      const y = -20 + p.vy * tl;
+      const alpha = clamp((p.life - tl) / 0.45, 0, 1);
+      ctx.save();
+      ctx.globalAlpha *= alpha;
+      ctx.translate(x, y);
+      ctx.rotate(p.rot + p.rotV * tl);
+      ctx.fillStyle = p.col;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+  }
+}
+function v1311DrawPromoteVfx() {
+  const V = G.promoteVfx;
+  if (!V || !V.active) return;
+  const t = V.t;
+  const P = V1311_PAL[V.tier] || V1311_PAL[1];
+  const shot = (V.tier === 3 ? 1.35 : 1.0);
+  const cx = W / 2, cy = 388, orbY = 224;
+  const slamT = V.slamT || 0.72;
+  const def = ORB_BY_ID[V.id] || null;
+  const kIn = clamp(t / 0.18, 0, 1);
+
+  /* 어두운 막 + 티어 색 글로우 — 뒤의 상세 모달은 거의 가리고 연출만 남긴다 */
+  ctx.fillStyle = 'rgba(2,3,8,' + (0.988 * kIn).toFixed(3) + ')';
+  ctx.fillRect(0, 0, W, H);
+  const bd = ctx.createRadialGradient(cx, 330, 10, cx, 400, Math.max(W, H) * 0.74);
+  bd.addColorStop(0, 'rgba(' + P.glow + ',' + (0.40 * kIn).toFixed(3) + ')');
+  bd.addColorStop(0.5, 'rgba(' + P.glow + ',' + (0.12 * kIn).toFixed(3) + ')');
+  bd.addColorStop(1, 'rgba(' + P.glow + ',0)');
+  ctx.fillStyle = bd; ctx.fillRect(0, 0, W, H);
+
+  /* 슬램 충격 흔들림 */
+  let shx = 0, shy = 0;
+  if (t >= slamT) {
+    const st = t - slamT;
+    const amp = 7 * Math.exp(-st * 9);
+    shx = Math.sin(st * 95) * amp; shy = Math.cos(st * 81) * amp * 0.7;
+  }
+
+  ctx.save();
+  ctx.translate(shx, shy);
+
+  /* 빛기둥 + 방사형 광선 */
+  const kOut = easeOut(clamp((t - 0.05) / 0.45, 0, 1));
+  v1311DrawPillar(cx, cy, kOut, t, P);
+  const kRay = easeOut(clamp((t - 0.10) / 0.50, 0, 1));
+  v1311DrawRays(cx, 300, t, P, V.tier, kRay);
+
+  /* 슬램 충격파 링 3겹 */
+  if (t >= slamT) {
+    for (let k = 0; k < 3; k++) {
+      const rt = (t - slamT - k * 0.10) / 0.85;
+      if (rt <= 0 || rt >= 1) continue;
+      const rr = 30 + easeOut(rt) * (300 + k * 62);
+      ctx.save();
+      ctx.globalAlpha = (1 - rt) * (0.92 - k * 0.2);
+      ctx.strokeStyle = P.rays[k % P.rays.length];
+      ctx.lineWidth = (8 - k * 2) * (1 - rt) + 1;
+      ctx.shadowColor = 'rgba(' + P.glow + ',0.9)'; ctx.shadowBlur = 16;
+      ctx.beginPath(); ctx.arc(cx, cy, rr, 0, TAU); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /* 오브 상징 — 위쪽에 둥실 (VFX 시작과 함께 등장) */
+  const kOrb = clamp((t - 0.12) / 0.42, 0, 1);
+  if (kOrb > 0 && def) {
+    const eo = easeOut(kOrb);
+    const rr = 42 * (0.55 + 0.45 * eo);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const hg = ctx.createRadialGradient(cx, orbY, 6, cx, orbY, rr * 2.7);
+    hg.addColorStop(0, 'rgba(' + P.glow + ',' + (0.58 * eo).toFixed(3) + ')');
+    hg.addColorStop(0.55, 'rgba(' + P.glow + ',' + (0.18 * eo).toFixed(3) + ')');
+    hg.addColorStop(1, 'rgba(' + P.glow + ',0)');
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(cx, orbY, rr * 2.7, 0, TAU); ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = eo;
+    drawOrbMini(cx, orbY, rr, def, 1);
+    ctx.strokeStyle = P.rays[0]; ctx.lineWidth = 2.4;
+    ctx.shadowColor = 'rgba(' + P.glow + ',0.95)'; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(cx, orbY, rr + 7.5 + Math.sin(t * 7) * 1.6, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+
+  /* 구 등급 별 — 슬램 전까지 작게 대기 (곧 새 별로 스케일업) */
+  if (t < slamT) {
+    const ko = clamp((t - 0.18) / 0.30, 0, 1);
+    if (ko > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.64 * ko;
+      drawOrbEnhRowBig(cx, cy, V.fromLv, { maxW: 152, maxH: 54, fs: 9, pill: 'corner', padX: 1, padY: 1 });
+      ctx.restore();
+      txt('이전 ' + V.fromLv + '성', cx, cy + 36, 8.4, 'rgba(255,255,255,' + (0.6 * ko).toFixed(2) + ')', { align: 'center', kfont: true });
+    }
+  }
+
+  /* 새 등급 별 — 크게 스케일업 슬램! */
+  if (t >= slamT) {
+    const p = clamp((t - slamT) / 0.34, 0, 1);
+    const e = easeOut(p);
+    let sc = lerp(2.7, 1.0, e);
+    if (p >= 1) sc = 1 + 0.03 * Math.sin((t - slamT) * 14) * Math.exp(-(t - slamT - 0.34) * 4);
+    const al = clamp((t - slamT) / 0.07, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = al;
+    const bg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 210);
+    bg.addColorStop(0, 'rgba(' + P.glow + ',0.58)');
+    bg.addColorStop(0.6, 'rgba(' + P.glow + ',0.16)');
+    bg.addColorStop(1, 'rgba(' + P.glow + ',0)');
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(cx, cy, 210, 0, TAU); ctx.fill();
+    ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy);
+    drawOrbEnhRowBig(cx, cy, V.toLv, { maxW: 286, maxH: 106, fs: 15, pill: 'corner', padX: 8, padY: 4 });
+    ctx.restore();
+  }
+  ctx.restore();   // 흔들림 끝
+
+  /* 파티클 폭죽 (별·파편 92개) — 흔들림과 무관하게 화면 기준으로 */
+  v1311DrawParticles(V, t, cx, cy);
+
+  /* 상단 타이틀 */
+  const kT = easeOut(clamp((t - 0.18) / 0.35, 0, 1));
+  if (kT > 0) {
+    ctx.save();
+    ctx.globalAlpha = kT;
+    const tg = ctx.createLinearGradient(cx - 140, 0, cx + 140, 0);
+    const rl = P.rays.length;
+    for (let s = 0; s < 5; s++) tg.addColorStop(s / 4, P.rays[(s * 2) % rl]);
+    txt('★ 승급 성공! ★', cx, 74 - (1 - kT) * 10, 21 * shot, tg, { align: 'center', kfont: true, shadow: true });
+    const subTxt = V.name + '  ' + V.fromLv + '성 → ' + V.toLv + '성';
+    let sfs = 11.2;
+    if (measure(subTxt, sfs, true) > W - 36) sfs = Math.max(8.2, sfs * (W - 36) / measure(subTxt, sfs, true));
+    txt(subTxt, cx, 110 - (1 - kT) * 10, sfs, P.sub, { align: 'center', kfont: true });
+    ctx.restore();
+  }
+
+  /* 새로 해금된 `N성 특수 능력` 배너 카드 */
+  const tb = slamT + 0.24;
+  const kb = easeOut(clamp((t - tb) / 0.40, 0, 1));
+  if (kb > 0) {
+    const bw = Math.min(W - 28, 368), bx = (W - bw) / 2;
+    const bh = 108, by = 482 - (1 - kb) * 26;
+    ctx.save();
+    ctx.globalAlpha = kb;
+    // 카드 몸체 + 글로우
+    ctx.save();
+    ctx.shadowColor = 'rgba(' + P.glow + ',0.85)';
+    ctx.shadowBlur = 16 + 7 * Math.sin(t * 6);
+    roundRect(bx, by, bw, bh, 16);
+    const bg = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+    bg.addColorStop(0, 'rgba(18,14,30,0.95)');
+    bg.addColorStop(0.5, 'rgba(30,22,52,0.95)');
+    bg.addColorStop(1, 'rgba(12,12,26,0.95)');
+    ctx.fillStyle = bg; ctx.fill();
+    ctx.restore();
+    // 티어 그라데이션 테두리
+    ctx.save();
+    roundRect(bx, by, bw, bh, 16);
+    const bgr = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+    bgr.addColorStop(0, P.banner[0]);
+    bgr.addColorStop(0.5, P.banner[1 % P.banner.length]);
+    bgr.addColorStop(1, P.banner[P.banner.length - 1]);
+    ctx.strokeStyle = bgr; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.restore();
+    // 카드 위로 걸치는 헤더 pill
+    const headTxt = V.toLv + '성 특수 능력 해금!';
+    let hfs = 9.8;
+    if (measure(headTxt, hfs, true) > bw - 40) hfs = Math.max(7.6, hfs * (bw - 40) / measure(headTxt, hfs, true));
+    const htw = measure(headTxt, hfs, true);
+    const hpw = htw + 30, hph = 24, hpx = (W - hpw) / 2, hpy = by - hph / 2 + 1;
+    ctx.save();
+    roundRect(hpx, hpy, hpw, hph, hph / 2);
+    const hg = ctx.createLinearGradient(hpx, hpy, hpx + hpw, hpy + hph);
+    hg.addColorStop(0, P.banner[0]);
+    hg.addColorStop(0.5, P.banner[1 % P.banner.length]);
+    hg.addColorStop(1, P.banner[P.banner.length - 1]);
+    ctx.fillStyle = hg; ctx.fill();
+    ctx.strokeStyle = '#fffdf0'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.restore();
+    txt(headTxt, W / 2, hpy + 5.8, hfs, P.ink, { align: 'center', kfont: true });
+    // 능력 이름 + 설명
+    if (V.ability) {
+      const bigTxt = '★' + V.ability.star + ' [' + V.ability.name + ']';
+      let bfs = 16;
+      if (measure(bigTxt, bfs, true) > bw - 28) bfs = Math.max(10, bfs * (bw - 28) / measure(bigTxt, bfs, true));
+      txt(bigTxt, W / 2, by + 27, bfs, P.banner[0], { align: 'center', kfont: true });
+      const descTxt = V.ability.text + ' 해금!';
+      const dlines = wrapText(descTxt, bw - 34, 11.4, true);
+      for (let i = 0; i < Math.min(2, dlines.length); i++) {
+        txt(dlines[i], W / 2, by + 56 + i * 17, 11.4, '#ffffff', { align: 'center', kfont: true });
+      }
+    } else {
+      txt(V.toLv + '성 달성!', W / 2, by + 44, 16, '#ffffff', { align: 'center', kfont: true });
+    }
+    // 모서리 반짝이
+    const tsec = t * 7;
+    v1311Spark4(bx + 14, by + 14, 3.6, '#ffffff', 0.55 + 0.45 * Math.sin(tsec), 0.2);
+    v1311Spark4(bx + bw - 15, by + 16, 3.0, P.banner[0], 0.55 + 0.45 * Math.sin(tsec + 1.6), 0.5);
+    v1311Spark4(bx + bw - 24, by + bh - 15, 2.8, '#ffffff', 0.55 + 0.45 * Math.sin(tsec + 3.1), 0.1);
+    ctx.restore();
+  }
+
+  /* 확인 버튼 (1.05초부터) + 탭 안내 (0.6초부터) */
+  const kb2 = clamp((t - 1.05) / 0.30, 0, 1);
+  if (kb2 > 0) {
+    const btnW = 158, btnH = 46, btnX = (W - btnW) / 2, btnY = 692;
+    const up = Math.sin(t * 5) * 0.5 + 0.5;
+    ctx.save();
+    ctx.globalAlpha = kb2;
+    ctx.save();
+    ctx.shadowColor = 'rgba(' + P.glow + ',' + (0.55 + 0.35 * up).toFixed(2) + ')';
+    ctx.shadowBlur = 13 + 8 * up;
+    roundRect(btnX, btnY, btnW, btnH, 23);
+    const bg2 = ctx.createLinearGradient(btnX, btnY, btnX, btnY + btnH);
+    bg2.addColorStop(0, P.banner[0]);
+    bg2.addColorStop(0.55, P.banner[1 % P.banner.length]);
+    bg2.addColorStop(1, P.banner[P.banner.length - 1]);
+    ctx.fillStyle = bg2; ctx.fill();
+    ctx.restore();
+    roundRect(btnX, btnY, btnW, btnH, 23);
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.68 + 0.32 * up).toFixed(2) + ')';
+    ctx.lineWidth = 2.2; ctx.stroke();
+    txt('확인', W / 2, btnY + 13, 14.6, P.ink, { align: 'center', kfont: true });
+    ctx.restore();
+    uiRect('promote_vfx_ok', btnX, btnY, btnW, btnH);
+  }
+  if (t >= 0.6) {
+    txt('화면을 탭하면 닫혀요', W / 2, 764, 8.8, 'rgba(255,255,255,0.42)', { align: 'center', kfont: true });
+  }
+
+  /* 슬램 플래시 + 시작 화이트 플래시 */
+  if (t >= slamT) {
+    const kf = Math.max(0, 1 - (t - slamT) / 0.24);
+    if (kf > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(' + P.glow + ',' + (0.55 * kf * kf).toFixed(3) + ')';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+  }
+  if (t < 0.32) {
+    const kf = Math.max(0, 1 - t / 0.32);
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.94 * kf * kf).toFixed(3) + ')';
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
+/* ---------------------------------------------------------- 6) 검증용 훅 */
+const V1311_DEBUG = {
+  version: 'v13.1.1',
+  promotable(id) { return orbPromotable(id); },
+  promotableIds() { return orbPromotableIds(); },
+  promotableCount() { return orbPromotableCount(); },
+  vfx() {
+    const V = G.promoteVfx;
+    if (!V || !V.active) return { active: false };
+    return {
+      active: true, t: +V.t.toFixed(3), id: V.id, name: V.name, fromLv: V.fromLv, toLv: V.toLv,
+      tier: V.tier, ability: V.ability ? Object.assign({}, V.ability) : null,
+      particles: V.parts.length, slamT: V.slamT, closeReadyAt: V.closeReadyAt, dur: V.dur, scene: G.scene
+    };
+  },
+  tierOf(star) { return v1311TierOf(star); },
+  startVfx(id, fromLv, toLv) {
+    if (!ORB_BY_ID[id]) return false;
+    return !!v1311StartPromoteVfx(id, fromLv == null ? 0 : fromLv, toLv == null ? 1 : toLv);
+  },
+  setVfxTime(t) { const V = G.promoteVfx; if (!V) return null; V.t = Math.max(0, Number(t) || 0); return V.t; },
+  closeVfx(force) { return v1311ClosePromoteVfx(!!force); },
+  promote(id) { return v1311PromoteTap(id); }
 };
 
 /* =====================================================================
@@ -14716,7 +15465,9 @@ const G = {
   deckSel: 0, deckRecSel: 'safe', titleDeckOpen: false, titleDeckMsg: null, deckRenameIdx: -1,
   gacha: { active: false, t: 0, results: [], count: 0 },
   // v11.7 — 프로필/제작권 보관함/XP 정산
-  profileOpen: false, ticketVault: false, updateReward: null, profResult: null, profBattle: null, v117Toast: null
+  profileOpen: false, ticketVault: false, updateReward: null, profResult: null, profBattle: null, v117Toast: null,
+  // v13.1.1 — 승급 축하 연출(VFX) 오버레이 상태
+  promoteVfx: null
 };
 
 /* --------------------------------------------------------- 보스 정의 */
@@ -49650,6 +50401,7 @@ function drawTitleHubBarV114(y) {
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
     txt(String(Math.min(99, claim)), cx2, cy2 - 4.2, 7.2, '#fff', { align: 'center', kfont: true });
   }
+  if (typeof v1311DrawTitleOrbBadge === 'function') v1311DrawTitleOrbBadge(bx, by, bw, bh, claim);   // v13.1.1 — 승급 가능 알림 점
 
   /* ---------- Row B (y+34, h=26): 장착 오브 2슬롯 + 현재 덱 ---------- */
   const yB = y + 34, hB = 26;
@@ -58778,6 +59530,11 @@ if (typeof V117_DEBUG !== 'undefined') {   // v11.7 — 프로필·제작권·�
 if (typeof V131_DEBUG !== 'undefined') {
   window.__ut.v131 = V131_DEBUG;
   for (const k in V131_DEBUG) { if (typeof V131_DEBUG[k] === 'function' && !window.__ut[k]) window.__ut[k] = V131_DEBUG[k]; }
+}
+/* v13.1.1 — 승급 가능 표시·승급 VFX 검증용 훅 */
+if (typeof V1311_DEBUG !== 'undefined') {
+  window.__ut.v1311 = V1311_DEBUG;
+  for (const k in V1311_DEBUG) { if (typeof V1311_DEBUG[k] === 'function' && !window.__ut[k]) window.__ut[k] = V1311_DEBUG[k]; }
 }
 if (typeof ORB_DEBUG !== 'undefined') {
   window.__ut.orb = ORB_DEBUG;
