@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v13.0 · 2026-12-23';
+const BUILD_TAG = 'v13.1 · 2026-12-24';
 
 /* ------------------------------------------------------------------
    v6.5 — 난이도: normal(일반) / hardcore(하드코어)
@@ -2202,7 +2202,11 @@ function orbDefaultState() {
     decks: orbDefaultDecks(),   // v11.6 — 프리셋 덱 25개
     activeDeck: 0,              // v11.6 — 현재 적용 중인 덱 인덱스 (0~24)
     ticketPlus: { rarePlus: 0, epicPlus: 0, legendary: 0 },   // v11.7 — 등급별 제작권 보관함 (기본은 tickets)
-    enhance: {}                 // v11.7 — 오브 승급 강화 레벨 (0~12)
+    enhance: {},                // v11.7 — 오브 승급 성 (0~12성)
+    forge: {},                  // v13.1 — 오브 강화 (+0~+10, 오브 가루)
+    dust: 0,                    // v13.1 — 오브 가루
+    boxes: 0,                   // v13.1 — 오브 선택상자
+    redBoxDate: ''              // v13.1 — 빨간날 선택상자 마지막 지급 날짜 (YYYY-MM-DD)
   };
 }
 let orbStore = orbDefaultState();
@@ -2296,10 +2300,21 @@ function orbLoad() {
     if (!ORB_BY_ID[eid] || lv <= 0) { delete orbStore.enhance[eid]; continue; }
     orbStore.enhance[eid] = clamp(lv, 0, 12);
   }
+  /* v13.1 — 강화(+0~+10) · 오브 가루 · 선택상자 정리 */
+  if (!orbStore.forge || typeof orbStore.forge !== 'object') orbStore.forge = {};
+  for (const fid in orbStore.forge) {
+    const flv = Math.floor(Number(orbStore.forge[fid]) || 0);
+    if (!ORB_BY_ID[fid] || flv <= 0) { delete orbStore.forge[fid]; continue; }
+    orbStore.forge[fid] = clamp(flv, 0, 10);
+  }
+  orbStore.dust = Math.max(0, Math.floor(Number(orbStore.dust) || 0));
+  orbStore.boxes = Math.max(0, Math.floor(Number(orbStore.boxes) || 0));
+  if (typeof orbStore.redBoxDate !== 'string') orbStore.redBoxDate = '';
   orbDailyResetIfNeeded(false);
   if (!orbStore.welcome) {
     orbStore.welcome = true;
     orbStore.tickets += ORB_WELCOME_TICKETS;   // 첫 진입 웰컴 티켓 10장
+    orbStore.dust += 300;                      // v13.1 — 웰컴 오브 가루 300개 (바로 강화 체험)
     orbSave();
   }
 }
@@ -2520,7 +2535,7 @@ function orbPassiveStats() {
       else if (typeof agg[k] === 'number' && typeof p[k] === 'number') agg[k] += p[k];
     }
   }
-  agg.defMul = Math.min(0.8, agg.defMul);
+  agg.defMul = Math.min(0.85, agg.defMul);
   agg.krRes = Math.min(0.75, agg.krRes);
   agg.burnRes = Math.min(0.8, agg.burnRes);
   return agg;
@@ -3956,6 +3971,16 @@ function drawOrbCard(idx, x, y, w, h, def) {
   orbCardBg(x, y, w, h, def.rarity, 9);
   // 우상단 타입 캡슐
   drawOrbTypeTag(x + w - 4, y + 4, 12.5, orbTypeTag(def));
+  // v13.1 — 강화 +N 배지 (타입 캡슐 아래)
+  {
+    const fLv = (typeof orbForgeLevel === 'function') ? orbForgeLevel(def.id) : 0;
+    if (fLv > 0) {
+      roundRect(x + w - 28, y + 18, 26, 12.5, 6.25);
+      ctx.fillStyle = 'rgba(96,44,190,0.95)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,233,168,0.9)'; ctx.lineWidth = 1; ctx.stroke();
+      txt('+' + fLv, x + w - 15, y + 20.5, 6.8, '#ffe9a8', { align: 'center', kfont: true });
+    }
+  }
   // 좌상단 — 장착 / 중복 배지
   if (eq) {
     const slot = orbStore.equipped[0] === def.id ? 1 : 2;
@@ -5261,10 +5286,11 @@ function drawOrbsScreen() {
   drawOrbHeader();
   if (G.orbTab === 'equip') drawOrbEquipTab();
   else if (G.orbTab === 'decks') drawOrbDecksTab();
-  else if (G.orbTab === 'gacha') drawOrbGachaTab();
+  else if (G.orbTab === 'gacha') { if (typeof drawOrbGachaTabV131 === 'function') drawOrbGachaTabV131(); else drawOrbGachaTab(); }
   else drawOrbQuestTab();
-  if (G.orbDetail) drawOrbDetailModal(G.orbDetail);
+  if (G.orbDetail) { if (typeof drawOrbDetailModalV131 === 'function') drawOrbDetailModalV131(G.orbDetail); else drawOrbDetailModal(G.orbDetail); }
   if (G.gacha.active) drawGachaOverlay();
+  if (typeof v131DrawOrbOverlays === 'function') v131DrawOrbOverlays();
   drawOrbToast();
 }
 
@@ -5274,6 +5300,7 @@ function drawOrbsScreen() {
 function orbPointerDown(e, p) {
   AU.unlock();
   if (typeof v117PointerDown === 'function' && v117PointerDown(p, e)) return;   // v11.7 — 프로필/제작권 보관함 오버레이 최우선
+  if (typeof v131PointerDown === 'function' && v131PointerDown(e, p)) return;   // v13.1 — 보관함·선택상자·제작권 전환
   if (G.orbDrag) return;   // 두 번째 손가락·추가 포인터는 드래그를 덮어쓰지 않는다
   G.orbMomentum = 0;
   if (G.gacha.active) {
@@ -5287,6 +5314,7 @@ function orbPointerDown(e, p) {
   }
   if (G.orbDetail) {
     const id = hitUI(p.x, p.y);
+    if (typeof v131DetailTap === 'function' && v131DetailTap(id)) return;   // v13.1 — 강화 버튼
     if (id === 'orb_detail_close') { G.orbDetail = null; if (G.sound) AU.sfx('cancel'); return; }
     if (id === 'orb_upgrade') {   // v11.7 — 오브 승급 (파편 소모 · 1강씩)
       const r = (typeof orbEnhanceUp === 'function') ? orbEnhanceUp(G.orbDetail) : { ok: false, err: 'no' };
@@ -5406,6 +5434,7 @@ function addOrbRewardFx() {
   // 7일차 보너스 간단한 파티클 (전투 파티클과 무관하게 오브 토스트만으로 충분)
 }
 function orbPointerMove(e, p) {
+  if (typeof v131PointerMove === 'function' && v131PointerMove(e, p)) return;   // v13.1 — 제작권 카드 스와이프
   if (!G.orbDrag) return;
   const d = G.orbDrag;
   if (e && e.pointerId != null && d.pid != null && e.pointerId !== d.pid) return;
@@ -5422,6 +5451,7 @@ function orbPointerMove(e, p) {
   }
 }
 function orbPointerUp(e, p) {
+  if (typeof v131PointerUp === 'function' && v131PointerUp(e, p)) return;   // v13.1 — 제작권 카드 스와이프
   if (!G.orbDrag) return;
   const d = G.orbDrag;
   if (e && e.pointerId != null && d.pid != null && e.pointerId !== d.pid) return;
@@ -5513,8 +5543,12 @@ function orbOnBattleStart(bossId, practice) {
     reviveGuardPct: 0, reviveGuardUsed: false,
     megaStacks: 0, megaDef: 0.15, megaMax: 3,
     skipTurnPending: false,
-    vfx: [], notice: null, msg: null
+    vfx: [], notice: null, msg: null,
+    /* v13.1 — 승급(성) 특수 능력 합산 · 8성 가호 보호막 · 쿨타임 회복 진행도 */
+    star: (typeof orbEquipStarTotal === 'function') ? orbEquipStarTotal() : null,
+    starShieldMit: 0, cdProg: 0
   };
+  if (O.star) O.starShieldMit = O.star.shieldMit || 0;
   for (let s = 0; s < 2; s++) {
     const o = eq[s];
     if (!o) continue;
@@ -5547,6 +5581,11 @@ function orbOnBattleStart(bossId, practice) {
     G.player.maxhp = Math.max(1, Math.round(before * (1 + stats.hpMul)));
     G.player.hp = Math.min(G.player.maxhp, G.player.hp + (G.player.maxhp - before));
   }
+  // v13.1 — 승급 1성·10성·12성: 최대 HP 고정치
+  if (O.star && O.star.hpFlat > 0) {
+    G.player.maxhp += O.star.hpFlat;
+    G.player.hp = Math.min(G.player.maxhp, G.player.hp + O.star.hpFlat);
+  }
   if (stats.startShield > 0) O.shield += stats.startShield;
   if (stats.startHeal > 0) {
     const b = G.player.hp;
@@ -5573,6 +5612,24 @@ function orbOnPlayerTurn() {
     G.player.hp = Math.min(G.player.maxhp, G.player.hp + O.passive.regen);
     if (G.player.hp > before) addFx('+' + (G.player.hp - before), G.soul.x + rnd(-10, 10), G.soul.y - 38, '#9effc0', 0.9);
   }
+  /* v13.1 — 승급 9성·12성: 매 턴 회복 +N HP */
+  if (O.star && O.star.regen > 0 && G.player.hp > 0) {
+    const before = G.player.hp;
+    G.player.hp = Math.min(G.player.maxhp, G.player.hp + O.star.regen);
+    if (G.player.hp > before) addFx('+' + (G.player.hp - before), G.soul.x + rnd(-8, 8), G.soul.y - 48, '#ffe9a8', 0.85);
+  }
+  /* v13.1 — 승급 3성·11성: 오브 발동 쿨타임 감소 → 사용한 오브 충전이 더 빨리 회복 (5턴 → (5/(1+cdCut))턴) */
+  if (O.star && O.star.cdCut > 0) {
+    O.cdProg = (O.cdProg || 0) + 1 + O.star.cdCut;
+    let cdGuard = 0;
+    while (O.cdProg >= 5 && cdGuard++ < 4) {
+      O.cdProg -= 5;
+      let any = false;
+      for (const b of O.btns) if (b.left < b.max) { b.left++; any = true; }
+      for (const ao of O.autoOrbs) if (ao.left < ao.max) { ao.left++; any = true; }
+      if (any) orbBattleToast('오브 쿨타임 회복! 사용 횟수 +1');
+    }
+  }
   /* v11.5.1 — 턴 시작 자동 발동(TRIGGER) 오브 */
   if (typeof orbAutoFire === 'function') orbAutoFire('turn_start');
 }
@@ -5583,12 +5640,18 @@ function orbPassive() { return (G.orb && G.orb.passive) ? G.orb.passive : null; 
 function orbSoulSpd() {
   const O = G.orb; if (!O || O.sealed) return 1;
   let m = 1 + (O.passive.spdMul || 0);
+  if (O.star && O.star.spdPct) m *= (1 + O.star.spdPct);   // v13.1 — 승급 4성·11성·12성: 이동속도
   if (O.hasteTurns > 0) m *= (1 + O.hastePct);
   if (O.rage.active) m *= (1 + (O.rage.spd || 0.25));   // v11.7 — 격분 이동속도 (승급 스케일)
   return m;
 }
 function orbInvulnAdd() { const P = orbPassive(); return (P && P.invulnAdd) || 0; }
-function orbCritAdd() { const P = orbPassive(); return (P && P.critAdd) || 0; }
+function orbCritAdd() {
+  const P = orbPassive();
+  const O = G.orb;
+  const star = (O && !O.sealed && O.star && O.star.critAdd) ? O.star.critAdd : 0;   // v13.1 — 승급 7성·12성: 크리티컬 확률
+  return ((P && P.critAdd) || 0) + star;
+}
 function orbHealMul() { const P = orbPassive(); return 1 + ((P && P.healMul) || 0); }
 function orbKrRes() { const P = orbPassive(); return (P && P.krRes) || 0; }
 function orbBurnRes() { const P = orbPassive(); return (P && P.burnRes) || 0; }
@@ -5597,6 +5660,7 @@ function orbBurnRes() { const P = orbPassive(); return (P && P.burnRes) || 0; }
 function orbAtk(dmg) {
   const O = G.orb; if (!O || O.sealed) return dmg;
   let m = 1 + (O.passive.atkMul || 0);
+  if (O.star && O.star.atkPct) m *= (1 + O.star.atkPct);   // v13.1 — 승급 2성·10성·12성: 공격력
   if (O.rage.active) m *= (1 + (O.rage.atk || 0.05));   // v11.7 — 격분 공격력 (승급 스케일)
   if (O.atkBuffTurns > 0) {
     m *= (1 + O.atkBuffPct);
@@ -5807,6 +5871,15 @@ function orbOnDamage(n, kind) {
   if (O.defBattle > 0) d *= (1 - O.defBattle);
   if (O.defBuffTurns > 0) d *= (1 - O.defBuffPct);
   if (O.megaStacks > 0) d *= (1 - (O.megaDef || 0.15) * O.megaStacks);   // 메가 가드: 사용마다 누적 피해 감소 (승급 스케일)
+  // v13.1 — 승급 6성·12성: 받는 피해 감소
+  if (O.star && O.star.dmgCut > 0) d *= (1 - O.star.dmgCut);
+  // v13.1 — 승급 8성: 전투 시작 보호막 (1회 피격 35% 완화)
+  if (O.starShieldMit > 0) {
+    O.starShieldMit--;
+    d *= 0.65;
+    orbShieldBlockFx('#ffe9a8', '#ff9f4a');
+    addFx('가호 -35%', G.soul.x, G.soul.y - 44, '#ffe9a8', 0.95);
+  }
   d = Math.max(1, Math.round(d), Math.ceil(Math.max(0, n) * 0.15));   // v11.7 — 피해 감소 상한 85% 안전 클램프
   // 첫 적 턴 피격 1회 무효
   if (P.firstTurnShield > 0 && !O.firstTurnShieldUsed && G.turn === 0) {
@@ -6655,6 +6728,12 @@ function profSettleBattle(win) {
     xpNeedAfter: profXpNeed(p.level),
     legendaryTickets: levels, settledAt: G.t || 0
   };
+  /* v13.1 — 보스 격파 보상: 오브 가루 지급 (난이도·티어별) */
+  if (win && typeof v131GrantClearDust === 'function') {
+    G.profResult.dust = v131GrantClearDust(true);
+  } else if (typeof v131State === 'function') {
+    v131State().winDust = null;
+  }
   return G.profResult;
 }
 /* 버전 업데이트 기념 — BUILD_TAG 변경 감지 시 최초 1회 레어↑ 제작권 +1 */
@@ -6670,6 +6749,7 @@ function v117Boot() {
   profLoad();
   profCheckVersionReward();
   if (G) { G.v117Toast = null; }
+  if (typeof v131Boot === 'function') v131Boot();   // v13.1 — 빨간날 선택상자 5개 자동 지급 점검
 }
 
 /* ---------------------------------------------------- 2) 제작권 4종 */
@@ -6814,12 +6894,13 @@ function orbEnhMul(def, lv) {
   const mx = (def && ORB_ENH_MAXMUL[def.rarity]) || 2.2;
   return 1 + (mx - 1) * (lv / ORB_ENH_MAX);
 }
-/* 강화 반영 패시브 수치 */
+/* 강화 반영 패시브 수치 (v13.1 — 강화 +N · 승급 별 고유효과도 함께 반영) */
 function orbEnhPass(def, lv) {
   const p = (def && def.pass) || {};
   lv = clamp(lv || 0, 0, ORB_ENH_MAX);
-  if (!lv) return p;
-  const m = orbEnhMul(def, lv);
+  const aux = (typeof orbAuxMul === 'function') ? orbAuxMul(def) : 1;
+  const m = orbEnhMul(def, lv) * aux;
+  if (m <= 1.000001) return p;
   const out = {};
   if (p.hpMul) out.hpMul = Math.min(2.0, p.hpMul * m);
   if (p.defMul) out.defMul = Math.min(0.6, p.defMul * m);
@@ -6841,12 +6922,13 @@ function orbEnhPass(def, lv) {
   }
   return out;
 }
-/* 강화 반영 액티브 수치 — 원본을 건드리지 않고 새 객체로 */
+/* 강화 반영 액티브 수치 — 원본을 건드리지 않고 새 객체로 (v13.1 — 강화 +N · 승급 별 고유효과 반영) */
 function orbEnhEffect(e, def, lv) {
   if (!e) return e;
   lv = clamp(lv || 0, 0, ORB_ENH_MAX);
-  if (!lv) return e;
-  const m = orbEnhMul(def, lv);
+  const aux = (typeof orbAuxMul === 'function') ? orbAuxMul(def) : 1;
+  const m = orbEnhMul(def, lv) * aux;
+  if (m <= 1.000001) return e;
   const out = Object.assign({}, e);
   switch (e.kind) {
     case 'slow': out.mul = clamp(1 - (1 - e.mul) * m, 0.12, 0.95); out.dur = Math.min(12, +(e.dur * m).toFixed(2)); break;
@@ -6907,15 +6989,17 @@ function orbEnhActive(def, lv) {
 /* 특수 트리거(시간의 조각·격분·불사조·메가 가드) 강화 수치 */
 function orbEnhTriggerInfo(def, lv) {
   lv = clamp(lv || 0, 0, ORB_ENH_MAX);
-  const m = orbEnhMul(def, lv);
+  const aux = (typeof orbAuxMul === 'function') ? orbAuxMul(def) : 1;
+  const m = orbEnhMul(def, lv) * aux;
+  const auxS = Math.min(1.6, Math.sqrt(aux));
   if (def.trigger === 'time_shard') {
     return { pctOfMax: lv > 0 ? 5 * lv : 0, text: lv > 0 ? ('최대 HP의 ' + (5 * lv) + '%로 부활') : '체력 1로 부활' };
   }
   if (def.trigger === 'rage') {
     return {
-      def: Math.min(0.75, 0.10 + 0.025 * lv),
-      atk: Math.min(1.5, 0.05 + 0.025 * lv),
-      spd: Math.min(1.5, 0.25 + 0.05 * lv)
+      def: Math.min(0.75, (0.10 + 0.025 * lv) * auxS),
+      atk: Math.min(1.5, (0.05 + 0.025 * lv) * auxS),
+      spd: Math.min(1.5, (0.25 + 0.05 * lv) * auxS)
     };
   }
   if (def.trigger === 'phoenix') {
@@ -6924,8 +7008,8 @@ function orbEnhTriggerInfo(def, lv) {
   if (def.active && def.active.kind === 'mega_guard') {
     return {
       charges: (def.active.charges || 3) + Math.floor(lv / 4),
-      defAdd: Math.min(0.5, 0.15 + 0.02 * lv),
-      shield: 2 + Math.floor(lv / 3)
+      defAdd: Math.min(0.5, (0.15 + 0.02 * lv) * auxS),
+      shield: 2 + Math.floor(lv / 3) + Math.floor((aux - 1) * 2)
     };
   }
   return {};
@@ -10758,6 +10842,1478 @@ function awActList() {
     { id: 'awstare', name: '각성 응시', text: '* 각성한 화염의 원천의 백열 코어를 똑바로 노려보았다!\n* 다음 FIGHT 공격이 +30% 강해진다!' }
   ];
 }
+
+/* =====================================================================
+   v13.1 — 오브 시스템 대개편 (한 업데이트 묶음)
+   ① 오브 선택상자 + 빨간날(일요일·한국 공휴일) 5개 자동 지급 + 150종 선택 모달
+   ② 쿠키런 보관함(전체/제작권/상자/재료 · 1칸=1아이템 · 하단 상세 패널 · 창고 아이콘)
+   ③ 제작 탭 4종 제작권 돌려쓰기(◀ ▶ · 스와이프 · 탭 pill · 확률/보장 즉시 갱신)
+   ④ 오브 강화(+1~+10, 오브 가루)  ⟂  승급(1성~12성, 매 별 특수 능력 추가)
+   ⑤ 보스 격파 시 오브 가루 지급 + 승리 화면 표시 · 웰컴 가루 300
+   ===================================================================== */
+
+/* ---------------------------------------------------------- 0) 상태 */
+function v131State() {
+  if (!G.v131) {
+    G.v131 = {
+      invOpen: false, invCat: 'all', invSel: 'tkt_basic',
+      boxOpen: false, boxFilter: 'all', boxSort: 'rare', boxSearch: '', boxPage: 0, boxSel: null, boxResult: null,
+      ticketSel: 'basic', redToast: null, winDust: null, tkSwipe: null
+    };
+  }
+  return G.v131;
+}
+function v131Boot() {
+  v131State();
+  /* 빨간날(일요일·공휴일)이면 그날 최초 1회 오브 선택상자 5개 자동 지급 */
+  try {
+    const r = v131GrantHolidayBoxes(orbKstDate(0));
+    if (r && r.granted > 0) {
+      G.v131.redToast = { amount: r.granted, date: r.date, t: 0, dur: 5.2 };
+    }
+  } catch (e) { }
+}
+
+/* ---------------------------------------------------------- 1) 강화 (+1~+10, 오브 가루) */
+const ORB_FORGE_MAX = 10;
+const ORB_FORGE_COSTS = [20, 35, 50, 75, 100, 140, 190, 250, 320, 420];
+const ORB_FORGE_STEP = 0.07;            // +1당 고유 성능 +7% → +10에서 ×1.70
+function orbForgeLevel(id) {
+  const v = (orbStore && orbStore.forge) ? orbStore.forge[id] : 0;
+  return clamp(Math.floor(Number(v) || 0), 0, ORB_FORGE_MAX);
+}
+function orbForgeMul(lv) {
+  lv = clamp(Math.floor(Number(lv) || 0), 0, ORB_FORGE_MAX);
+  return 1 + ORB_FORGE_STEP * lv;
+}
+function orbForgeCost(lv) {
+  lv = Math.floor(Number(lv) || 0);
+  return (lv >= 0 && lv < ORB_FORGE_MAX) ? ORB_FORGE_COSTS[lv] : 0;
+}
+/* 강화 × 승급(별) 고유효과 배율 — orbEnhPass/orbEnhEffect/orbEnhTriggerInfo에 공통 적용 */
+function orbAuxMul(def) {
+  if (!def || !def.id) return 1;
+  const fm = orbForgeMul(orbForgeLevel(def.id));
+  const lv = (typeof orbEnhLevel === 'function') ? orbEnhLevel(def.id) : 0;
+  const sb = orbStarBonus(lv);
+  return fm * (sb ? sb.effectMul : 1);
+}
+function orbCanForge(id) {
+  const def = ORB_BY_ID[id];
+  const dust = (orbStore.dust || 0);
+  if (!def) return { ok: false, reason: '없음', lv: 0, cost: 0, dust };
+  if (!orbOwned(id)) return { ok: false, reason: '미보유', lv: 0, cost: 0, dust };
+  const lv = orbForgeLevel(id);
+  if (lv >= ORB_FORGE_MAX) return { ok: false, reason: 'MAX', lv, cost: 0, dust };
+  const cost = orbForgeCost(lv);
+  if (dust < cost) return { ok: false, reason: '가루 부족', lv, cost, dust };
+  return { ok: true, lv, next: lv + 1, cost, dust };
+}
+function orbForgeUp(id) {
+  const chk = orbCanForge(id);
+  if (!chk.ok) {
+    if (chk.reason === 'MAX') return { ok: false, err: '이미 +10 MAX 강화예요!' };
+    if (chk.reason === '미보유') return { ok: false, err: '아직 보유하지 않은 오브예요.' };
+    return { ok: false, err: '오브 가루가 부족해요! (' + chk.dust + ' / ' + chk.cost + ')' };
+  }
+  orbStore.dust = Math.max(0, (orbStore.dust || 0) - chk.cost);
+  if (!orbStore.forge || typeof orbStore.forge !== 'object') orbStore.forge = {};
+  orbStore.forge[id] = chk.next;
+  orbSave();
+  return { ok: true, level: chk.next, used: chk.cost, dustLeft: orbStore.dust };
+}
+
+/* ---------------------------------------------------------- 2) 승급 (1성~12성) — 매 별 특수 능력 */
+const ORB_STAR_ABILITIES = [
+  { star: 1, name: '생명의 별', text: '최대 HP +5' },
+  { star: 2, name: '공격의 별', text: '공격력(FIGHT) +4%' },
+  { star: 3, name: '신속의 별', text: '오브 발동 쿨타임 -6%' },
+  { star: 4, name: '질주의 별', text: '이동속도 +5%' },
+  { star: 5, name: '초월 각성', text: '오브 고유 효과 ×1.15' },
+  { star: 6, name: '수호의 별', text: '받는 피해 -4%' },
+  { star: 7, name: '필중의 별', text: '크리티컬 확률 +6%' },
+  { star: 8, name: '가호의 별', text: '전투 시작 보호막 (1회 피격 35% 완화)' },
+  { star: 9, name: '재생의 별', text: '매 턴 회복 +2 HP' },
+  { star: 10, name: '전설 공명', text: '최대 HP +10 & 공격력 +8%' },
+  { star: 11, name: '왕별 축복', text: '오브 쿨타임 -10% & 이속 +6%' },
+  { star: 12, name: 'MAX 초월', text: '오브 고유 효과 ×1.30 & 전 능력치 추가 보너스' }
+];
+function orbStarAbility(star) {
+  for (const a of ORB_STAR_ABILITIES) if (a.star === star) return a;
+  return null;
+}
+/* 승급 성(0~12) 하나가 주는 특수 능력 합산 */
+function orbStarBonus(lv) {
+  lv = clamp(Math.floor(Number(lv) || 0), 0, 12);
+  const b = { hpFlat: 0, atkPct: 0, cdCut: 0, spdPct: 0, effectMul: 1, dmgCut: 0, critAdd: 0, shieldMit: 0, regen: 0 };
+  if (lv >= 1) b.hpFlat += 5;
+  if (lv >= 2) b.atkPct += 0.04;
+  if (lv >= 3) b.cdCut += 0.06;
+  if (lv >= 4) b.spdPct += 0.05;
+  if (lv >= 5) b.effectMul *= 1.15;
+  if (lv >= 6) b.dmgCut += 0.04;
+  if (lv >= 7) b.critAdd += 0.06;
+  if (lv >= 8) b.shieldMit += 1;
+  if (lv >= 9) b.regen += 2;
+  if (lv >= 10) { b.hpFlat += 10; b.atkPct += 0.08; }
+  if (lv >= 11) { b.cdCut += 0.10; b.spdPct += 0.06; }
+  if (lv >= 12) { b.effectMul *= 1.30; b.hpFlat += 10; b.atkPct += 0.10; b.spdPct += 0.05; b.dmgCut += 0.05; b.critAdd += 0.06; b.regen += 2; }
+  return b;
+}
+/* 장착 중인 두 오브의 승급 성 능력 합산 */
+function orbEquipStarTotal() {
+  const total = { hpFlat: 0, atkPct: 0, cdCut: 0, spdPct: 0, dmgCut: 0, critAdd: 0, shieldMit: 0, regen: 0 };
+  if (!orbStore || !orbStore.equipped) return total;
+  for (const id of orbStore.equipped) {
+    if (!id) continue;
+    const b = orbStarBonus(orbEnhLevel(id));
+    total.hpFlat += b.hpFlat; total.atkPct += b.atkPct; total.cdCut += b.cdCut; total.spdPct += b.spdPct;
+    total.dmgCut += b.dmgCut; total.critAdd += b.critAdd; total.shieldMit += b.shieldMit; total.regen += b.regen;
+  }
+  total.cdCut = Math.min(0.5, total.cdCut);
+  total.dmgCut = Math.min(0.35, total.dmgCut);
+  return total;
+}
+
+/* ---------------------------------------------------------- 3) 빨간날 + 오브 선택상자 + 오브 가루 */
+const ORB_DUST_WELCOME = 300;
+const ORB_BOX_PER_REDDAY = 5;
+const KR_FIXED_HOLIDAYS = ['01-01', '03-01', '05-05', '06-06', '08-15', '10-03', '10-09', '12-25'];
+/* 2026~2028 음력·대체공휴일 (설날·추석 연휴, 부처님오신날, 대체공휴일 포함) */
+const KR_EXTRA_HOLIDAYS = {
+  '2026-02-16': 1, '2026-02-17': 1, '2026-02-18': 1, '2026-03-02': 1, '2026-05-25': 1,
+  '2026-09-24': 1, '2026-09-25': 1, '2026-09-26': 1, '2026-10-05': 1,
+  '2027-02-06': 1, '2027-02-07': 1, '2027-02-08': 1, '2027-02-09': 1, '2027-05-13': 1,
+  '2027-09-14': 1, '2027-09-15': 1, '2027-09-16': 1, '2027-10-04': 1, '2027-10-11': 1,
+  '2028-01-26': 1, '2028-01-27': 1, '2028-01-28': 1, '2028-05-02': 1,
+  '2028-10-03': 1, '2028-10-04': 1, '2028-10-05': 1
+};
+function v131IsRedDay(dateStr) {
+  if (typeof dateStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const p = dateStr.split('-').map(Number);
+  if (p[1] < 1 || p[1] > 12 || p[2] < 1 || p[2] > 31) return false;
+  const d = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+  if (d.getUTCDay() === 0) return true;                          // 일요일
+  if (KR_FIXED_HOLIDAYS.indexOf(dateStr.slice(5)) >= 0) return true;  // 매년 고정 양력 공휴일
+  if (KR_EXTRA_HOLIDAYS[dateStr]) return true;                   // 음력·대체공휴일
+  return false;
+}
+function v131GrantHolidayBoxes(dateStr) {
+  dateStr = dateStr || orbKstDate(0);
+  if (!v131IsRedDay(dateStr)) return { granted: 0, boxes: orbStore.boxes || 0, redDay: false, date: dateStr };
+  if (orbStore.redBoxDate === dateStr) return { granted: 0, boxes: orbStore.boxes || 0, redDay: true, date: dateStr, already: true };
+  orbStore.boxes = (orbStore.boxes || 0) + ORB_BOX_PER_REDDAY;
+  orbStore.redBoxDate = dateStr;
+  orbSave();
+  return { granted: ORB_BOX_PER_REDDAY, boxes: orbStore.boxes, redDay: true, date: dateStr };
+}
+/* 보스 클리어 보상 — 일반 30~80 / 하드 60~150 · THE END 라인은 일반 150~220 / 하드 230~300 */
+function v131ClearDustAmount(bossId, hard) {
+  const isEnd = ['abyss', 'voidheart', 'awakened_flame'].indexOf(bossId) >= 0;
+  if (isEnd) return hard ? (230 + Math.floor(Math.random() * 71)) : (150 + Math.floor(Math.random() * 71));
+  return hard ? (60 + Math.floor(Math.random() * 91)) : (30 + Math.floor(Math.random() * 51));
+}
+function v131GrantClearDust(win) {
+  if (!win) return 0;
+  const boss = (G && G.bossId) || '';
+  const hard = (typeof isNormal === 'function') ? !isNormal() : false;
+  let amt = v131ClearDustAmount(boss, hard);
+  if (G.practice) amt = Math.max(1, Math.round(amt * 0.5));   // 연습 모드 50%
+  orbStore.dust = (orbStore.dust || 0) + amt;
+  orbSave();
+  const stt = v131State();
+  stt.winDust = { amount: amt, total: orbStore.dust, boss: boss, hard: hard };
+  return amt;
+}
+function v131DrawWinDust(cx, y) {
+  const stt = v131State();
+  const wd = stt.winDust;
+  if (!wd) return;
+  const k = clamp((G.winT - 0.5) / 0.6, 0, 1);
+  if (k <= 0) return;
+  const w = Math.min(W - 30, 300), x = cx - w / 2, h = 34;
+  ctx.save(); ctx.globalAlpha = k;
+  roundRect(x, y, w, h, 12);
+  const g = ctx.createLinearGradient(x, y, x + w, y + h);
+  g.addColorStop(0, 'rgba(60,42,8,0.95)'); g.addColorStop(0.5, 'rgba(96,64,14,0.95)'); g.addColorStop(1, 'rgba(38,30,60,0.95)');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,225,130,0.85)'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.restore();
+  drawDustIcon(x + 22, y + 17, 9);
+  txt('오브 가루 +' + wd.amount + ' 획득!', x + 40, y + 8.5, 11.2, '#ffe9a8', { kfont: true });
+  txt('보유 ' + orbFmtK(wd.total), x + w - 12, y + 10.5, 8.6, 'rgba(255,255,255,0.72)', { align: 'right', kfont: true });
+}
+function orbFmtK(n) {
+  n = Math.floor(Number(n) || 0);
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+/* ---------------------------------------------------------- 4) 전용 아이콘 */
+/* 오브 선택상자 — 정육각형 상자 + 중앙 오브(구슬) + 물음표 */
+function drawChoiceBoxIcon(cx, cy, s, opts) {
+  opts = opts || {};
+  const R = s;
+  ctx.save();
+  // 발광 후광
+  const glow = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 1.75);
+  glow.addColorStop(0, 'rgba(196,150,255,0.55)');
+  glow.addColorStop(0.55, 'rgba(140,110,255,0.22)');
+  glow.addColorStop(1, 'rgba(120,90,255,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(cx, cy, R * 1.75, 0, TAU); ctx.fill();
+  // 정육각형 (pointy-top)
+  const hex = (rad) => {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 3;
+      const px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  };
+  const hg = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+  hg.addColorStop(0, '#6a46c8'); hg.addColorStop(0.45, '#3a2a86'); hg.addColorStop(1, '#1b1440');
+  hex(R); ctx.fillStyle = hg; ctx.fill();
+  // 두꺼운 테두리 + 금빛 하이라이트
+  ctx.lineJoin = 'round';
+  hex(R - R * 0.09); ctx.strokeStyle = 'rgba(12,8,34,0.9)'; ctx.lineWidth = Math.max(1.2, R * 0.16); ctx.stroke();
+  hex(R - R * 0.02); ctx.strokeStyle = '#ffe58a'; ctx.lineWidth = Math.max(1.0, R * 0.09); ctx.stroke();
+  // 위쪽 면 하이라이트
+  ctx.save(); hex(R * 0.8); ctx.clip();
+  const lg = ctx.createLinearGradient(cx, cy - R, cx, cy + R * 0.2);
+  lg.addColorStop(0, 'rgba(255,255,255,0.34)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = lg; ctx.fillRect(cx - R, cy - R, R * 2, R * 1.4);
+  ctx.restore();
+  // 중앙 오브 (동그란 구슬)
+  const or = R * 0.56;
+  const og = ctx.createRadialGradient(cx - or * 0.35, cy - or * 0.4, or * 0.1, cx, cy, or * 1.1);
+  og.addColorStop(0, '#ffffff'); og.addColorStop(0.28, '#c9f4ff'); og.addColorStop(0.6, '#6fb8ff'); og.addColorStop(1, '#2a4fc0');
+  ctx.beginPath(); ctx.arc(cx, cy, or, 0, TAU); ctx.fillStyle = og; ctx.fill();
+  ctx.strokeStyle = 'rgba(20,16,60,0.9)'; ctx.lineWidth = Math.max(1, R * 0.075); ctx.stroke();
+  // 유리 반사
+  ctx.beginPath(); ctx.ellipse(cx - or * 0.34, cy - or * 0.42, or * 0.34, or * 0.2, -0.5, 0, TAU);
+  ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.fill();
+  // 물음표
+  txt('?', cx, cy - or * 0.98, Math.max(6, R * 0.92), '#14205c', { align: 'center', kfont: true });
+  ctx.restore();
+}
+/* 오브 가루 — 반짝이는 황금·오색 결정 가루가 담긴 병 */
+function drawDustIcon(cx, cy, s) {
+  ctx.save();
+  // 병 몸통
+  const w = s * 1.45, h = s * 1.75;
+  const bg = ctx.createLinearGradient(cx - w / 2, cy - h * 0.2, cx + w / 2, cy + h);
+  bg.addColorStop(0, 'rgba(120,150,230,0.55)'); bg.addColorStop(0.5, 'rgba(60,90,180,0.55)'); bg.addColorStop(1, 'rgba(24,38,96,0.8)');
+  roundRect(cx - w / 2, cy - h * 0.12, w, h * 0.92, s * 0.42);
+  ctx.fillStyle = bg; ctx.fill();
+  ctx.strokeStyle = '#cfe4ff'; ctx.lineWidth = Math.max(1, s * 0.14); ctx.stroke();
+  // 가루 더미 (아래쪽)
+  ctx.save(); roundRect(cx - w / 2, cy - h * 0.12, w, h * 0.92, s * 0.42); ctx.clip();
+  const dg = ctx.createLinearGradient(cx, cy + h * 0.1, cx, cy + h * 0.8);
+  dg.addColorStop(0, '#fff2a8'); dg.addColorStop(0.5, '#ffd24c'); dg.addColorStop(1, '#c58a1a');
+  ctx.fillStyle = dg;
+  ctx.beginPath(); ctx.moveTo(cx - w / 2, cy + h * 0.86);
+  ctx.quadraticCurveTo(cx - w * 0.28, cy + h * 0.22, cx, cy + h * 0.28);
+  ctx.quadraticCurveTo(cx + w * 0.3, cy + h * 0.22, cx + w / 2, cy + h * 0.86);
+  ctx.closePath(); ctx.fill();
+  // 오색 반짝이
+  const cols = ['#ffffff', '#9fe8ff', '#ffb3d0', '#a8ffd8', '#ffe58a'];
+  for (let i = 0; i < 7; i++) {
+    const px = cx + Math.sin(i * 2.1 + 1.3) * w * 0.3, py = cy + h * (0.36 + 0.07 * (i % 4));
+    ctx.fillStyle = cols[i % cols.length];
+    ctx.fillRect(px - 1, py - 1, 2.2, 2.2);
+  }
+  ctx.restore();
+  // 병 목 + 코르크
+  roundRect(cx - w * 0.3, cy - h * 0.36, w * 0.6, h * 0.26, s * 0.12);
+  ctx.fillStyle = 'rgba(180,210,255,0.7)'; ctx.fill();
+  ctx.strokeStyle = '#cfe4ff'; ctx.lineWidth = Math.max(1, s * 0.12); ctx.stroke();
+  roundRect(cx - w * 0.26, cy - h * 0.52, w * 0.52, h * 0.2, s * 0.14);
+  ctx.fillStyle = '#d9a35a'; ctx.fill();
+  ctx.strokeStyle = '#8a5a1e'; ctx.lineWidth = Math.max(1, s * 0.1); ctx.stroke();
+  // 별 반짝
+  ctx.fillStyle = 'rgba(255,246,200,0.95)';
+  ctx.beginPath();
+  const sx = cx + w * 0.56, sy = cy - h * 0.42, sr = s * 0.34;
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? sr * 0.34 : sr; ctx[i ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); }
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+/* 창고(보관함) 아이콘 — 지붕·박공·셔터/큰 문이 있는 작은 창고 건물 */
+function drawWarehouseIcon(cx, cy, s, col) {
+  col = col || '#d8f6ff';
+  ctx.save();
+  ctx.strokeStyle = col; ctx.fillStyle = col;
+  ctx.lineWidth = Math.max(1.1, s * 0.16); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const w = s * 1.9, h = s * 1.15;
+  // 몸통
+  ctx.beginPath(); ctx.rect(cx - w / 2, cy - h * 0.28, w, h * 1.12); ctx.fill();
+  // 박공 지붕
+  ctx.beginPath();
+  ctx.moveTo(cx - w * 0.62, cy - h * 0.26);
+  ctx.lineTo(cx, cy - h * 1.18);
+  ctx.lineTo(cx + w * 0.62, cy - h * 0.26);
+  ctx.closePath(); ctx.fill();
+  // 셔터/큰 문 (어두운 홈)
+  ctx.fillStyle = 'rgba(10,16,30,0.92)';
+  roundRect(cx - w * 0.3, cy + h * 0.0, w * 0.6, h * 0.84, Math.max(1, s * 0.1)); ctx.fill();
+  // 셔터 가로 줄
+  ctx.strokeStyle = col; ctx.lineWidth = Math.max(0.8, s * 0.1);
+  for (let i = 1; i <= 2; i++) {
+    ctx.beginPath(); ctx.moveTo(cx - w * 0.3, cy + h * 0.28 * i); ctx.lineTo(cx + w * 0.3, cy + h * 0.28 * i); ctx.stroke();
+  }
+  // 지붕 아래 창
+  ctx.fillStyle = 'rgba(10,16,30,0.72)';
+  ctx.beginPath(); ctx.arc(cx, cy - h * 0.5, s * 0.2, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+/* 6각 선택상자 전용 — 오브 선택 모달 그리드용 작은 아이콘 */
+function drawMiniOrbBox(cx, cy, r) { drawChoiceBoxIcon(cx, cy, r); }
+
+/* ---------------------------------------------------------- 5) 제작 연출·뽑기(제작) 로직 — 선택한 제작권 */
+function orbTicketGachaPull(type, count) {
+  const st = orbStore;
+  count = count === 10 ? 10 : 1;
+  const T = TICKET_TYPES.find(x => x.key === type) || TICKET_TYPES[0];
+  const have = orbTicketCount(T.key);
+  if (have < count) return { ok: false, err: T.name + '이(가) 부족해요! (필요 ' + count + '장 · 보유 ' + have + '장)' };
+  const spent = orbSpendTicket(T.key, count);
+  if (!spent) return { ok: false, err: T.name + '이(가) 부족해요!' };
+  const results = [];
+  let hasEpicPlus = false;
+  for (let i = 0; i < count; i++) {
+    let r;
+    if (T.key === 'basic') {
+      if ((st.pity || 0) + 1 >= ORB_LEGEND_PITY) r = 'legendary';
+      else r = orbRollRarity(null);
+      if (r === 'legendary') st.pity = 0; else st.pity = (st.pity || 0) + 1;
+    } else {
+      r = orbRollRarityWithRates(T.rates);
+    }
+    if (r === 'epic' || r === 'legendary') hasEpicPlus = true;
+    results.push(orbGrantResult(r));
+  }
+  // 10개 제작: 에픽 이상 최소 1개 확정 (최소 등급 보장이 에픽↑·레전더리면 이미 전원 충족)
+  if (count === 10 && !hasEpicPlus) {
+    const r = orbRollRarity('epic');
+    const last = results[9];
+    st.owned[last.orbId] -= 1;
+    if (st.owned[last.orbId] <= 0) delete st.owned[last.orbId];
+    if (last.dupe) st.shards[last.orbId] = Math.max(0, (st.shards[last.orbId] || 1) - 1);
+    st.pulls = Math.max(0, st.pulls - 1);
+    results[9] = orbGrantResult(r);
+    if (r === 'legendary' && T.key === 'basic') st.pity = 0;
+  }
+  const flat = results.map(r => ({ orbId: r.orbId, rarity: r.rarity, isNew: r.isNew, count: r.count }));
+  st.lastResults = flat.concat(st.lastResults || []).slice(0, 12);
+  if (count === 10) orbQuestEvent('pull10', {});
+  orbSave();
+  return { ok: true, results: results, ticketsLeft: orbTicketCount(T.key), ticketType: T.key, pity: st.pity };
+}
+function v131TicketByKey(key) {
+  for (const T of TICKET_TYPES) if (T.key === key) return T;
+  return TICKET_TYPES[0];
+}
+function v131SelectTicket(key) {
+  const stt = v131State();
+  if (!TICKET_TYPES.some(T => T.key === key)) return false;
+  stt.ticketSel = key;
+  if (G.sound) AU.sfx('select');
+  return true;
+}
+function v131CycleTicket(d) {
+  const stt = v131State();
+  let i = TICKET_TYPES.findIndex(T => T.key === (stt.ticketSel || 'basic'));
+  if (i < 0) i = 0;
+  i = ((i + d) % TICKET_TYPES.length + TICKET_TYPES.length) % TICKET_TYPES.length;
+  stt.ticketSel = TICKET_TYPES[i].key;
+  if (G.sound) AU.sfx('select');
+  return stt.ticketSel;
+}
+function v131StartTypedPull(count) {
+  const stt = v131State();
+  const res = orbTicketGachaPull(stt.ticketSel || 'basic', count);
+  if (!res.ok) { orbToast(res.err); if (G.sound) AU.sfx('cancel'); return res; }
+  return orbBeginGachaCutscene(res);
+}
+
+/* ---------------------------------------------------------- 6) 제작 탭 (제작권 전환 UI) */
+function drawOrbGachaTabV131() {
+  const t = G.t, st = orbStore;
+  const stt = v131State();
+  const selKey = stt.ticketSel || 'basic';
+  const T = v131TicketByKey(selKey);
+  const cnt = orbTicketCount(T.key);
+  const hard = false;
+
+  // ---- 배너 (선택한 제작권 색으로 물들는다)
+  const bx = 14, by = 86, bw = W - 28, bh = 112;
+  roundRect(bx, by, bw, bh, 12);
+  const bg = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+  if (T.key === 'legendary') { bg.addColorStop(0, '#081a44'); bg.addColorStop(0.45, '#124c9c'); bg.addColorStop(0.8, '#1ca69c'); bg.addColorStop(1, '#9ff2d8'); }
+  else if (T.key === 'epicPlus') { bg.addColorStop(0, '#3a081c'); bg.addColorStop(0.45, '#9c1c48'); bg.addColorStop(0.8, '#e8487e'); bg.addColorStop(1, '#ffc4d8'); }
+  else if (T.key === 'rarePlus') { bg.addColorStop(0, '#061c36'); bg.addColorStop(0.45, '#0c5696'); bg.addColorStop(0.8, '#2a9be0'); bg.addColorStop(1, '#c8f2ff'); }
+  else { bg.addColorStop(0, '#070e36'); bg.addColorStop(0.42, '#1038a8'); bg.addColorStop(0.78, '#1f8ae8'); bg.addColorStop(1, '#7ee2ff'); }
+  ctx.fillStyle = bg; ctx.fill();
+  ctx.save(); roundRect(bx, by, bw, bh, 12); ctx.clip();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 3; i++) {
+    const off = ((t * (24 + i * 10) + i * 70) % (bw + 120)) - 60;
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.16 - i * 0.04).toFixed(2) + ')'; ctx.lineWidth = 14 - i * 3;
+    ctx.beginPath(); ctx.moveTo(bx - 20 + off, by + bh); ctx.lineTo(bx - 20 + off + 86, by - 10); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 14; i++) {
+    const px = bx + ((i * 71 + 13) % bw), py = by + ((i * 43 + t * (12 + i % 4) * 2) % bh);
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.2 + 0.5 * Math.abs(Math.sin(t * 2 + i))).toFixed(2) + ')';
+    ctx.fillRect(px, py, 2, 2);
+  }
+  // 오른쪽 장식 아이콘 — 선택한 제작권 아이콘
+  const icx = bx + bw - 42, icy = by + 52;
+  ctx.beginPath(); ctx.arc(icx, icy, 26, 0, TAU);
+  ctx.fillStyle = 'rgba(0,0,0,0.34)'; ctx.fill();
+  ctx.strokeStyle = T.col; ctx.lineWidth = 1.8; ctx.stroke();
+  drawTicketIcon(icx, icy, 15, T.grad ? '#e8fbff' : T.col);
+  ctx.restore();
+  ctx.save();
+  roundRect(bx + 1.2, by + 1.2, bw - 2.4, bh - 2.4, 11);
+  ctx.strokeStyle = T.grad ? 'rgba(200,245,255,0.95)' : T.edge; ctx.lineWidth = 2.2; ctx.stroke(); ctx.restore();
+
+  txt('파워 오브 제작', bx + 14, by + 9, 15.5, '#ffffff', { kfont: true, shadow: true });
+  txt(T.name + ' 사용 중', bx + 14, by + 30, 9.6, T.col, { kfont: true });
+  // 확률 칩 — 선택 제작권 확률표 즉시 반영
+  let rx = bx + 14, ry = by + 48;
+  for (const r of ORB_RARITY_ORDER) {
+    const w0 = T.rates[r] || 0; if (w0 <= 0) continue;
+    const R = ORB_RARITY[r];
+    const label = R.label + ' ' + Math.round(w0 * 100) + '%';
+    const cw = Math.max(46, measure(label, 7.2, true) + 12);
+    roundRect(rx, ry, cw, 17, 5); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill();
+    ctx.strokeStyle = R.border; ctx.lineWidth = 1; ctx.stroke();
+    txt(label, rx + cw / 2, ry + 4.6, 7.2, R.col, { align: 'center', kfont: true });
+    rx += cw + 4;
+  }
+  // 최소 등급 보장 안내
+  const guar = T.key === 'basic' ? '최소 보장 없음 · 50회 천장 (남은 ' + Math.max(0, ORB_LEGEND_PITY - (st.pity || 0)) + '회)'
+    : T.key === 'legendary' ? '레전더리 100% 확정!'
+      : (T.desc + ' (모든 결과 ' + T.ratesText.split(' ')[0] + ' 이상)');
+  txt('✦ ' + guar, bx + 14, by + 71, 8.4, '#ffe58a', { kfont: true });
+  txt(T.key === 'basic' ? '10개 제작: 에픽 이상 최소 1개 확정' : (T.key === 'legendary' ? '10개 제작 = 레전더리 10개 확정!' : '10개 제작: 에픽 이상 최소 1개 확정'), bx + 14, by + 87, 7.8, 'rgba(255,255,255,0.78)', { kfont: true });
+  if (T.key === 'basic' || T.key === 'legendary') {
+    const gx = bx + 14, gw = bw - 28 - 64, gy = by + 101, gh = 5;
+    roundRect(gx, gy, gw, gh, 2.5); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill();
+    if (T.key === 'basic') {
+      const pk = Math.min(1, (st.pity || 0) / ORB_LEGEND_PITY);
+      if (pk > 0) { roundRect(gx, gy, Math.max(4, gw * pk), gh, 2.5); ctx.fillStyle = '#ffe27a'; ctx.fill(); }
+    } else {
+      roundRect(gx, gy, gw, gh, 2.5); ctx.fillStyle = 'rgba(160,236,255,0.85)'; ctx.fill();
+    }
+  }
+
+  // ---- 제작권 전환 카드 (◀ ▶ · 스와이프 · 탭하면 다음 제작권)
+  const cy0 = 206, cw2 = W - 28 - 64, cx0 = 14 + 32;
+  roundRect(14, cy0, 28, 48, 9); ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 1.4; ctx.stroke();
+  txt('◀', 28, cy0 + 15, 13, '#ffffff', { align: 'center', kfont: true });
+  uiRect('v131_tk_prev', 14, cy0, 28, 48);
+  roundRect(cx0, cy0, cw2, 48, 10);
+  const cg = ctx.createLinearGradient(cx0, cy0, cx0 + cw2, cy0 + 48);
+  cg.addColorStop(0, T.deep); cg.addColorStop(1, 'rgba(10,14,26,0.94)');
+  ctx.fillStyle = cg; ctx.fill();
+  ctx.strokeStyle = T.grad ? 'rgba(160,236,255,0.9)' : T.edge; ctx.lineWidth = 1.8; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx0 + 26, cy0 + 24, 17, 0, TAU); ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fill();
+  ctx.strokeStyle = T.col; ctx.lineWidth = 1.4; ctx.stroke();
+  drawTicketIcon(cx0 + 26, cy0 + 24, 10, T.grad ? '#e8fbff' : T.col);
+  let nfs = 11.6;
+  if (measure(T.name, nfs, true) > cw2 - 130) nfs = Math.max(8.2, nfs * (cw2 - 130) / measure(T.name, nfs, true));
+  txt(T.name, cx0 + 50, cy0 + 6, nfs, T.grad ? '#d8f6ff' : '#ffffff', { kfont: true });
+  txt(T.ratesText, cx0 + 50, cy0 + 23, 7.6, T.col, { kfont: true });
+  txt('보유 ×' + cnt, cx0 + cw2 - 10, cy0 + 8, 10.4, cnt > 0 ? T.col : 'rgba(255,255,255,0.4)', { align: 'right', kfont: true });
+  txt('탭/스와이프로 전환', cx0 + cw2 - 10, cy0 + 25, 6.6, 'rgba(255,255,255,0.5)', { align: 'right', kfont: true });
+  uiRect('v131_tk_card', cx0, cy0, cw2, 48);
+  roundRect(W - 42, cy0, 28, 48, 9); ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 1.4; ctx.stroke();
+  txt('▶', W - 28, cy0 + 15, 13, '#ffffff', { align: 'center', kfont: true });
+  uiRect('v131_tk_next', W - 42, cy0, 28, 48);
+
+  // ---- 4종 제작권 탭 pill (보유 수량 뱃지)
+  const tabY = 258, tabH = 24, gap = 4;
+  const tabW = Math.floor((W - 28 - gap * 3) / 4);
+  for (let i = 0; i < TICKET_TYPES.length; i++) {
+    const TT = TICKET_TYPES[i];
+    const on = TT.key === T.key;
+    const x = 14 + i * (tabW + gap);
+    roundRect(x, tabY, tabW, tabH, 12);
+    if (on) {
+      const tg = ctx.createLinearGradient(x, tabY, x, tabY + tabH);
+      tg.addColorStop(0, TT.col); tg.addColorStop(1, TT.col2 || TT.col);
+      ctx.fillStyle = tg; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.6; ctx.stroke();
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.2; ctx.stroke();
+    }
+    const c2 = orbTicketCount(TT.key);
+    txt(TT.short + ' ×' + c2, x + tabW / 2, tabY + 6.5, 8.0, on ? '#1a1408' : (c2 > 0 ? TT.col : 'rgba(255,255,255,0.45)'), { align: 'center', kfont: true });
+    uiRect('v131_tk_tab_' + TT.key, x, tabY, tabW, tabH);
+  }
+
+  // ---- 제작 버튼 (선택한 제작권 소모)
+  const y1 = 288, bw2 = Math.floor((W - 28 - 8) / 2), bh2 = 52;
+  drawV131PullBtn(14, y1, bw2, bh2, 'v131_pull_1', '1회 제작', 1, cnt >= 1, false, T);
+  drawV131PullBtn(14 + bw2 + 8, y1, bw2, bh2, 'v131_pull_10', '10개 제작', 10, cnt >= 10, true, T);
+
+  let yAfter = y1 + bh2 + 8;
+  // ---- 레어 이상 확정 무료 제작(레거시)
+  if ((st.freeRareDraws || 0) > 0) {
+    const fw = W - 28, fh = 34;
+    roundRect(14, yAfter, fw, fh, 9);
+    const fg = ctx.createLinearGradient(14, yAfter, 14 + fw, yAfter);
+    fg.addColorStop(0, 'rgba(40,20,110,0.95)'); fg.addColorStop(1, 'rgba(24,96,200,0.95)');
+    ctx.fillStyle = fg; ctx.fill();
+    ctx.strokeStyle = '#9ff0ff'; ctx.lineWidth = 1.8; ctx.stroke();
+    txt('✦ 레어 이상 확정 제작 (무료 ×' + st.freeRareDraws + ')', W / 2, yAfter + 10, 10.0, '#d8f6ff', { align: 'center', kfont: true });
+    uiRect('gacha_rare', 14, yAfter, fw, fh);
+    yAfter += fh + 8;
+  }
+  // ---- 오브 선택상자 바 (보유 시)
+  const bxCnt = st.boxes || 0;
+  if (bxCnt > 0) {
+    const fw = W - 28, fh = 36;
+    roundRect(14, yAfter, fw, fh, 10);
+    const fg = ctx.createLinearGradient(14, yAfter, 14 + fw, yAfter);
+    fg.addColorStop(0, 'rgba(58,26,110,0.95)'); fg.addColorStop(0.55, 'rgba(44,40,140,0.95)'); fg.addColorStop(1, 'rgba(20,70,140,0.95)');
+    ctx.fillStyle = fg; ctx.fill();
+    ctx.strokeStyle = 'rgba(200,160,255,0.9)'; ctx.lineWidth = 1.8; ctx.stroke();
+    drawChoiceBoxIcon(34, yAfter + 18, 12);
+    txt('오브 선택상자 ×' + bxCnt, 58, yAfter + 7, 10.6, '#f2e6ff', { kfont: true });
+    txt('원하는 오브 1종 직접 선택', 58, yAfter + 20, 7.4, 'rgba(230,220,255,0.72)', { kfont: true });
+    txt('열기 ▸', 14 + fw - 12, yAfter + 11, 10.2, '#ffe58a', { align: 'right', kfont: true });
+    uiRect('v131_box_open', 14, yAfter, fw, fh);
+    yAfter += fh + 8;
+  }
+
+  // ---- 최근 제작 결과
+  const listTop = Math.max(yAfter + 6, 380);
+  txt('최근 제작 결과', 14, listTop, 10.4, '#ffffff', { kfont: true });
+  txt('보유 ' + orbOwnedCount() + ' / 150', W - 14, listTop + 1, 8.4, 'rgba(255,255,255,0.6)', { align: 'right', kfont: true });
+  const recent = st.lastResults || [];
+  if (!recent.length) {
+    roundRect(14, listTop + 22, W - 28, 74, 10);
+    ctx.fillStyle = 'rgba(255,255,255,0.035)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1.2; ctx.stroke();
+    txt('아직 제작 기록이 없어요', W / 2, listTop + 38, 10.2, 'rgba(255,255,255,0.75)', { align: 'center', kfont: true });
+    txt('위에서 제작권을 고르고 1회 / 10개 제작을 눌러 보세요!', W / 2, listTop + 58, 8.2, 'rgba(255,255,255,0.5)', { align: 'center', kfont: true });
+    txt('중복 오브는 보유 수와 승급 파편으로 조용히 저장돼요.', W / 2, listTop + 73, 7.8, 'rgba(255,255,255,0.38)', { align: 'center', kfont: true });
+  } else {
+    const rowH = 34, ry0 = listTop + 22;
+    const maxRows = Math.floor((836 - ry0) / rowH);
+    for (let i = 0; i < Math.min(recent.length, maxRows); i++) {
+      const r = recent[i];
+      const def = ORB_BY_ID[r.orbId]; if (!def) continue;
+      const R = ORB_RARITY[r.rarity];
+      const yy = ry0 + i * rowH;
+      roundRect(14, yy, W - 28, rowH - 4, 8);
+      ctx.fillStyle = 'rgba(255,255,255,0.045)'; ctx.fill();
+      ctx.strokeStyle = R.border; ctx.globalAlpha = 0.4; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
+      drawOrbMini(34, yy + 15, 13, def, 1);
+      let ns = 9.2; if (measure(def.name, ns, true) > 170) ns = Math.max(7, ns * 170 / measure(def.name, ns, true));
+      txt(def.name, 54, yy + 4, ns, '#ffffff', { kfont: true });
+      txt(R.label, 54, yy + 17, 6.8, R.col, { kfont: true });
+      txt(r.isNew ? 'NEW' : ('중복 (보유 ×' + r.count + ')'), W - 22, yy + 9, 8.0, r.isNew ? '#ffe58a' : 'rgba(255,255,255,0.62)', { align: 'right', kfont: true });
+    }
+  }
+}
+function drawV131PullBtn(x, y, w, h, id, label, cost, enabled, gold, T) {
+  roundRect(x, y, w, h, 11);
+  const g = ctx.createLinearGradient(x, y, x, y + h);
+  const c1 = T.col, c2 = T.col2 || T.col;
+  if (enabled) {
+    g.addColorStop(0, c1); g.addColorStop(1, c2);
+  } else {
+    g.addColorStop(0, 'rgba(70,70,84,0.55)'); g.addColorStop(1, 'rgba(36,38,50,0.55)');
+  }
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = enabled ? 'rgba(255,255,255,0.88)' : 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2; ctx.stroke();
+  txt(label, x + w / 2, y + 8, 12.0, enabled ? '#1a1206' : 'rgba(255,255,255,0.45)', { align: 'center', kfont: true });
+  drawTicketIcon(x + w / 2 - 22, y + 36, 6.4, enabled ? '#3a2400' : 'rgba(255,255,255,0.35)');
+  txt('×' + cost + ' ' + T.short + ' 제작권', x + w / 2 - 10, y + 29, 8.6, enabled ? '#2a1a00' : 'rgba(255,255,255,0.4)', { kfont: true });
+  uiRect(id, x, y, w, h);
+}
+
+/* ---------------------------------------------------------- 7) 보관함 (쿠키런: 킹덤 스타일) */
+const V131_INV_CATS = [
+  { key: 'all', label: '전체' }, { key: 'ticket', label: '제작권' }, { key: 'box', label: '상자' }, { key: 'mat', label: '재료' }
+];
+function v131InvItems() {
+  const list = [];
+  for (const key of ['basic', 'rarePlus', 'epicPlus', 'legendary']) {
+    const T = v131TicketByKey(key);
+    list.push({
+      key: 'tkt_' + key, cat: 'ticket', name: T.name, grade: '제작권', tint: T.col, col: T.col, col2: T.col2,
+      count: orbTicketCount(key), btn: '제작 화면으로', action: 'ticket', tkey: key,
+      icon: (cx, cy, s) => drawTicketIcon(cx, cy, s, T.grad ? '#e8fbff' : T.col),
+      desc: T.desc + ' · ' + T.ratesText + '. 보관함에서 「제작 화면으로」를 누르면 이 제작권이 선택된 채로 이동해요.'
+    });
+  }
+  list.push({
+    key: 'box_choice', cat: 'box', name: '오브 선택상자', grade: '상자', tint: '#c9a2ff', col: '#d9b8ff', col2: '#7a4bd0',
+    count: orbStore.boxes || 0, btn: '선택상자 열기', action: 'box',
+    icon: (cx, cy, s) => drawChoiceBoxIcon(cx, cy, s),
+    desc: '빨간날(일요일·한국 공휴일)마다 5개씩 자동 지급! 150종 중 원하는 오브 1종을 직접 골라 확정 획득해요. 이미 보유 중이면 승급 파편 +1.'
+  });
+  list.push({
+    key: 'dust', cat: 'mat', name: '오브 가루', grade: '재료', tint: '#ffe9a8', col: '#ffe9a8', col2: '#c58a1a',
+    count: orbStore.dust || 0, btn: '오브 도감으로', action: 'dust',
+    icon: (cx, cy, s) => drawDustIcon(cx, cy, s),
+    desc: '반짝이는 오색 결정 가루. 오브 상세 창의 [강화 +1~+10]에 사용해요. 보스 격파·웰컴 보상(300)·빨간날로 모을 수 있어요.'
+  });
+  return list;
+}
+function v131InvList() {
+  const stt = v131State();
+  const cat = stt.invCat || 'all';
+  return v131InvItems().filter(it => cat === 'all' || it.cat === cat);
+}
+function v131OpenInv() {
+  const stt = v131State();
+  stt.invOpen = true; stt.invCat = 'all';
+  if (!stt.invSel) stt.invSel = 'tkt_basic';
+  if (G.sound) AU.sfx('select');
+}
+function drawV131Inventory() {
+  const stt = v131State();
+  const t = G.t;
+  ctx.fillStyle = 'rgba(2,4,10,0.84)'; ctx.fillRect(0, 0, W, H);
+  uiRect('v131_inv_blank', 0, 0, W, H);
+  const px = 8, py = 18, pw = W - 16, ph = H - 36;
+  roundRect(px, py, pw, ph, 16);
+  const bg = ctx.createLinearGradient(px, py, px + pw, py + ph);
+  bg.addColorStop(0, '#10162c'); bg.addColorStop(0.5, '#0d1426'); bg.addColorStop(1, '#070b16');
+  ctx.fillStyle = bg; ctx.fill();
+  ctx.strokeStyle = 'rgba(190,224,255,0.55)'; ctx.lineWidth = 1.8; ctx.stroke();
+  // 헤더 — 창고 아이콘 + 보관함
+  drawWarehouseIcon(px + 28, py + 24, 11, '#bfe8ff');
+  txt('보관함', px + 48, py + 12, 15.4, '#e8f6ff', { kfont: true });
+  roundRect(px + pw - 40, py + 10, 28, 28, 8);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 1.2; ctx.stroke();
+  txt('✕', px + pw - 26, py + 16.5, 11, '#ffffff', { align: 'center', kfont: true });
+  uiRect('v131_inv_close', px + pw - 40, py + 10, 28, 28);
+  // 카테고리 알약 탭
+  const tabY = py + 44, tabH = 26, gap = 5;
+  const tabW = Math.floor((pw - 20 - gap * (V131_INV_CATS.length - 1)) / V131_INV_CATS.length);
+  for (let i = 0; i < V131_INV_CATS.length; i++) {
+    const c = V131_INV_CATS[i];
+    const on = (stt.invCat || 'all') === c.key;
+    const x = px + 10 + i * (tabW + gap);
+    roundRect(x, tabY, tabW, tabH, 13);
+    if (on) {
+      const tg = ctx.createLinearGradient(x, tabY, x, tabY + tabH);
+      tg.addColorStop(0, 'rgba(255,240,160,0.98)'); tg.addColorStop(1, 'rgba(255,196,64,0.98)');
+      ctx.fillStyle = tg; ctx.fill();
+      ctx.strokeStyle = '#fff8d8'; ctx.lineWidth = 1.8; ctx.stroke();
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.2; ctx.stroke();
+    }
+    txt(c.label, x + tabW / 2, tabY + 8, 9.2, on ? '#2a1c00' : 'rgba(255,255,255,0.8)', { align: 'center', kfont: true });
+    uiRect('v131_inv_tab_' + c.key, x, tabY, tabW, tabH);
+  }
+  // ---------- 슬롯 그리드 (4열 × 4줄 = 16칸, 1칸=1아이템)
+  const cols = 4, rows = 4;
+  const gx0 = px + 10, gy0 = tabY + tabH + 10;
+  const sgap = 7, sw = Math.floor((pw - 20 - sgap * (cols - 1)) / cols), sh = 80;
+  const list = v131InvList();
+  const slots = cols * rows;
+  const items = v131InvItems();
+  let selItem = null;
+  for (let i = 0; i < slots; i++) {
+    const r = Math.floor(i / cols), c = i % cols;
+    const x = gx0 + c * (sw + sgap), y = gy0 + r * (sh + sgap);
+    const it = list[i];
+    if (!it) {
+      // 빈 칸 — 점선 반투명 슬롯
+      roundRect(x, y, sw, sh, 14);
+      ctx.fillStyle = 'rgba(255,255,255,0.028)'; ctx.fill();
+      ctx.save(); ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.restore();
+      continue;
+    }
+    const sel = stt.invSel === it.key;
+    if (sel) selItem = it;
+    const dim = it.count <= 0;
+    // 파스텔 배경 틴트
+    roundRect(x, y, sw, sh, 14);
+    const sg = ctx.createLinearGradient(x, y, x + sw, y + sh);
+    ctx.save(); ctx.globalAlpha = dim ? 0.35 : 1;
+    sg.addColorStop(0, _v131HexA(it.tint, 0.34)); sg.addColorStop(0.55, _v131HexA(it.tint, 0.16)); sg.addColorStop(1, 'rgba(12,18,34,0.86)');
+    ctx.fillStyle = sg; ctx.fill();
+    // 두툼한 라운드 테두리
+    ctx.strokeStyle = sel ? '#ffe27a' : _v131HexA(it.tint, dim ? 0.3 : 0.8);
+    ctx.lineWidth = sel ? 3 : 2.4; ctx.stroke();
+    ctx.restore();
+    if (sel) {
+      const pul = 0.55 + 0.45 * Math.sin(t * 5);
+      roundRect(x - 3, y - 3, sw + 6, sh + 6, 16);
+      ctx.strokeStyle = 'rgba(255,226,122,' + (0.35 + 0.45 * pul).toFixed(2) + ')'; ctx.lineWidth = 2.2; ctx.stroke();
+    }
+    // 아이콘
+    ctx.save(); ctx.globalAlpha = dim ? 0.4 : 1;
+    it.icon(x + sw / 2, y + sh / 2 - 6, 17);
+    ctx.restore();
+    // 우하단 보유 수량 배지
+    const bt = '×' + orbFmtK(it.count);
+    const bw = Math.max(24, measure(bt, 8.2, true) + 12);
+    roundRect(x + sw - bw - 4, y + sh - 20, bw, 16, 8);
+    ctx.fillStyle = 'rgba(6,10,20,0.86)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 1; ctx.stroke();
+    txt(bt, x + sw - 4 - bw / 2, y + sh - 16, 8.2, dim ? 'rgba(255,255,255,0.45)' : '#ffffff', { align: 'center', kfont: true });
+    uiRect('v131_inv_slot_' + it.key, x, y, sw, sh);
+  }
+  if (!selItem) selItem = items.find(it => it.key === stt.invSel) || list[0] || items[0];
+  // ---------- 하단 상세 패널
+  const dY = gy0 + rows * (sh + sgap) + 6;
+  const dH = py + ph - 14 - dY;
+  roundRect(px + 10, dY, pw - 20, dH, 14);
+  const dg = ctx.createLinearGradient(px + 10, dY, px + pw - 10, dY + dH);
+  dg.addColorStop(0, 'rgba(28,38,68,0.92)'); dg.addColorStop(1, 'rgba(10,16,32,0.92)');
+  ctx.fillStyle = dg; ctx.fill();
+  ctx.strokeStyle = _v131HexA(selItem.tint, 0.7); ctx.lineWidth = 1.8; ctx.stroke();
+  // 큰 아이콘
+  roundRect(px + 22, dY + 14, 78, 78, 16);
+  ctx.fillStyle = _v131HexA(selItem.tint, 0.2); ctx.fill();
+  ctx.strokeStyle = _v131HexA(selItem.tint, 0.85); ctx.lineWidth = 2; ctx.stroke();
+  ctx.save(); ctx.globalAlpha = selItem.count > 0 ? 1 : 0.4;
+  selItem.icon(px + 61, dY + 53, 30);
+  ctx.restore();
+  // 이름 · 등급 배지 · 보유 수량
+  const tx = px + 112;
+  txt(selItem.name, tx, dY + 14, 14.2, '#ffffff', { kfont: true });
+  const gb = selItem.grade;
+  const gbw = measure(gb, 7.8, true) + 16;
+  roundRect(tx, dY + 35, gbw, 16, 8);
+  ctx.fillStyle = _v131HexA(selItem.tint, 0.9); ctx.fill();
+  txt(gb, tx + gbw / 2, dY + 38.5, 7.8, '#1a1408', { align: 'center', kfont: true });
+  txt('보유 ×' + orbFmtK(selItem.count), tx + gbw + 8, dY + 38, 9.6, selItem.count > 0 ? selItem.tint : 'rgba(255,255,255,0.4)', { kfont: true });
+  // 설명
+  const dw = pw - 134, dfs = 8.6;
+  let dy2 = dY + 62;
+  for (const w of wrapText(selItem.desc, dw, dfs, true)) {
+    txt(w, px + 112, dy2, dfs, 'rgba(232,240,255,0.82)', { kfont: true });
+    dy2 += 13.4;
+  }
+  // 사용하기 / 열기 버튼
+  const btnH = 46, btnW = pw - 44, btnX = px + 22, btnY = dY + dH - btnH - 14;
+  const canUse = selItem.count > 0;
+  roundRect(btnX, btnY, btnW, btnH, 13);
+  if (canUse) {
+    const bg2 = ctx.createLinearGradient(btnX, btnY, btnX, btnY + btnH);
+    bg2.addColorStop(0, '#ffe875'); bg2.addColorStop(1, '#ffb62a');
+    ctx.fillStyle = bg2; ctx.fill();
+    ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = 2; ctx.stroke();
+    const lab = selItem.action === 'box' ? '선택상자 열기' : selItem.action === 'ticket' ? '제작 화면으로' : '오브 도감으로';
+    txt(lab, btnX + btnW / 2, btnY + 13, 13.4, '#2a1a00', { align: 'center', kfont: true });
+    uiRect('v131_inv_use', btnX, btnY, btnW, btnH);
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.4; ctx.stroke();
+    txt('보유 수량이 없어요', btnX + btnW / 2, btnY + 14, 11.2, 'rgba(255,255,255,0.45)', { align: 'center', kfont: true });
+  }
+}
+function _v131HexA(hex, a) {
+  hex = String(hex || '#ffffff').replace('#', '');
+  if (hex.length === 3) hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+  const r = parseInt(hex.slice(0, 2), 16) || 255, g = parseInt(hex.slice(2, 4), 16) || 255, b = parseInt(hex.slice(4, 6), 16) || 255;
+  return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+}
+function v131InvUse() {
+  const stt = v131State();
+  const items = v131InvItems();
+  const it = items.find(x => x.key === stt.invSel);
+  if (!it) return { ok: false };
+  if (it.count <= 0) { orbToast('보유 수량이 없어요!'); if (G.sound) AU.sfx('cancel'); return { ok: false }; }
+  if (it.action === 'ticket') {
+    stt.invOpen = false; stt.ticketSel = it.tkey;
+    orbSetTab('gacha');
+    orbToast(it.name + ' 선택 — 제작 화면에서 사용하세요!');
+    if (G.sound) AU.sfx('save');
+    return { ok: true, action: 'ticket', ticket: it.tkey };
+  }
+  if (it.action === 'box') {
+    stt.invOpen = false;
+    const r = v131OpenChoiceBox();
+    return { ok: r, action: 'box' };
+  }
+  if (it.action === 'dust') {
+    stt.invOpen = false;
+    orbSetTab('equip');
+    orbToast('오브를 눌러 상세 창에서 [강화]에 사용하세요!');
+    if (G.sound) AU.sfx('select');
+    return { ok: true, action: 'dust' };
+  }
+  return { ok: false };
+}
+
+/* ---------------------------------------------------------- 8) 오브 선택상자 모달 */
+const V131_BOX_GRID = { cols: 4, rows: 4 };
+const V131_BOX_LAY = { px: 8, py: 16, pw: 0, ph: 0, searchX: 18, searchY: 106, searchW: 212, searchH: 26 };
+function v131BoxList() {
+  const stt = v131State();
+  let list = ORB_LIST.slice();
+  const f = stt.boxFilter || 'all';
+  const q = String(stt.boxSearch || '').trim().toLowerCase();
+  if (f !== 'all') list = list.filter(o => o.rarity === f);
+  if (q) list = list.filter(o => (o.name || '').toLowerCase().indexOf(q) >= 0 || (o.id || '').toLowerCase().indexOf(q) >= 0);
+  const s = stt.boxSort || 'rare';
+  if (s === 'rare') list.sort((a, b) => ORB_RARITY_ORDER.indexOf(b.rarity) - ORB_RARITY_ORDER.indexOf(a.rarity) || a.index - b.index);
+  else if (s === 'name') list.sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
+  else if (s === 'owned') list.sort((a, b) => (orbOwned(b.id) ? 1 : 0) - (orbOwned(a.id) ? 1 : 0) || ORB_RARITY_ORDER.indexOf(b.rarity) - ORB_RARITY_ORDER.indexOf(a.rarity) || a.index - b.index);
+  return list;
+}
+const V131_BOX_SORTS = [{ key: 'rare', label: '등급순' }, { key: 'name', label: '이름순' }, { key: 'owned', label: '보유순' }];
+function v131BoxSortCycle() {
+  const stt = v131State();
+  const i = V131_BOX_SORTS.findIndex(s => s.key === (stt.boxSort || 'rare'));
+  stt.boxSort = V131_BOX_SORTS[(i + 1) % V131_BOX_SORTS.length].key;
+  stt.boxPage = 0;
+  if (G.sound) AU.sfx('select');
+  return stt.boxSort;
+}
+function v131OpenChoiceBox() {
+  const stt = v131State();
+  if ((orbStore.boxes || 0) <= 0) { orbToast('오브 선택상자가 없어요!'); if (G.sound) AU.sfx('cancel'); return false; }
+  stt.boxOpen = true; stt.boxSel = null; stt.boxResult = null; stt.boxFilter = 'all'; stt.boxSearch = ''; stt.boxPage = 0; stt.boxSort = 'rare';
+  v131State();
+  if (G.sound) AU.sfx('select');
+  return true;
+}
+function v131PickChoiceBox(orbId) {
+  const def = ORB_BY_ID[orbId];
+  if (!def) return { ok: false, err: '없는 오브예요' };
+  if ((orbStore.boxes || 0) <= 0) return { ok: false, err: '선택상자가 없어요!' };
+  orbStore.boxes -= 1;
+  const before = orbStore.owned[orbId] || 0;
+  orbStore.owned[orbId] = before + 1;
+  if (before > 0) orbStore.shards[orbId] = (orbStore.shards[orbId] || 0) + 1;
+  orbStore.pulls = (orbStore.pulls || 0) + 1;
+  const flat = { orbId: orbId, rarity: def.rarity, isNew: before === 0, count: orbStore.owned[orbId] };
+  orbStore.lastResults = [flat].concat(orbStore.lastResults || []).slice(0, 12);
+  orbSave();
+  return { ok: true, orbId: orbId, rarity: def.rarity, isNew: before === 0, count: orbStore.owned[orbId], shards: orbStore.shards[orbId] || 0, boxesLeft: orbStore.boxes };
+}
+/* 검색용 DOM 입력 — 모달의 검색 칸 위에 띄운다 (모바일 키보드/IME 대응) */
+let _v131SearchWrap = null, _v131SearchInput = null;
+function v131SearchFocused() { return !!(_v131SearchWrap && _v131SearchWrap.style.display !== 'none'); }
+function v131BuildSearchDom() {
+  if (_v131SearchWrap) return;
+  const wrap = document.createElement('div');
+  wrap.id = 'v131SearchOverlay';
+  wrap.style.cssText = 'position:fixed;z-index:9998;display:none;';
+  wrap.innerHTML = '<input id="v131SearchInput" type="text" maxlength="16" autocomplete="off" enterkeyhint="search" placeholder="오브 이름 검색" style="width:100%;height:100%;box-sizing:border-box;padding:4px 10px;border-radius:9px;border:1.5px solid rgba(255,229,138,0.9);background:rgba(6,10,22,0.97);color:#fff;font-size:14px;outline:none;user-select:text;-webkit-user-select:text;" />';
+  document.body.appendChild(wrap);
+  _v131SearchWrap = wrap; _v131SearchInput = wrap.querySelector('#v131SearchInput');
+  const stopEv = (e) => { e.stopPropagation(); };
+  wrap.addEventListener('pointerdown', stopEv); wrap.addEventListener('pointerup', stopEv); wrap.addEventListener('mousedown', stopEv);
+  wrap.addEventListener('touchstart', stopEv, { passive: true }); wrap.addEventListener('click', stopEv);
+  _v131SearchInput.addEventListener('pointerdown', stopEv);
+  _v131SearchInput.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); try { _v131SearchInput.blur(); } catch (err) { } }
+  });
+  _v131SearchInput.addEventListener('keyup', stopEv);
+  _v131SearchInput.addEventListener('input', () => {
+    const stt = v131State();
+    stt.boxSearch = _v131SearchInput.value || '';
+    stt.boxPage = 0;
+  });
+}
+function v131SearchOpen() {
+  v131BuildSearchDom();
+  try {
+    const r = cvs.getBoundingClientRect();
+    const kx = r.width / W, ky = r.height / H;
+    _v131SearchWrap.style.left = (r.left + V131_BOX_LAY.searchX * kx) + 'px';
+    _v131SearchWrap.style.top = (r.top + V131_BOX_LAY.searchY * ky) + 'px';
+    _v131SearchWrap.style.width = (V131_BOX_LAY.searchW * kx) + 'px';
+    _v131SearchWrap.style.height = Math.max(30, V131_BOX_LAY.searchH * ky + 6) + 'px';
+  } catch (e) { }
+  _v131SearchWrap.style.display = 'block';
+  const stt = v131State();
+  _v131SearchInput.value = stt.boxSearch || '';
+  setTimeout(() => { try { _v131SearchInput.focus(); } catch (e) { } }, 30);
+}
+function v131SearchClose() {
+  if (_v131SearchWrap) _v131SearchWrap.style.display = 'none';
+  if (_v131SearchInput) { try { _v131SearchInput.blur(); } catch (e) { } }
+}
+function drawV131ChoiceBox() {
+  const stt = v131State();
+  const t = G.t;
+  ctx.fillStyle = 'rgba(2,4,10,0.86)'; ctx.fillRect(0, 0, W, H);
+  uiRect('v131_box_blank', 0, 0, W, H);
+  const px = 8, py = 16, pw = W - 16, ph = H - 32;
+  roundRect(px, py, pw, ph, 16);
+  const bg = ctx.createLinearGradient(px, py, px + pw, py + ph);
+  bg.addColorStop(0, '#151030'); bg.addColorStop(0.5, '#0e1430'); bg.addColorStop(1, '#070a18');
+  ctx.fillStyle = bg; ctx.fill();
+  ctx.strokeStyle = 'rgba(200,170,255,0.7)'; ctx.lineWidth = 1.8; ctx.stroke();
+  // 헤더
+  drawChoiceBoxIcon(px + 28, py + 24, 13);
+  txt('오브 선택상자', px + 48, py + 12, 14.6, '#f2e6ff', { kfont: true });
+  txt('×' + orbFmtK(orbStore.boxes || 0), px + 48 + measure('오브 선택상자', 14.6, true) + 8, py + 16, 11.2, '#ffe58a', { kfont: true });
+  roundRect(px + pw - 40, py + 10, 28, 28, 8);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 1.2; ctx.stroke();
+  txt('✕', px + pw - 26, py + 16.5, 11, '#ffffff', { align: 'center', kfont: true });
+  uiRect('v131_box_close', px + pw - 40, py + 10, 28, 28);
+  // 등급 필터 알약
+  const filterY = py + 44, fh = 24, fgap = 4;
+  const fl = [{ key: 'all', label: '전체' }].concat(ORB_RARITY_ORDER.map(k => ({ key: k, label: ORB_RARITY[k].label })));
+  const fw0 = Math.floor((pw - 20 - fgap * (fl.length - 1)) / fl.length);
+  for (let i = 0; i < fl.length; i++) {
+    const f = fl[i];
+    const on = (stt.boxFilter || 'all') === f.key;
+    const x = px + 10 + i * (fw0 + fgap);
+    roundRect(x, filterY, fw0, fh, 12);
+    if (on) {
+      const col = f.key === 'all' ? '#ffe58a' : ORB_RARITY[f.key].col;
+      const tg = ctx.createLinearGradient(x, filterY, x, filterY + fh);
+      tg.addColorStop(0, col); tg.addColorStop(1, _v131HexA(col, 0.72));
+      ctx.fillStyle = tg; ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6; ctx.stroke();
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.2; ctx.stroke();
+    }
+    txt(f.label, x + fw0 / 2, filterY + 7.5, 8.6, on ? '#1a1408' : 'rgba(255,255,255,0.78)', { align: 'center', kfont: true });
+    uiRect('v131_box_f_' + f.key, x, filterY, fw0, fh);
+  }
+  // 검색 칸 + 정렬 칩
+  const sY = py + 90 - 8, sH = 26;   // = 98? (V131_BOX_LAY.searchY = 106 → py+90) — 맞춤: searchY=106
+  const searchY = V131_BOX_LAY.searchY;
+  roundRect(px + 10, searchY, V131_BOX_LAY.searchW, V131_BOX_LAY.searchH, 8);
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 1.3; ctx.stroke();
+  const sq = stt.boxSearch || '';
+  txt(sq ? ('🔎 ' + sq) : '🔎 오브 이름 검색 (탭)', px + 18, searchY + 7.5, 8.8, sq ? '#ffe58a' : 'rgba(255,255,255,0.5)', { kfont: true });
+  uiRect('v131_box_search', px + 10, searchY, V131_BOX_LAY.searchW, V131_BOX_LAY.searchH);
+  const sortX = px + 10 + V131_BOX_LAY.searchW + 6, sortW = pw - 20 - V131_BOX_LAY.searchW - 6;
+  const so = V131_BOX_SORTS.find(s => s.key === (stt.boxSort || 'rare')) || V131_BOX_SORTS[0];
+  roundRect(sortX, searchY, sortW, V131_BOX_LAY.searchH, 8);
+  ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 1.3; ctx.stroke();
+  txt('정렬 ' + so.label + ' ↻', sortX + sortW / 2, searchY + 8, 8.2, '#d8f6ff', { align: 'center', kfont: true });
+  uiRect('v131_box_sort', sortX, searchY, sortW, V131_BOX_LAY.searchH);
+
+  // ---------- 결과 팝업 (선택 완료)
+  if (stt.boxResult) {
+    const res = stt.boxResult;
+    const def = ORB_BY_ID[res.orbId];
+    const R = ORB_RARITY[res.rarity];
+    const cw = pw - 60, ch = 300, cx0 = px + 30, cy0 = (H - ch) / 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H);
+    roundRect(cx0, cy0, cw, ch, 16);
+    const rg = ctx.createLinearGradient(cx0, cy0, cx0 + cw, cy0 + ch);
+    rg.addColorStop(0, '#151a38'); rg.addColorStop(1, '#0a0e20');
+    ctx.fillStyle = rg; ctx.fill();
+    ctx.strokeStyle = R.border; ctx.lineWidth = 2.2; ctx.stroke();
+    txt('선택상자 획득!', cx0 + cw / 2, cy0 + 14, 14, '#ffe58a', { align: 'center', kfont: true });
+    if (def) {
+      drawOrbMini(cx0 + cw / 2, cy0 + 104, 52, def, 1);
+      let ns = 14.5; if (measure(def.name, ns, true) > cw - 30) ns = Math.max(9.5, ns * (cw - 30) / measure(def.name, ns, true));
+      txt(def.name, cx0 + cw / 2, cy0 + 168, ns, '#ffffff', { align: 'center', kfont: true });
+      txt(R.label + (res.isNew ? ' · NEW!' : ' · 중복 → 승급 파편 +1'), cx0 + cw / 2, cy0 + 190, 9.2, res.isNew ? '#ffe58a' : R.col, { align: 'center', kfont: true });
+      txt(res.isNew ? ('보유 ×' + res.count) : ('보유 ×' + res.count + ' · 파편 ' + res.shards + '개'), cx0 + cw / 2, cy0 + 206, 8.6, 'rgba(255,255,255,0.72)', { align: 'center', kfont: true });
+    }
+    const okW = cw - 36, okH = 42, okX = cx0 + 18, okY = cy0 + ch - okH - 16;
+    roundRect(okX, okY, okW, okH, 12);
+    const og = ctx.createLinearGradient(okX, okY, okX, okY + okH);
+    og.addColorStop(0, '#ffe875'); og.addColorStop(1, '#ffb62a');
+    ctx.fillStyle = og; ctx.fill();
+    ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = 1.8; ctx.stroke();
+    txt('확인', okX + okW / 2, okY + 11, 12.4, '#2a1a00', { align: 'center', kfont: true });
+    uiRect('v131_box_result_ok', okX, okY, okW, okH);
+    return;
+  }
+
+  // ---------- 오브 그리드 (한 페이지 16종)
+  const list = v131BoxList();
+  const per = V131_BOX_GRID.cols * V131_BOX_GRID.rows;
+  const maxPage = Math.max(0, Math.ceil(list.length / per) - 1);
+  const page = clamp(stt.boxPage || 0, 0, maxPage);
+  stt.boxPage = page;
+  const gx0 = px + 10, gy0 = searchY + V131_BOX_LAY.searchH + 8;
+  const gap = 5, sw = Math.floor((pw - 20 - gap * (V131_BOX_GRID.cols - 1)) / V131_BOX_GRID.cols), sh = 76;
+  for (let i = 0; i < per; i++) {
+    const idx = page * per + i;
+    const r = Math.floor(i / V131_BOX_GRID.cols), c = i % V131_BOX_GRID.cols;
+    const x = gx0 + c * (sw + gap), y = gy0 + r * (sh + gap);
+    const def = list[idx];
+    if (!def) {
+      roundRect(x, y, sw, sh, 11);
+      ctx.fillStyle = 'rgba(255,255,255,0.025)'; ctx.fill();
+      ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1.1; ctx.stroke(); ctx.restore();
+      continue;
+    }
+    const R = ORB_RARITY[def.rarity];
+    const sel = stt.boxSel === def.id;
+    roundRect(x, y, sw, sh, 11);
+    const sg = ctx.createLinearGradient(x, y, x + sw, y + sh);
+    sg.addColorStop(0, _v131HexA(R.bg[0], 0.5)); sg.addColorStop(0.5, _v131HexA(R.bg[1] || R.col, 0.28)); sg.addColorStop(1, 'rgba(8,12,26,0.9)');
+    ctx.fillStyle = sg; ctx.fill();
+    ctx.strokeStyle = sel ? '#ffe27a' : _v131HexA(R.border, 0.8);
+    ctx.lineWidth = sel ? 2.8 : 1.6; ctx.stroke();
+    drawOrbMini(x + sw / 2, y + 26, 17, def, 1);
+    let ns = 7.8; if (measure(def.name, ns, true) > sw - 8) ns = Math.max(5.8, ns * (sw - 8) / measure(def.name, ns, true));
+    txt(def.name, x + sw / 2, y + 46, ns, '#ffffff', { align: 'center', kfont: true });
+    txt(R.label, x + sw / 2, y + 60, 6.4, R.col, { align: 'center', kfont: true });
+    if (orbOwned(def.id)) {
+      roundRect(x + sw - 30, y + 3, 27, 12, 6); ctx.fillStyle = 'rgba(40,60,30,0.85)'; ctx.fill();
+      txt('보유', x + sw - 16.5, y + 4.8, 6.0, '#b8ffb0', { align: 'center', kfont: true });
+    }
+    uiRect('v131_box_item_' + def.id, x, y, sw, sh);
+  }
+  // ---------- 페이지 넘김
+  const pyRow = gy0 + V131_BOX_GRID.rows * (sh + gap) + 4;
+  roundRect(px + 10, pyRow, 54, 26, 8); ctx.fillStyle = page > 0 ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.04)'; ctx.fill();
+  txt('◀ 이전', px + 37, pyRow + 8, 8.4, page > 0 ? '#ffffff' : 'rgba(255,255,255,0.3)', { align: 'center', kfont: true });
+  if (page > 0) uiRect('v131_box_prev', px + 10, pyRow, 54, 26);
+  roundRect(px + pw - 64, pyRow, 54, 26, 8); ctx.fillStyle = page < maxPage ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.04)'; ctx.fill();
+  txt('다음 ▶', px + pw - 37, pyRow + 8, 8.4, page < maxPage ? '#ffffff' : 'rgba(255,255,255,0.3)', { align: 'center', kfont: true });
+  if (page < maxPage) uiRect('v131_box_next', px + pw - 64, pyRow, 54, 26);
+  txt((page + 1) + ' / ' + (maxPage + 1) + ' 페이지 · ' + list.length + '종', px + pw / 2, pyRow + 8, 8.4, 'rgba(255,255,255,0.66)', { align: 'center', kfont: true });
+
+  // ---------- 선택 미리보기 + 확정 버튼
+  const sEl = stt.boxSel ? ORB_BY_ID[stt.boxSel] : null;
+  const pvY = pyRow + 34, pvH = 88;
+  roundRect(px + 10, pvY, pw - 20, pvH, 12);
+  ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.3; ctx.stroke();
+  if (sEl) {
+    const R = ORB_RARITY[sEl.rarity];
+    drawOrbMini(px + 44, pvY + pvH / 2, 26, sEl, 1);
+    txt(sEl.name, px + 80, pvY + 10, 11.6, '#ffffff', { kfont: true });
+    txt(R.label + (orbOwned(sEl.id) ? ' · 이미 보유 → 승급 파편 +1' : ' · 신규 획득!'), px + 80, pvY + 28, 7.8, R.col, { kfont: true });
+    const dl = (typeof orbEffectLines === 'function') ? orbEffectLines(sEl, orbEnhLevel(sEl.id)) : [];
+    let dlf = 7.4; let dls = dl[0] || '';
+    if (measure(dls, dlf, true) > pw - 100) dlf = Math.max(5.6, dlf * (pw - 100) / measure(dls, dlf, true));
+    txt(dls, px + 80, pvY + 44, dlf, 'rgba(232,240,255,0.78)', { kfont: true });
+    txt('보유 ×' + (orbStore.owned[sEl.id] || 0), px + pw - 20, pvY + 62, 8.4, 'rgba(255,255,255,0.6)', { align: 'right', kfont: true });
+  } else {
+    txt('목록에서 원하는 오브 1종을 탭하세요', px + pw / 2, pvY + 24, 10, 'rgba(255,255,255,0.6)', { align: 'center', kfont: true });
+    txt('등급 필터 · 검색 · 정렬로 150종을 찾아볼 수 있어요', px + pw / 2, pvY + 46, 8.2, 'rgba(255,255,255,0.4)', { align: 'center', kfont: true });
+  }
+  // 확정 버튼
+  const cfH = 44, cfX = px + 18, cfY = py + ph - cfH - 12, cfW = pw - 36;
+  roundRect(cfX, cfY, cfW, cfH, 13);
+  if (sEl && (orbStore.boxes || 0) > 0) {
+    const cg = ctx.createLinearGradient(cfX, cfY, cfX, cfY + cfH);
+    cg.addColorStop(0, '#ffe875'); cg.addColorStop(1, '#ffb62a');
+    ctx.fillStyle = cg; ctx.fill();
+    ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = 2; ctx.stroke();
+    txt('선택한 오브 받기 (상자 1개 사용)', cfX + cfW / 2, cfY + 13, 11.4, '#2a1a00', { align: 'center', kfont: true });
+    uiRect('v131_box_confirm', cfX, cfY, cfW, cfH);
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.4; ctx.stroke();
+    txt('오브를 선택하면 받을 수 있어요', cfX + cfW / 2, cfY + 14, 10, 'rgba(255,255,255,0.42)', { align: 'center', kfont: true });
+  }
+}
+
+/* ---------------------------------------------------------- 9) 오브 상세 창 v13.1 (강화 ⟂ 승급) */
+function drawOrbDetailModalV131(id) {
+  const def = ORB_BY_ID[id]; if (!def) { G.orbDetail = null; return; }
+  const R = ORB_RARITY[def.rarity];
+  const owned = orbOwned(id);
+  const count = orbStore.owned[id] || 0;
+  const lv = (typeof orbEnhLevel === 'function') ? orbEnhLevel(id) : 0;
+  const shards = (typeof orbEnhShards === 'function') ? orbEnhShards(id) : (orbStore.shards[id] || 0);
+  const need = (typeof orbEnhNeed === 'function') ? orbEnhNeed(lv) : 0;
+  const canUp = (typeof orbEnhCanUp === 'function') ? orbEnhCanUp(id) : { ok: false };
+  const fLv = orbForgeLevel(id);
+  const fCan = orbCanForge(id);
+  const fMax = fLv >= ORB_FORGE_MAX;
+  const rating = def.rating || 0;
+  const dust = orbStore.dust || 0;
+
+  ctx.fillStyle = 'rgba(2,4,10,0.78)'; ctx.fillRect(0, 0, W, H);
+  const px = 14, pw = W - 28;
+  const HEAD = 112;
+  const lines = orbEffectLines(def, lv);
+  const effW = pw - 32, effFs = 9.2;
+  const wrapped = [];
+  for (const ln of lines) for (const w of wrapText(ln, effW, effFs, true)) wrapped.push(w);
+  const effH = 18 + wrapped.length * 14 + 6;
+  // 강화 박스 / 승급 박스 높이
+  const forgeH = 72;
+  const starH = 44;          // 제목 + 별줄 + 진행바
+  const abiRows = 6, abiH = abiRows * 14.5 + 16;
+  const promoteH = starH + abiH + 8;
+  const FOOT = 92;
+  const phNeed = HEAD + effH + forgeH + 8 + promoteH + 10 + FOOT + 8;
+  const maxPh = H - 20;
+  const ph = Math.min(maxPh, phNeed);
+  const py = Math.max(10, Math.round((H - ph) / 2) - 2);
+  // 패널
+  roundRect(px, py, pw, ph, 16);
+  const g = ctx.createLinearGradient(px, py, px + pw, py + ph);
+  g.addColorStop(0, '#0d1220'); g.addColorStop(0.5, '#141c30'); g.addColorStop(1, '#0a0e18');
+  ctx.fillStyle = g; ctx.fill();
+  // 헤더 배경
+  ctx.save();
+  roundRect(px + 1, py + 1, pw - 2, ph - 2, 15); ctx.clip();
+  ctx.beginPath(); ctx.rect(px, py, pw, HEAD); ctx.clip();
+  orbCardBg(px + 1, py + 1, pw - 2, HEAD + 60, def.rarity, 15);
+  ctx.restore();
+  ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(px + 1, py + HEAD, pw - 2, 1);
+  drawOrbMini(px + 64, py + 66, 40, def, 1);
+  // 보유 캡슐
+  const ownTxt = owned ? ('보유 ×' + count + ' · 파편 ' + shards) : '미보유';
+  ctx.save();
+  ctx.font = '8.2px ' + KFONT;
+  const ow = ctx.measureText(ownTxt).width + 16;
+  roundRect(px + pw - 12 - ow, py + 10, ow, 18, 9);
+  ctx.fillStyle = 'rgba(22,24,34,0.80)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.36)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = owned ? '#ffe9a8' : '#ffffff';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(ownTxt, px + pw - 12 - ow / 2, py + 19.5);
+  ctx.restore();
+  // 이름 · 타입 · 성능
+  const rx = px + 114, rw = pw - 114 - 14;
+  drawOrbHexBadge(rx, py + 24, 19, def.rarity, { align: 'left', maxW: rw - 84 });
+  let ns = 15.5;
+  if (measure(def.name, ns, true) > rw) ns = Math.max(9.5, ns * rw / measure(def.name, ns, true));
+  txt(def.name, rx, py + 38, ns, '#1d2028', { kfont: true });
+  // 강화 +N 배지 (이름 옆)
+  if (fLv > 0 || true) {
+    const bx = rx + Math.min(rw - 2, measure(def.name, ns, true) + 6), by = py + 39;
+    roundRect(bx, by, 34, 16, 8);
+    ctx.fillStyle = fLv > 0 ? 'rgba(96,44,190,0.95)' : 'rgba(30,30,44,0.55)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1; ctx.stroke();
+    txt('+' + fLv, bx + 17, by + 3, 8.8, fLv > 0 ? '#ffe9a8' : 'rgba(255,255,255,0.7)', { align: 'center', kfont: true });
+  }
+  const clsTag = orbTypeTag(def);
+  const clsTxt = clsTag + ' · ' + (ORB_CLASS_LABEL[clsTag] || '간접 효과') + ' · ' + R.label + ' · 승급 ' + lv + '성';
+  let clsFs = 8.2;
+  if (measure(clsTxt, clsFs, true) > rw) clsFs = Math.max(6.4, clsFs * rw / measure(clsTxt, clsFs, true));
+  txt(clsTxt, rx, py + 60, clsFs, '#3a4152', { kfont: true });
+  txt('성능', rx, py + 82, 8.0, '#3a2c12', { kfont: true });
+  const sr = 5.6, sgap = 2.0, sx0 = rx + 24;
+  drawOrbStars(sx0 + sr, py + 88.5, sr, rating, { align: 'left', gap: sgap });
+  txt(rating.toFixed(1) + ' / 6.0', sx0 + orbStarsWidth(sr, sgap) + 8, py + 82, 9.2, '#2a2418', { kfont: true });
+  // 외곽선
+  ctx.save();
+  roundRect(px + 1, py + 1, pw - 2, ph - 2, 15);
+  if (def.rarity === 'legendary') {
+    const bg2 = ctx.createLinearGradient(px, py, px + pw, py + ph);
+    bg2.addColorStop(0, '#ffffff'); bg2.addColorStop(0.5, '#c8f8e8'); bg2.addColorStop(1, '#ffe9a8');
+    ctx.strokeStyle = bg2; ctx.lineWidth = 2.4;
+  } else { ctx.strokeStyle = R.border; ctx.lineWidth = 1.8; }
+  ctx.stroke(); ctx.restore();
+
+  // 효과 설명
+  let ly = py + HEAD + 7;
+  txt('효과' + (lv > 0 ? '  ·  승급 ' + lv + '성' : '') + (fLv > 0 ? '  ·  강화 +' + fLv : ''), px + 16, ly, 8.2, 'rgba(255,255,255,0.56)', { kfont: true });
+  ly += 14;
+  for (const w of wrapped) { txt(w, px + 16, ly, effFs, '#e8f2ff', { kfont: true }); ly += 14; }
+
+  // ---- [강화 +1~+10] 박스 (오브 가루)
+  const fY = py + HEAD + effH + 2;
+  roundRect(px + 10, fY, pw - 20, forgeH, 11);
+  ctx.fillStyle = 'rgba(120,80,255,0.10)'; ctx.fill();
+  ctx.strokeStyle = fMax ? 'rgba(255,226,122,0.8)' : 'rgba(170,140,255,0.5)'; ctx.lineWidth = 1.3; ctx.stroke();
+  txt('강화', px + 20, fY + 7, 9.6, '#ffe58a', { kfont: true });
+  txt('+' + fLv + ' / +' + ORB_FORGE_MAX, px + 50, fY + 6.5, 10.2, fMax ? '#ffe27a' : '#d8c8ff', { kfont: true });
+  txt('오브 가루', px + pw - 20, fY + 8, 7.4, 'rgba(255,255,255,0.55)', { align: 'right', kfont: true });
+  drawDustIcon(px + pw - 110, fY + 13, 6.5);
+  txt(orbFmtK(dust), px + pw - 96, fY + 6.5, 9.6, '#ffe9a8', { kfont: true });
+  // 강화 게이지 (+1~+10 눈금)
+  const fgX = px + 20, fgY = fY + 28, fgW = pw - 20 - 20 - 96, fgH = 8;
+  roundRect(fgX, fgY, fgW, fgH, 4); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
+  if (fLv > 0) {
+    const fk = fLv / ORB_FORGE_MAX;
+    const pg = ctx.createLinearGradient(fgX, fgY, fgX + fgW * fk, fgY);
+    pg.addColorStop(0, '#8f6bff'); pg.addColorStop(1, '#ffe27a');
+    roundRect(fgX, fgY, Math.max(5, fgW * fk), fgH, 4); ctx.fillStyle = pg; ctx.fill();
+  }
+  for (let i = 1; i <= ORB_FORGE_MAX; i++) {
+    const tx = fgX + fgW * (i / ORB_FORGE_MAX);
+    ctx.fillStyle = i <= fLv ? '#ffe27a' : 'rgba(255,255,255,0.25)';
+    ctx.fillRect(tx - 0.6, fgY - 2, 1.2, fgH + 4);
+  }
+  txt('고유 성능 ×' + orbForgeMul(fLv).toFixed(2) + (fMax ? ' (MAX)' : '  →  다음 +' + (fLv + 1) + ' ×' + orbForgeMul(fLv + 1).toFixed(2)), fgX, fY + 40, 7.6, 'rgba(216,200,255,0.85)', { kfont: true });
+  // 강화 버튼
+  const fbW = 88, fbH = 30, fbX = px + pw - 20 - fbW, fbY = fY + 36;
+  roundRect(fbX, fbY, fbW, fbH, 9);
+  if (owned && fCan.ok) {
+    const ug = ctx.createLinearGradient(fbX, fbY, fbX, fbY + fbH);
+    ug.addColorStop(0, 'rgba(190,160,255,0.98)'); ug.addColorStop(1, 'rgba(110,72,230,0.98)');
+    ctx.fillStyle = ug; ctx.fill();
+    ctx.strokeStyle = '#f0e6ff'; ctx.lineWidth = 1.6; ctx.stroke();
+    txt('강화 +' + (fLv + 1), fbX + fbW / 2, fbY + 4, 9.8, '#1a0e3a', { align: 'center', kfont: true });
+    txt('가루 ' + fCan.cost, fbX + fbW / 2, fbY + 16, 7.2, 'rgba(26,14,58,0.82)', { align: 'center', kfont: true });
+    uiRect('orb_forge', fbX, fbY, fbW, fbH);
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.2; ctx.stroke();
+    const lab = !owned ? '미보유' : (fMax ? 'MAX' : '가루 부족');
+    txt(lab, fbX + fbW / 2, fbY + 5, 9.2, fMax ? '#ffe27a' : 'rgba(255,255,255,0.45)', { align: 'center', kfont: true });
+    if (owned && !fMax) txt('필요 ' + fCan.cost, fbX + fbW / 2, fbY + 17, 7.0, 'rgba(255,255,255,0.35)', { align: 'center', kfont: true });
+  }
+
+  // ---- [승급 1~12성] 박스 (중복 파편 · 매 별 특수 능력)
+  const pY = fY + forgeH + 8;
+  roundRect(px + 10, pY, pw - 20, promoteH, 11);
+  ctx.fillStyle = 'rgba(255,225,130,0.05)'; ctx.fill();
+  ctx.strokeStyle = lv >= 12 ? 'rgba(255,150,235,0.72)' : 'rgba(255,225,130,0.32)'; ctx.lineWidth = 1.3; ctx.stroke();
+  txt('승급', px + 20, pY + 7, 9.6, '#ffe58a', { kfont: true });
+  txt(lv + '성 / 12성', px + 50, pY + 6.5, 10.2, lv >= 12 ? '#ff9fe0' : '#ffe58a', { kfont: true });
+  txt('특수 능력 ' + lv + ' / 12 활성', px + pw - 20, pY + 8, 7.4, 'rgba(255,255,255,0.6)', { align: 'right', kfont: true });
+  if (typeof drawOrbEnhRow === 'function') drawOrbEnhRow(px + 18, pY + 30.5, 4.8, lv, { big: true, align: 'left', maxW: 150, maxH: 28, fs: 7.6, pill: 'side', pillGap: 4 });
+  // 진행 바
+  const pbX = px + 20, pbY = pY + 39, pbW = pw - 20 - 20 - 96, pbH = 7;
+  if (lv < 12) {
+    roundRect(pbX, pbY, pbW, pbH, 3.5); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
+    const pk = clamp(shards / Math.max(1, need), 0, 1);
+    if (pk > 0) { roundRect(pbX, pbY, Math.max(4, pbW * pk), pbH, 3.5); ctx.fillStyle = canUp.ok ? '#ffe27a' : '#4ab8ff'; ctx.fill(); }
+    txt('파편 ' + shards + ' / ' + need, pbX + pbW, pbY - 10, 7.2, canUp.ok ? '#ffe58a' : 'rgba(255,255,255,0.62)', { align: 'right', kfont: true });
+  } else {
+    txt('★ 12성 MAX — 모든 특수 능력 활성화! ★', pbX, pbY - 1, 7.8, '#ff9fe0', { kfont: true });
+  }
+  // 승급 버튼
+  const ubW = 88, ubH = 30, ubX = px + pw - 20 - ubW, ubY = pY + 12;
+  roundRect(ubX, ubY, ubW, ubH, 9);
+  if (owned && canUp.ok) {
+    const ug2 = ctx.createLinearGradient(ubX, ubY, ubX, ubY + ubH);
+    ug2.addColorStop(0, 'rgba(255,232,122,0.97)'); ug2.addColorStop(1, 'rgba(232,160,30,0.97)');
+    ctx.fillStyle = ug2; ctx.fill();
+    ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = 1.6; ctx.stroke();
+    txt('승급 → ' + (lv + 1) + '성', ubX + ubW / 2, ubY + 4, 9.4, '#2a1a00', { align: 'center', kfont: true });
+    txt('파편 ' + need + '개', ubX + ubW / 2, ubY + 16, 7.2, 'rgba(60,36,0,0.82)', { align: 'center', kfont: true });
+    uiRect('orb_upgrade', ubX, ubY, ubW, ubH);
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.2; ctx.stroke();
+    const lab = !owned ? '미보유' : (lv >= 12 ? 'MAX' : '파편 부족');
+    txt(lab, ubX + ubW / 2, ubY + 5, 9.0, lv >= 12 ? '#ff9fe0' : 'rgba(255,255,255,0.45)', { align: 'center', kfont: true });
+    if (owned && lv < 12) txt('필요 ' + need, ubX + ubW / 2, ubY + 17, 7.0, 'rgba(255,255,255,0.35)', { align: 'center', kfont: true });
+  }
+  // 1성~12성 특수 능력 리스트 (2열 × 6줄 · 달성=밝게 / 미달성=반투명)
+  const aY0 = pY + starH + 4;
+  const colW = (pw - 20 - 20 - 8) / 2;
+  for (let i = 0; i < ORB_STAR_ABILITIES.length; i++) {
+    const A = ORB_STAR_ABILITIES[i];
+    const got = lv >= A.star;
+    const col = i < 6 ? 0 : 1, row = i % 6;
+    const ax = px + 20 + col * (colW + 8), ay = aY0 + row * 14.5;
+    ctx.save();
+    ctx.globalAlpha = got ? 1 : 0.36;
+    txt('★' + A.star, ax, ay, 7.2, got ? '#ffe27a' : 'rgba(255,255,255,0.7)', { kfont: true });
+    let ts = 7.0;
+    const tw = colW - 22;
+    if (measure(A.text, ts, true) > tw) ts = Math.max(5.4, ts * tw / measure(A.text, ts, true));
+    txt(A.text, ax + 20, ay + 0.2, ts, got ? '#ffe9b0' : 'rgba(255,255,255,0.85)', { kfont: true });
+    ctx.restore();
+  }
+
+  // ---- 하단 버튼 (장착 2종 + 닫기)
+  const by = py + ph - FOOT + 2;
+  const bw = Math.floor((pw - 28 - 8) / 2), bx0 = px + 14, bx1 = bx0 + bw + 8;
+  for (let s2 = 0; s2 < 2; s2++) {
+    const bx = s2 === 0 ? bx0 : bx1;
+    const equippedHere = orbStore.equipped[s2] === id;
+    const other = orbStore.equipped[1 - s2];
+    const blockLeg = owned && !equippedHere && def.rarity === 'legendary' && other && ORB_BY_ID[other] && ORB_BY_ID[other].rarity === 'legendary';
+    roundRect(bx, by, bw, 40, 9);
+    if (!owned) { ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.18)'; }
+    else if (equippedHere) { ctx.fillStyle = 'rgba(255,90,110,0.22)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,140,150,0.85)'; }
+    else if (blockLeg) { ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.2)'; }
+    else { ctx.fillStyle = 'rgba(255,216,74,0.18)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,226,122,0.9)'; }
+    ctx.lineWidth = 1.8; ctx.stroke();
+    txt(equippedHere ? ('슬롯 ' + (s2 + 1) + ' 해제') : ('슬롯 ' + (s2 + 1) + '에 장착'), bx + bw / 2, by + 13, 9.4,
+      !owned ? 'rgba(255,255,255,0.35)' : equippedHere ? '#ffc8ce' : blockLeg ? 'rgba(255,255,255,0.4)' : '#ffe58a', { align: 'center', kfont: true });
+    uiRect('orb_equip_' + s2, bx, by, bw, 40);
+  }
+  const cby = by + 46, cbw = pw - 28, cbx = px + 14;
+  roundRect(cbx, cby, cbw, 32, 8);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1.4; ctx.stroke();
+  txt('닫기', cbx + cbw / 2, cby + 9, 10, '#ffffff', { align: 'center', kfont: true });
+  uiRect('orb_detail_close', cbx, cby, cbw, 32);
+}
+function v131DetailTap(id) {
+  if (id === 'orb_forge') {
+    const r = orbForgeUp(G.orbDetail);
+    if (!r.ok) { orbToast(r.err); if (G.sound) AU.sfx('cancel'); }
+    else { orbToast('강화 성공! +' + r.level + (r.level >= ORB_FORGE_MAX ? ' MAX 달성!' : '') + ' (가루 -' + r.used + ')'); if (G.sound) AU.sfx('save'); }
+    return true;
+  }
+  return false;
+}
+
+/* ---------------------------------------------------------- 10) 오버레이 + 입력 훅 */
+function v131DrawOrbOverlays() {
+  const stt = v131State();
+  if (G.scene !== 'orbs') { v131SearchClose(); return; }
+  // 보관함 진입 버튼 (오브 탭 헤더 안 — 다른 오버레이가 없을 때만)
+  const blocked = stt.invOpen || stt.boxOpen || G.ticketVault || G.gacha.active || G.orbDetail || G.profileOpen || (G.updateReward && G.updateReward.active);
+  if (!blocked) {
+    const x = 78, y = 8, w = 66, h = 28;
+    roundRect(x, y, w, h, 14);
+    ctx.fillStyle = 'rgba(10,26,52,0.92)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(150,220,255,0.75)'; ctx.lineWidth = 1.5; ctx.stroke();
+    drawWarehouseIcon(x + 15, y + 14, 7.6, '#bfe8ff');
+    txt('보관함', x + 28, y + 9, 8.4, '#d8f6ff', { kfont: true });
+    if ((orbStore.boxes || 0) + (orbStore.freeRareDraws || 0) > 0 || ((orbStore.boxes || 0) > 0)) {
+      ctx.fillStyle = '#ff3a52'; ctx.beginPath(); ctx.arc(x + w - 7, y + 6, 5.5, 0, TAU); ctx.fill();
+    }
+    uiRect('v131_inv_btn', x, y, w, h);
+  }
+  if (stt.invOpen) drawV131Inventory();
+  if (stt.boxOpen) drawV131ChoiceBox();
+  // 빨간날 보너스 토스트 (팝업)
+  if (stt.redToast) {
+    const rt = stt.redToast;
+    rt.t += G.dt || 0.016;
+    if (rt.t > rt.dur) { stt.redToast = null; }
+    else if (!stt.invOpen && !stt.boxOpen && !G.gacha.active) {
+      const k = Math.min(1, rt.t / 0.35) * Math.min(1, (rt.dur - rt.t) / 0.5);
+      ctx.save(); ctx.globalAlpha = clamp(k, 0, 1);
+      const w = Math.min(W - 24, 330), x = (W - w) / 2, y = 84;
+      roundRect(x, y, w, 54, 14);
+      const tg = ctx.createLinearGradient(x, y, x + w, y + 54);
+      tg.addColorStop(0, 'rgba(120,24,40,0.96)'); tg.addColorStop(0.5, 'rgba(160,36,60,0.96)'); tg.addColorStop(1, 'rgba(90,26,96,0.96)');
+      ctx.fillStyle = tg; ctx.fill();
+      ctx.strokeStyle = '#ffe58a'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.restore();
+      drawChoiceBoxIcon(x + 30, y + 27, 16);
+      txt('빨간날 보너스!', x + 54, y + 8, 11.6, '#ffe58a', { kfont: true });
+      txt('오브 선택상자 +' + rt.amount + ' 지급! (보유 ×' + (orbStore.boxes || 0) + ')', x + 54, y + 26, 8.8, '#ffffff', { kfont: true });
+      txt('일요일·한국 공휴일마다 5개씩 자동 지급', x + 54, y + 39, 6.8, 'rgba(255,255,255,0.72)', { kfont: true });
+    }
+  }
+  // 화면 밖으로 나가면 모달 정리
+  if ((G.scene !== 'orbs') && (stt.invOpen || stt.boxOpen)) { stt.invOpen = false; stt.boxOpen = false; v131SearchClose(); }
+}
+/* 탭 처리 — 새 UI 요소만 가로챈다. 처리했으면 true */
+function v131PointerDown(e, p) {
+  const stt = v131State();
+  if (G.scene !== 'orbs') return false;
+  const id = hitUI(p.x, p.y);
+  // ---- 오브 선택상자 모달
+  if (stt.boxOpen) {
+    if (stt.boxResult) {
+      if (id === 'v131_box_result_ok' || id === 'v131_box_blank') { stt.boxResult = null; if (G.sound) AU.sfx('select'); }
+      return true;
+    }
+    if (id === 'v131_box_close' || id === 'v131_box_blank') { stt.boxOpen = false; v131SearchClose(); if (G.sound) AU.sfx('cancel'); return true; }
+    if (id && id.indexOf('v131_box_f_') === 0) { stt.boxFilter = id.slice(11); stt.boxPage = 0; if (G.sound) AU.sfx('select'); return true; }
+    if (id === 'v131_box_sort') { v131BoxSortCycle(); return true; }
+    if (id === 'v131_box_search') { v131SearchOpen(); return true; }
+    if (id === 'v131_box_prev') { stt.boxPage = Math.max(0, (stt.boxPage || 0) - 1); if (G.sound) AU.sfx('select'); return true; }
+    if (id === 'v131_box_next') { stt.boxPage = (stt.boxPage || 0) + 1; if (G.sound) AU.sfx('select'); return true; }
+    if (id && id.indexOf('v131_box_item_') === 0) { stt.boxSel = id.slice(13); if (G.sound) AU.sfx('select'); return true; }
+    if (id === 'v131_box_confirm') {
+      if (!stt.boxSel) { orbToast('오브를 먼저 선택하세요'); if (G.sound) AU.sfx('cancel'); return true; }
+      const r = v131PickChoiceBox(stt.boxSel);
+      if (!r.ok) { orbToast(r.err); if (G.sound) AU.sfx('cancel'); return true; }
+      stt.boxResult = r;
+      if (G.sound) AU.sfx('save');
+      return true;
+    }
+    return true;   // 모달 밖 터치 차단
+  }
+  // ---- 보관함
+  if (stt.invOpen) {
+    if (id === 'v131_inv_close' || id === 'v131_inv_blank') { stt.invOpen = false; if (G.sound) AU.sfx('cancel'); return true; }
+    if (id && id.indexOf('v131_inv_tab_') === 0) { stt.invCat = id.slice(13); stt.invSel = null; const l = v131InvList(); if (l[0]) stt.invSel = l[0].key; if (G.sound) AU.sfx('select'); return true; }
+    if (id && id.indexOf('v131_inv_slot_') === 0) { stt.invSel = id.slice(14); if (G.sound) AU.sfx('select'); return true; }
+    if (id === 'v131_inv_use') { v131InvUse(); return true; }
+    return true;
+  }
+  // ---- 보관함 진입 버튼 (헤더)
+  if (id === 'v131_inv_btn') { v131OpenInv(); return true; }
+  // ---- 제작 탭 제작권 전환
+  if (G.orbTab === 'gacha' && !G.gacha.active) {
+    if (id === 'v131_tk_prev') { v131CycleTicket(-1); return true; }
+    if (id === 'v131_tk_next') { v131CycleTicket(1); return true; }
+    if (id && id.indexOf('v131_tk_tab_') === 0) { v131SelectTicket(id.slice(12)); return true; }
+    if (id === 'v131_tk_card') {
+      stt.tkSwipe = { pid: e ? e.pointerId : null, x: p.x, y: p.y, moved: false, handled: false };
+      return true;
+    }
+    if (id === 'v131_pull_1') { v131StartTypedPull(1); return true; }
+    if (id === 'v131_pull_10') { v131StartTypedPull(10); return true; }
+    if (id === 'v131_box_open') { v131OpenChoiceBox(); return true; }
+  }
+  return false;
+}
+function v131PointerMove(e, p) {
+  const stt = v131State();
+  const sw = stt.tkSwipe;
+  if (!sw) return false;
+  if (e && e.pointerId != null && sw.pid != null && e.pointerId !== sw.pid) return true;
+  if (Math.abs(p.x - sw.x) > 26) {
+    v131CycleTicket(p.x < sw.x ? 1 : -1);
+    sw.x = p.x; sw.handled = true;
+  }
+  return true;
+}
+function v131PointerUp(e, p) {
+  const stt = v131State();
+  const sw = stt.tkSwipe;
+  if (!sw) return false;
+  stt.tkSwipe = null;
+  if (!sw.handled && Math.abs(p.x - sw.x) <= 26 && Math.abs(p.y - sw.y) <= 26) {
+    // 카드 탭 → 다음 제작권
+    v131CycleTicket(1);
+  }
+  return true;
+}
+
+/* ---------------------------------------------------------- 11) 검증용 훅 (__ut에 합쳐짐) */
+const V131_DEBUG = {
+  setOrbBoxes(n) { orbStore.boxes = Math.max(0, Math.floor(Number(n) || 0)); orbSave(); return orbStore.boxes; },
+  setOrbDust(n) { orbStore.dust = Math.max(0, Math.floor(Number(n) || 0)); orbSave(); return orbStore.dust; },
+  isRedDay(dateStr) { return v131IsRedDay(dateStr); },
+  grantHolidayBoxes(dateStr) { return v131GrantHolidayBoxes(dateStr); },
+  redDayReset() { orbStore.redBoxDate = ''; orbSave(); return true; },
+  ticketSel(key) { if (key != null) v131SelectTicket(key); return v131State().ticketSel; },
+  cycleTicket(d) { return v131CycleTicket(d == null ? 1 : d); },
+  typedTicketPull(count, type) {
+    if (type) v131SelectTicket(type);
+    const res = orbTicketGachaPull(type || v131State().ticketSel || 'basic', count == null ? 1 : count);
+    return { ok: res.ok, err: res.err || null, n: res.results ? res.results.length : 0, rarities: res.results ? res.results.map(r => r.rarity) : [], ticketsLeft: res.ticketsLeft, ticketType: res.ticketType };
+  },
+  pullStart(count) { const r = v131StartTypedPull(count == null ? 1 : count); return { ok: r.ok, err: r.err || null, gachaActive: !!G.gacha.active }; },
+  forge(id) { return orbForgeUp(id); },
+  forgeInfo(id) {
+    const chk = orbCanForge(id); const lv = orbForgeLevel(id);
+    return { id, level: lv, max: ORB_FORGE_MAX, cost: chk.cost, dust: orbStore.dust || 0, ok: chk.ok, reason: chk.reason || null, mul: orbForgeMul(lv), pass: orbEnhPass(ORB_BY_ID[id], orbEnhLevel(id)) };
+  },
+  starBonus(lv) { return orbStarBonus(lv); },
+  starAbilities() { return ORB_STAR_ABILITIES.map(a => ({ star: a.star, name: a.name, text: a.text })); },
+  invOpen(v) { const stt = v131State(); stt.invOpen = v != null ? !!v : !stt.invOpen; stt.invCat = 'all'; return stt.invOpen; },
+  invCat(c) { const stt = v131State(); stt.invCat = c || 'all'; return stt.invCat; },
+  invSel(k) { const stt = v131State(); if (k != null) stt.invSel = k; return stt.invSel; },
+  invUse() { return v131InvUse(); },
+  invItems() { return v131InvItems().map(it => ({ key: it.key, cat: it.cat, name: it.name, count: it.count, btn: it.btn })); },
+  boxOpen(v) { const stt = v131State(); if (v === false) { stt.boxOpen = false; v131SearchClose(); } else if (v === true) return v131OpenChoiceBox(); return stt.boxOpen; },
+  boxFilter(f) { const stt = v131State(); if (f != null) { stt.boxFilter = f; stt.boxPage = 0; } return stt.boxFilter; },
+  boxSort(s) { const stt = v131State(); if (s != null) { stt.boxSort = s; stt.boxPage = 0; } return stt.boxSort; },
+  boxSearch(q) { const stt = v131State(); if (q != null) { stt.boxSearch = q; stt.boxPage = 0; } return stt.boxSearch; },
+  boxSel(id) { const stt = v131State(); if (id !== undefined) stt.boxSel = id; return stt.boxSel; },
+  boxPage(n) { const stt = v131State(); if (n != null) stt.boxPage = Math.max(0, Math.floor(n)); return stt.boxPage; },
+  boxList() { return v131BoxList().map(o => ({ id: o.id, name: o.name, rarity: o.rarity, owned: orbOwned(o.id) })); },
+  boxPick(id) { const r = v131PickChoiceBox(id); const stt = v131State(); if (r.ok) stt.boxResult = r; return r; },
+  boxState() { const stt = v131State(); return { open: stt.boxOpen, filter: stt.boxFilter, sort: stt.boxSort, search: stt.boxSearch, page: stt.boxPage, sel: stt.boxSel, result: stt.boxResult, boxes: orbStore.boxes || 0 }; },
+  dustState() { return { dust: orbStore.dust || 0, boxes: orbStore.boxes || 0, redBoxDate: orbStore.redBoxDate || '', forge: Object.assign({}, orbStore.forge || {}) }; },
+  winDust() { const wd = v131State().winDust; return wd ? Object.assign({}, wd) : null; },
+  clearDustAmount(bossId, hard) { return v131ClearDustAmount(bossId, !!hard); }
+};
 
 /* =====================================================================
    SPRITE DATA — 원작 스크린샷(사용자 첨부)에서 픽셀 그리드를 그대로 추출한
@@ -17330,15 +18886,15 @@ const AB_SLOW_MUL = 0.78;          // 숨 고르기: 다음 공격 턴 첫 1.25�
 /* v11.3 — 〈심연〉 3페이즈 체제: 부활 2회 */
 const AB_PHASE_HP_H = [900, 900, 1000];   // 하드코어 페이즈별 보스 HP
 const AB_PHASE_HP_N = [600, 600, 700];    // 일반 페이즈별 보스 HP
-const AB_PHASE_SPD_H = [1.00, 1.04, 1.08]; // 하드 — 페이즈가 오를수록 탄속 소폭 상승
-const AB_PHASE_SPD_N = [1.00, 1.00, 1.00]; // 일반 — 페이즈가 올라가도 속도는 그대로(여유 유지)
+const AB_PHASE_SPD_H = [1.00, 1.06, 1.12]; // 하드 — 페이즈가 오를수록 탄속‧템포 상승 (v13.1 상향)
+const AB_PHASE_SPD_N = [1.00, 1.03, 1.06]; // 일반 — v13.1 완만한 페이즈 상승
 function abPhaseHps() { return isNormal() ? AB_PHASE_HP_N : AB_PHASE_HP_H; }
-/* v10.0.1 — 〈심연〉 전용 탄속 배율: 하드코어 ×1.56 / 일반 ×1.29 (+ v11.3 페이즈 배율) */
+/* v13.1 — 〈심연〉 전용 탄속 배율: 하드코어 ×1.68 / 일반 ×1.36 (+ 페이즈 배율) */
 function abSpdMul() {
   const ph = (G.ab && G.ab.phase) ? G.ab.phase : 1;
   const arr = isNormal() ? AB_PHASE_SPD_N : AB_PHASE_SPD_H;
   const pm = arr[Math.max(0, Math.min(2, ph - 1))] || 1;
-  return (isNormal() ? 1.29 : 1.56) * pm;
+  return (isNormal() ? 1.36 : 1.68) * pm;
 }
 const AB_FOCUS_TIME = 1.25;        // 숨 고르기 지속(실시간 초)
 const AB_INSTAKILL_FREEZE = 0.42;  // 즉사 순간의 짧은 프리즈프레임(초)
@@ -23153,6 +24709,28 @@ function abSegDist(px, py, ax, ay, bx, by) {
   t = clamp(t, 0, 1);
   return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
 }
+/* v13.0.1 — 정지 무적 자리 전수 제거: 공격이 발사되는 순간의 하트 좌표를 조준한다.
+   서 있으면 반드시 맞고, 예고(0.44~0.60초) 동안 움직이면 선에서 벗어날 수 있다. */
+function abSoulAim(box) {
+  const s = G.soul || {};
+  const sx = s.x != null ? s.x : box.x + box.w / 2;
+  const sy = s.y != null ? s.y : box.y + box.h / 2;
+  return {
+    x: sx, y: sy,
+    fx: clamp((sx - box.x) / box.w, 0.02, 0.98),
+    fy: clamp((sy - box.y) / box.h, 0.02, 0.98)
+  };
+}
+function abAimClampX(box, jit) {
+  const a = abSoulAim(box);
+  return clamp(a.x + (jit ? rnd(-jit, jit) : 0), box.x + 12, box.x + box.w - 12);
+}
+/* v13.1 — 〈심연〉 난이도 상향: 페이즈별 템포 배율 (1P 기준, 2P·3P로 갈수록 빨라진다) */
+function abTempoMul() {
+  const ph = (G.ab && G.ab.phase) ? G.ab.phase : 1;
+  if (isNormal()) return ph >= 3 ? 0.93 : ph === 2 ? 0.96 : 1;
+  return ph >= 3 ? 0.86 : ph === 2 ? 0.93 : 1;
+}
 
 /* =====================================================================
    ① 공허의 불꽃비 (Void Flame Rain) — type 'abflame'
@@ -23162,7 +24740,7 @@ function addAbFlame(box, lane, opts) {
   const hard = !isNormal();
   const r = opts.r != null ? opts.r : (hard ? 11 : 10);
   const warn = opts.warn != null ? opts.warn : (hard ? 0.44 : 0.58);
-  const x = abLaneX(box, lane);
+  const x = opts.x != null ? opts.x : abLaneX(box, lane);
   const b = addBullet({
     type: 'abflame', state: 'tele', t: 0, warnT: warn, lane, x, y: box.y + 6, r, box,
     spd: opts.spd != null ? opts.spd : (hard ? 305 : 250),
@@ -23211,21 +24789,30 @@ function addAbFlame(box, lane, opts) {
 function pAbFlameRain() {
   const box = abBox();
   const hard = !isNormal();
-  // v11.2 — 최종 보스 상향: 파도 증가·간격 단축·탄속 ×1.56(하드)/×1.29(일반)·예고 0.44/0.58
-  const P = { name: 'abFlameRain', dur: hard ? 14.4 : 14.8, box, soulMode: 'red', events: [] };
+  // v13.1 — 최종 보스 상향: 파도·간격 단축·추적 불꽃 2발·페이즈 템포 배율
+  const P = { name: 'abFlameRain', dur: hard ? 15.4 : 15.6, box, soulMode: 'red', events: [] };
   P.draw = () => drawAbFlameRain(box, P);
-  const wave = (t0, safeLane, o) => {
+  const tm = abTempoMul();
+  const wave = (t0, safeLane, o, extra) => {
     const lanes = [0, 1, 2, 3, 4].filter((ln) => ln !== safeLane);
     lanes.forEach((ln, k) => pushEv(P, t0 + k * 0.08, () => addAbFlame(box, ln, o || {})));
+    /* v13.0.1 — 레인 경계 틈에 서 있으면 안 맞던 것 제거: 파도마다 하트 x를 직접 조준하는 불꽃 1발 */
+    pushEv(P, t0, () => addAbFlame(box, 0, Object.assign({}, o || {}, { x: abAimClampX(box, 4) })));
+    /* v13.1 — 짝수 파도는 하트 옆(+48px)을 한 번 더 조준해 회피 폭을 좥힌다 */
+    if (extra) pushEv(P, t0 + 0.06, () => {
+      const a = abSoulAim(box);
+      const x = clamp(a.x + (a.x < box.x + box.w / 2 ? 48 : -48), box.x + 12, box.x + box.w - 12);
+      addAbFlame(box, 0, Object.assign({}, o || {}, { x: x }));
+    });
   };
   if (hard) {
-    // 14파도 · 간격 0.98초 · 안전 레인 1개가 매 파도 1칸씩 이동 (70.8px)
-    const safe = [2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3];
-    for (let i = 0; i < safe.length; i++) wave(0.12 + i * 0.98, safe[i]);
+    // 16파도 · 간격 0.84초 × 페이즈 템포 · 안전 레인 1개가 매 파도 1칸씩 이동 (70.8px)
+    const safe = [2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4, 3];
+    for (let i = 0; i < safe.length; i++) wave(0.10 + i * 0.84 * tm, safe[i], { warn: 0.42 }, i % 2 === 1);
   } else {
-    // 일반: 12파도 · 간격 1.12초 · 예고 0.58초
-    const safe = [2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 2, 3];
-    for (let i = 0; i < safe.length; i++) wave(0.22 + i * 1.12, safe[i], { warn: 0.58 });
+    // 일반: 13파도 · 간격 1.00초 × 페이즈 템포 · 예고 0.56초
+    const safe = [2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 2, 3, 4];
+    for (let i = 0; i < safe.length; i++) wave(0.20 + i * 1.00 * tm, safe[i], { warn: 0.56 }, false);
   }
   return sortEv(P);
 }
@@ -23280,58 +24867,81 @@ function addAbSlash(box, ax, ay, bx, by, opts) {
 function pAbVoidSlash() {
   const box = abBox(), hard = !isNormal();
   const P = { name: 'abVoidSlash', dur: hard ? 13.0 : 13.2, box, soulMode: 'red', events: [], flashT: 0 };
-  const H = (t0, fy, o) => pushEv(P, t0, () => { P.flashT = 1; addAbSlash(box, box.x - 20, box.y + box.h * fy, box.x + box.w + 20, box.y + box.h * fy, o || {}); });
-  const V = (t0, fx, o) => pushEv(P, t0, () => { P.flashT = 1; addAbSlash(box, box.x + box.w * fx, box.y - 20, box.x + box.w * fx, box.y + box.h + 20, o || {}); });
+  /* v13.0.1 — 정지 무적 자리 제거: 모든 참격이 발사 순간의 하트 좌표를 지나가도록 조준 (가변 각도/위치).
+     평행 2줄기는 그대로 유지 — 한 줄이 하트를 지나고, 다른 줄은 0.32(≈120px) 떨어져 넓은 회피 틈을 남긴다. */
+  const H = (t0, fy, o) => pushEv(P, t0, () => {
+    P.flashT = 1;
+    const a = abSoulAim(box);
+    const yy = box.y + box.h * a.fy;
+    addAbSlash(box, box.x - 20, yy, box.x + box.w + 20, yy, o || {});
+  });
+  const V = (t0, fx, o) => pushEv(P, t0, () => {
+    P.flashT = 1;
+    const a = abSoulAim(box);
+    const xx = box.x + box.w * a.fx;
+    addAbSlash(box, xx, box.y - 20, xx, box.y + box.h + 20, o || {});
+  });
   const D = (t0, fx0, fy0, fx1, fy1, o) => pushEv(P, t0, () => {
     P.flashT = 1;
-    addAbSlash(box, box.x + box.w * fx0, box.y + box.h * fy0, box.x + box.w * fx1, box.y + box.h * fy1, o || {});
+    const a = abSoulAim(box);
+    const x0p = box.x + box.w * fx0, y0p = box.y + box.h * fy0;
+    const x1p = box.x + box.w * fx1, y1p = box.y + box.h * fy1;
+    const sx = box.x + box.w * a.fx, sy = box.y + box.h * a.fy;
+    const yAt = y0p + (sx - x0p) * ((y1p - y0p) / (x1p - x0p));
+    const dy = clamp(sy - yAt, -box.h * 0.82, box.h * 0.82);
+    addAbSlash(box, x0p, y0p + dy, x1p, y1p + dy, o || {});
   });
   const HV = (t0, coords, vert, o) => pushEv(P, t0, () => {
     P.flashT = 1;
-    for (const c of coords) {
+    const a = abSoulAim(box);
+    const aim = vert ? a.fx : a.fy;
+    const other = clamp(aim + (aim <= 0.5 ? 0.28 : -0.28), 0.04, 0.96);
+    for (const c of [aim, other]) {
       if (vert) addAbSlash(box, box.x + box.w * c, box.y - 20, box.x + box.w * c, box.y + box.h + 20, o || {});
       else addAbSlash(box, box.x - 20, box.y + box.h * c, box.x + box.w + 20, box.y + box.h * c, o || {});
     }
   });
   const DIAG2 = (t0, o) => pushEv(P, t0, () => {
     P.flashT = 1;
-    addAbSlash(box, box.x - 0.10 * box.w, box.y + box.h * 0.32, box.x + box.w * 0.68, box.y + box.h * 1.12, o || {});
-    addAbSlash(box, box.x + box.w * 0.42, box.y - box.h * 0.12, box.x + box.w * 1.20, box.y + box.h * 0.68, o || {});
+    const a = abSoulAim(box);
+    const x0p = box.x - 0.12 * box.w, y0p = box.y - 0.12 * box.h;
+    const x1p = box.x + 1.12 * box.w, y1p = box.y + 1.12 * box.h;
+    const sx = box.x + box.w * a.fx, sy = box.y + box.h * a.fy;
+    const yAt = y0p + (sx - x0p) * ((y1p - y0p) / (x1p - x0p));
+    const dy0 = clamp(sy - yAt, -box.h * 0.82, box.h * 0.82);
+    const dy1 = clamp(dy0 + (dy0 <= 0 ? box.h * 0.30 : -box.h * 0.30), -box.h * 0.96, box.h * 0.96);
+    addAbSlash(box, x0p, y0p + dy0, x1p, y1p + dy0, o || {});
+    addAbSlash(box, x0p, y0p + dy1, x1p, y1p + dy1, o || {});
   });
+  const tm = abTempoMul();
   if (hard) {
-    // v11.2 — 16웨이브 · 간격 0.80초 · 예고 0.44초 (평행 2줄기까지, 교차 X 동시 등장 없음)
-    H(0.12, 0.10);
-    V(0.92, 0.30);
-    H(1.72, 0.30);
-    HV(2.52, [0.27, 0.72], true, {});
-    D(3.32, -0.12, -0.12, 1.12, 1.12, {});
-    HV(4.12, [0.24, 0.72], false, {});
-    V(4.92, 0.90, {});
-    H(5.72, 0.36, {});
-    D(6.52, 1.12, -0.12, -0.12, 1.12, {});
-    V(7.32, 0.24, {});
-    HV(8.12, [0.27, 0.69], true, {});
-    H(8.92, 0.55, {});
-    DIAG2(9.72, {});
-    H(10.52, 0.42, {});
-    V(11.32, 0.60, {});
-    HV(12.12, [0.30, 0.72], true, {});
+    // v13.1 — 18웨이브 · 간격 0.68초 × 페이즈 템포 · 예고 0.42초 (평행 2줄기까지, 교차 X 동시 등장 없음)
+    const st = 0.68 * tm, ow = { warn: 0.42 };
+    const WV = [['H', 0.10], ['V', 0.30], ['H', 0.30], ['HVv'], ['D', 1], ['HVh'], ['V', 0.90], ['H', 0.36], ['D', -1], ['V', 0.24],
+      ['HVv'], ['H', 0.55], ['DIAG2'], ['H', 0.42], ['V', 0.60], ['HVv'], ['H', 0.30], ['DIAG2']];
+    for (let i = 0; i < WV.length; i++) {
+      const t0 = 0.10 + i * st, wv = WV[i];
+      if (wv[0] === 'H') H(t0, wv[1], ow);
+      else if (wv[0] === 'V') V(t0, wv[1], ow);
+      else if (wv[0] === 'HVv') HV(t0, [0, 0], true, ow);
+      else if (wv[0] === 'HVh') HV(t0, [0, 0], false, ow);
+      else if (wv[0] === 'D') D(t0, wv[1] > 0 ? -0.12 : 1.12, -0.12, wv[1] > 0 ? 1.12 : -0.12, 1.12, ow);
+      else DIAG2(t0, ow);
+    }
   } else {
-    // 일반: 13웨이브 · 간격 0.95초 · 예고 0.58초
-    const ow = { warn: 0.58 };
-    H(0.20, 0.62, ow);
-    V(1.15, 0.30, ow);
-    H(2.10, 0.10, ow);
-    HV(3.05, [0.30, 0.70], true, ow);
-    D(4.00, -0.12, -0.12, 1.12, 1.12, ow);
-    H(4.95, 0.50, ow);
-    V(5.90, 0.90, ow);
-    D(6.85, 1.12, -0.12, -0.12, 1.12, ow);
-    HV(7.80, [0.28, 0.70], false, ow);
-    V(8.75, 0.30, ow);
-    DIAG2(9.70, ow);
-    H(10.65, 0.42, ow);
-    HV(11.60, [0.30, 0.72], true, ow);
+    // 일반: 14웨이브 · 간격 0.86초 × 페이즈 템포 · 예고 0.56초
+    const ow = { warn: 0.56 };
+    const st = 0.86 * tm;
+    const WV = [['H', 0.62], ['V', 0.30], ['H', 0.10], ['HVv'], ['D', 1], ['H', 0.50], ['V', 0.90], ['D', -1], ['HVh'], ['V', 0.30], ['DIAG2'], ['H', 0.42], ['HVv'], ['DIAG2']];
+    for (let i = 0; i < WV.length; i++) {
+      const t0 = 0.20 + i * st, wv = WV[i];
+      if (wv[0] === 'H') H(t0, wv[1], ow);
+      else if (wv[0] === 'V') V(t0, wv[1], ow);
+      else if (wv[0] === 'HVv') HV(t0, [0, 0], true, ow);
+      else if (wv[0] === 'HVh') HV(t0, [0, 0], false, ow);
+      else if (wv[0] === 'D') D(t0, wv[1] > 0 ? -0.12 : 1.12, -0.12, wv[1] > 0 ? 1.12 : -0.12, 1.12, ow);
+      else DIAG2(t0, ow);
+    }
   }
   P.update = (dt) => { if (P.flashT > 0) P.flashT = Math.max(0, P.flashT - dt * 2.2); };
   return sortEv(P);
@@ -23344,12 +24954,32 @@ function addAbRing(box, opts) {
   opts = opts || {};
   const hard = !isNormal();
   const warn = opts.warn != null ? opts.warn : (hard ? 0.44 : 0.58);
+  const vr0 = opts.vr || (hard ? 190 : 156);
+  const gapHalf0 = opts.gapHalf != null ? opts.gapHalf : (hard ? 0.25 : 0.30);
+  const gapN0 = opts.gapN || 3;
+  const gapSpin0 = opts.gapSpin != null ? opts.gapSpin : pick([-1, 1]) * (hard ? 0.24 : 0.16);
+  let gapRot0 = opts.gapRot != null ? opts.gapRot : rnd(0, TAU);
+  if (opts.aimSoul !== false && G.soul) {
+    /* v13.0.1 — 정지 무적 자리 제거: 고리가 하트 반경에 닿는 순간, 하트 각도가 '고체 호(틈과 틈 사이)'
+       한가운데에 오도록 틈 회전을 맞춘다(가변 각도). 틈은 gapRot + i·2π/N, 고체 호 중심은 +π/N. */
+    const dx = G.soul.x - opts.cx, dy = G.soul.y - opts.cy;
+    const dS = Math.hypot(dx, dy) || 1;
+    const angS = Math.atan2(dy, dx);
+    const vsp = spdMul() * abSpdMul();
+    const tReach = Math.max(0, (dS - 70) / Math.max(1, vr0 * vsp));
+    const period = TAU / gapN0;
+    /* 하트를 고체 호의 '가장자리 안쪽'(0.12rad ≈ 12~18px)에 둔다 — 서 있으면 맞고, 틈까지는 0.2rad 남짓이라
+       예고 동안 가볍게 미끄러지면 틈으로 빠져나갈 수 있다 (고체 호 한가운데에 놓으면 꽤 빡빡해짐) */
+    const edgeIn = Math.max(0.10, gapHalf0 * 0.42);
+    gapRot0 = angS - gapHalf0 - edgeIn - gapSpin0 * tReach;
+    gapRot0 = gapRot0 - Math.floor(gapRot0 / period) * period;
+  }
   const b = addBullet({
     type: 'abring', state: 'form', t: 0, warnT: warn,
-    cx: opts.cx, cy: opts.cy, r: 70, r0: 70, vr: opts.vr || (hard ? 190 : 156), thick: 14,
-    gapHalf: opts.gapHalf != null ? opts.gapHalf : (hard ? 0.25 : 0.30), gapN: opts.gapN || 3,
-    gapRot: opts.gapRot != null ? opts.gapRot : rnd(0, TAU),
-    gapSpin: opts.gapSpin != null ? opts.gapSpin : pick([-1, 1]) * (hard ? 0.24 : 0.16),
+    cx: opts.cx, cy: opts.cy, r: 70, r0: 70, vr: vr0, thick: 14,
+    gapHalf: gapHalf0, gapN: gapN0,
+    gapRot: gapRot0,
+    gapSpin: gapSpin0,
     dmg: 999, hitType: 'custom', keep: true, hitDone: false, life: 4.8, seed: rnd(0, 10), age: 0, box
   });
   // r0=70 — 틈의 호 길이 하드 2·0.25·70=35px(2.5× 영혼 폭), 일반 2·0.30·70=42px(3.0×) — 바깥으로 퍼질수록 넓어진다
@@ -23397,23 +25027,21 @@ function dropAbRing(box, opts) {
 function pAbVoidRings() {
   const box = abBox(), hard = !isNormal();
   const C = (fx, fy) => ({ cx: box.x + box.w * fx, cy: box.y + box.h * fy });
-  const P = { name: 'abVoidRings', dur: hard ? 14.2 : 13.8, box, soulMode: 'red', events: [] };
+  const P = { name: 'abVoidRings', dur: hard ? 14.4 : 13.6, box, soulMode: 'red', events: [] };
   const ring = (t0, c, o) => pushEv(P, t0, () => dropAbRing(box, Object.assign({ cx: c.cx, cy: c.cy }, o || {})));
+  const tm = abTempoMul();
   if (hard) {
-    // v11.6 — 간격 1.05 → 1.35초: 고리 확장(약 1.8초)이 겹쳐 2~3겹이 되던 것을 완화 (10고리)
-    const seq = [
-      [0.15, 0.50, 0.50, 155, 0.23], [1.50, 0.30, 0.32, 151, -0.25], [2.85, 0.70, 0.68, 155, 0.25],
-      [4.20, 0.50, 0.50, 167, -0.28], [5.55, 0.50, 0.30, 155, -0.23], [6.90, 0.50, 0.70, 155, 0.23],
-      [8.25, 0.50, 0.50, 165, 0.28], [9.60, 0.30, 0.32, 158, -0.27], [10.95, 0.70, 0.68, 158, 0.27],
-      [12.30, 0.50, 0.30, 158, -0.24]
-    ];
-    for (const [t0, fx, fy, vr, gs] of seq) ring(t0, C(fx, fy), { vr, gapHalf: 0.30, gapSpin: gs });
+    // v13.1 — 11고리 · 간격 1.15초 × 페이즈 템포 · vr 170 · 틈 좁힘 0.27 · 회전 0.30
+    const cs = [[0.50, 0.50], [0.30, 0.32], [0.70, 0.68], [0.50, 0.50], [0.50, 0.30], [0.50, 0.70], [0.50, 0.50], [0.30, 0.32], [0.70, 0.68], [0.50, 0.30], [0.50, 0.70]];
+    for (let i = 0; i < cs.length; i++) {
+      ring(0.12 + i * 1.15 * tm, C(cs[i][0], cs[i][1]), { vr: 170, gapHalf: 0.27, gapSpin: (i % 2 === 0 ? 1 : -1) * 0.30, warn: 0.42 });
+    }
   } else {
-    const seq = [
-      [0.22, 0.50, 0.50, 122, 0.12], [2.12, 0.30, 0.32, 118, -0.14], [4.02, 0.70, 0.68, 122, 0.14],
-      [5.92, 0.50, 0.32, 118, -0.12], [7.82, 0.50, 0.68, 122, 0.12], [9.72, 0.30, 0.32, 118, -0.14]
-    ];
-    for (const [t0, fx, fy, vr, gs] of seq) ring(t0, C(fx, fy), { vr, gapHalf: 0.50, gapSpin: gs, warn: 0.62 });
+    // 일반: 7고리 · 간격 1.70초 × 페이즈 템포 · vr 128 · 틈 0.46
+    const cs = [[0.50, 0.50], [0.30, 0.32], [0.70, 0.68], [0.50, 0.32], [0.50, 0.68], [0.30, 0.32], [0.70, 0.68]];
+    for (let i = 0; i < cs.length; i++) {
+      ring(0.22 + i * 1.70 * tm, C(cs[i][0], cs[i][1]), { vr: 128, gapHalf: 0.46, gapSpin: (i % 2 === 0 ? 1 : -1) * 0.16, warn: 0.58 });
+    }
   }
   return sortEv(P);
 }
@@ -23470,7 +25098,7 @@ function addAbLane(box, idx, opts) {
   opts = opts || {};
   const hard = !isNormal();
   const lw = box.w / AB_LANES;
-  const x = box.x + lw * (idx + 0.5);
+  const x = opts.x != null ? opts.x : box.x + lw * (idx + 0.5);
   const warn = opts.warn != null ? opts.warn : (hard ? 0.45 : 0.58);
   const b = addBullet({
     type: 'ablane', state: 'warn', t: 0, warnT: warn, x, w: 16, box, idx,
@@ -23531,6 +25159,8 @@ function pAbAbyssGaze() {
   const lanes = (t0, idxs, o) => pushEv(P, t0, () => {
     P.flashT = 1;
     for (const i of idxs) addAbLane(box, i, o || {});
+    /* v13.0.1 — 레인 경계·가장자리 틈 제거: 레인 파도마다 하트 x를 직접 조준하는 세로 레이저 1줄 */
+    addAbLane(box, 0, Object.assign({}, o || {}, { x: abAimClampX(box, 3) }));
   });
   const orb = (t0, k, fromTop) => pushEv(P, t0, () => {
     const lw = box.w / AB_LANES;
@@ -23539,24 +25169,24 @@ function pAbAbyssGaze() {
     if (fromTop) addAbSpark(box, x, box.y - 6, rnd(-6, 6), spd, {});
     else addAbSpark(box, x, box.y + box.h + 6, rnd(-6, 6), -spd, {});
   });
+  const tm = abTempoMul();
   if (hard) {
-    // v11.6 — 쌍안(0.45s 예고)과 레이저 레인(0.45s 예고)을 1.9초 주기로 분리: 0.68초 간격으로 붙어 있던 3겹 중첩 해소
-    //   불티는 0.70초 간격 16개로 줄여 쌍안·레인과 동시에 겹쳐도 최대 2계열.
-    const tw = [[0.24, 0.66], [0.30, 0.70], [0.22, 0.64], [0.26, 0.67], [0.30, 0.70], [0.24, 0.64], [0.28, 0.69], [0.22, 0.64]];
-    const ln = [[0, 1], [3, 4], [1, 3], [2, 4], [0, 2], [0, 3], [1, 4], [2, 3]];
-    for (let k = 0; k < 8; k++) {
-      twin(0.18 + k * 1.90, tw[k][0], tw[k][1]);
-      lanes(1.08 + k * 1.90, ln[k]);
+    // v13.1 — 쌍안·레이저 1.62초 주기 × 페이즈 템포 · 불티 0.58초 간격 19개
+    const tw = [[0.24, 0.66], [0.30, 0.70], [0.22, 0.64], [0.26, 0.67], [0.30, 0.70], [0.24, 0.64], [0.28, 0.69], [0.22, 0.64], [0.26, 0.68]];
+    const ln = [[0, 1], [3, 4], [1, 3], [2, 4], [0, 2], [0, 3], [1, 4], [2, 3], [0, 4]];
+    for (let k = 0; k < 9; k++) {
+      twin(0.16 + k * 1.62 * tm, tw[k][0], tw[k][1], { warn: 0.42 });
+      lanes(0.92 + k * 1.62 * tm, ln[k], { warn: 0.42 });
     }
-    for (let k = 0; k < 16; k++) orb(0.35 + k * 0.70, 1 + (k % 4), k % 2 === 0);
+    for (let k = 0; k < 19; k++) orb(0.32 + k * 0.58 * tm, 1 + (k % 4), k % 2 === 0);
   } else {
-    const tw = [[0.20, 0.69], [0.28, 0.77], [0.18, 0.67], [0.26, 0.75], [0.20, 0.69], [0.28, 0.77]];
-    const ln = [[0, 1], [3, 4], [1, 3], [2, 4], [0, 2], [0, 3]];
-    for (let k = 0; k < 5; k++) {
-      twin(0.25 + k * 2.55, tw[k][0], tw[k][1], { warn: 0.58 });
-      lanes(1.55 + k * 2.55, ln[k], { warn: 0.58 });
+    const tw = [[0.20, 0.69], [0.28, 0.77], [0.18, 0.67], [0.26, 0.75], [0.20, 0.69], [0.28, 0.77], [0.22, 0.70]];
+    const ln = [[0, 1], [3, 4], [1, 3], [2, 4], [0, 2], [0, 3], [1, 4]];
+    for (let k = 0; k < 6; k++) {
+      twin(0.24 + k * 2.25 * tm, tw[k][0], tw[k][1], { warn: 0.56 });
+      lanes(1.42 + k * 2.25 * tm, ln[k], { warn: 0.56 });
     }
-    for (let k = 0; k < 13; k++) orb(0.50 + k * 0.90, 1 + (k % 4), k % 2 === 0);
+    for (let k = 0; k < 15; k++) orb(0.48 + k * 0.78 * tm, 1 + (k % 4), k % 2 === 0);
   }
   P.update = (dt) => { if (P.flashT > 0) P.flashT = Math.max(0, P.flashT - dt * 1.5); if (P.beamPulse > 0) P.beamPulse = Math.max(0, P.beamPulse - dt * 2); };
   P.draw = () => drawAbGazeStage(box, P);
@@ -23570,7 +25200,7 @@ function addAbPillar(box, lane, opts) {
   opts = opts || {};
   const hard = !isNormal();
   const w = opts.w || (hard ? 25 : 20);
-  const x = abLaneX(box, lane);
+  const x = opts.x != null ? opts.x : abLaneX(box, lane);
   const warn = opts.warn != null ? opts.warn : (hard ? 0.44 : 0.58);
   const b = addBullet({
     type: 'abpillar', state: 'tele', t: 0, warnT: warn, lane, x, w, box,
@@ -23616,20 +25246,23 @@ function addAbPillar(box, lane, opts) {
 }
 function pAbBlackPillars() {
   const box = abBox(), hard = !isNormal();
-  const P = { name: 'abBlackPillars', dur: hard ? 13.8 : 13.0, box, soulMode: 'red', events: [], flashT: 0 };
+  const P = { name: 'abBlackPillars', dur: hard ? 14.0 : 13.2, box, soulMode: 'red', events: [], flashT: 0 };
   P.draw = () => drawAbPillarStage(box, P);
+  const tm = abTempoMul();
   const wave = (t0, safeLane, o) => pushEv(P, t0, () => {
     P.flashT = 1;
     for (let ln = 0; ln < AB_LANES; ln++) if (ln !== safeLane) addAbPillar(box, ln, o || {});
+    /* v13.0.1 — 레인 사이 36px 틈(고정 세로줄 무적 자리) 제거: 매 파도 하트 x를 조준하는 기둥 1개 */
+    addAbPillar(box, 0, Object.assign({}, o || {}, { x: abAimClampX(box, 3) }));
   });
   if (hard) {
-    // v11.2 — 13파도 · 간격 1.02초 · 예고 0.44초 · 안전 레인 1칸씩 이동
-    const safe = [2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2];
-    for (let i = 0; i < safe.length; i++) wave(0.12 + i * 1.02, safe[i]);
+    // v13.1 — 15파도 · 간격 0.86초 × 페이즈 템포 · 예고 0.42초 · 기둥 폭 27
+    const safe = [2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4];
+    for (let i = 0; i < safe.length; i++) wave(0.12 + i * 0.86 * tm, safe[i], { w: 27, warn: 0.42 });
   } else {
-    // 일반: 10파도 · 간격 1.22초 · 예고 0.58초
-    const safe = [2, 1, 0, 1, 2, 3, 4, 3, 2, 1];
-    for (let i = 0; i < safe.length; i++) wave(0.22 + i * 1.22, safe[i], { warn: 0.58 });
+    // 일반: 11파도 · 간격 1.08초 × 페이즈 템포 · 예고 0.56초 · 기둥 폭 22
+    const safe = [2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 0];
+    for (let i = 0; i < safe.length; i++) wave(0.22 + i * 1.08 * tm, safe[i], { w: 22, warn: 0.56 });
   }
   P.update = (dt) => { if (P.flashT > 0) P.flashT = Math.max(0, P.flashT - dt * 2.2); };
   return sortEv(P);
@@ -23642,7 +25275,7 @@ function addAbFang(box, side, lane, opts) {
   opts = opts || {};
   const hard = !isNormal();
   const lw = box.w / AB_LANES;
-  const cx = box.x + lw * (lane + 0.5);
+  const cx = opts.cx != null ? opts.cx : box.x + lw * (lane + 0.5);
   const half = opts.half || (hard ? 29 : 26);
   const len = opts.len != null ? opts.len : (hard ? 212 : 198);
   const warn = opts.warn != null ? opts.warn : (hard ? 0.46 : 0.58);
@@ -23684,29 +25317,34 @@ function addAbFang(box, side, lane, opts) {
 }
 function pAbShadowFangs() {
   const box = abBox(), hard = !isNormal();
-  const P = { name: 'abShadowFangs', dur: hard ? 14.0 : 13.9, box, soulMode: 'red', events: [], flashT: 0 };
+  const P = { name: 'abShadowFangs', dur: hard ? 14.2 : 13.8, box, soulMode: 'red', events: [], flashT: 0 };
   P.draw = () => drawAbFangStage(box, P);
+  const tm = abTempoMul();
   const wave = (t0, tops, bots, o) => pushEv(P, t0, () => {
     P.flashT = 1;
     for (const ln of tops) addAbFang(box, 'top', ln, o || {});
     for (const ln of bots) addAbFang(box, 'bottom', ln, o || {});
+    /* v13.0.1 — 레인 경계 틈·중앙 띠 무적 자리 제거: 하트의 x·y를 조준한 송곳니 1개 (위/아래는 하트 위치로 선택) */
+    const a = abSoulAim(box);
+    const side = (a.y <= box.y + box.h * 0.5) ? 'top' : 'bottom';
+    addAbFang(box, side, 0, Object.assign({}, o || {}, { cx: abAimClampX(box, 3) }));
   });
   if (hard) {
-    // v11.2 — 13파도 · 간격 1.02초 · 예고 0.46초 · 송곳니 len 212 / half 29
-    const open = [2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2];
+    // v13.1 — 15파도 · 간격 0.86초 × 페이즈 템포 · 예고 0.44초 · 송곳니 len 220 / half 31
+    const open = [2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4];
     const sides = [
       [[0, 1], [3, 4]], [[3, 4], [0, 2]], [[1, 2], [3, 4]], [[0, 2], [3, 4]], [[3, 4], [0, 1]],
       [[0, 1], [2, 4]], [[0, 1], [2, 3]], [[0, 2], [1, 4]], [[3, 4], [0, 1]], [[0, 1], [2, 4]],
-      [[1, 2], [3, 4]], [[0, 2], [3, 4]], [[0, 1], [3, 4]]
+      [[1, 2], [3, 4]], [[0, 2], [3, 4]], [[0, 1], [3, 4]], [[2, 3], [0, 1]], [[0, 2], [3, 4]]
     ];
-    for (let i = 0; i < open.length; i++) wave(0.12 + i * 1.02, sides[i][0], sides[i][1], { len: 212, half: 29 });
+    for (let i = 0; i < open.length; i++) wave(0.12 + i * 0.86 * tm, sides[i][0], sides[i][1], { warn: 0.44, len: 220, half: 31 });
   } else {
-    // 일반: 11파도 · 간격 1.22초 · 예고 0.58초 — 매 파도 1~2레인 개방
+    // 일반: 12파도 · 간격 1.08초 × 페이즈 템포 · 예고 0.56초 — 매 파도 1~2레인 개방
     const waves = [
       [[0, 1], [3, 4]], [[3, 4], [0, 2]], [[1, 2], [3, 4]], [[0, 2], [3, 4]], [[3, 4], [0, 1]],
-      [[0, 1], [2, 4]], [[0, 1], [2, 3]], [[0, 2], [1, 4]], [[3, 4], [0, 1]], [[0, 1], [2, 4]], [[0, 2], [3, 4]]
+      [[0, 1], [2, 4]], [[0, 1], [2, 3]], [[0, 2], [1, 4]], [[3, 4], [0, 1]], [[0, 1], [2, 4]], [[0, 2], [3, 4]], [[2, 3], [0, 1]]
     ];
-    for (let i = 0; i < waves.length; i++) wave(0.22 + i * 1.22, waves[i][0], waves[i][1], { warn: 0.58, len: 198, half: 26 });
+    for (let i = 0; i < waves.length; i++) wave(0.22 + i * 1.08 * tm, waves[i][0], waves[i][1], { warn: 0.56, len: 204, half: 28 });
   }
   P.update = (dt) => { if (P.flashT > 0) P.flashT = Math.max(0, P.flashT - dt * 2.2); };
   return sortEv(P);
@@ -23737,11 +25375,11 @@ function pAbVoidSpiral() {
   const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const spin = pick([-1, 1]) * (hard ? 0.72 : 0.54);
   const a0 = rnd(0, TAU);
-  // v11.2 — 하드: 168×1.56=262px/s · 간격 0.245초 → 같은 팔 중심 간격 64px − 25 = 39px 안전 틈
-  //          일반: 178×0.82×1.29=188px/s · 간격 0.35초 → 중심 간격 66px − 25 = 41px 안전 틈
-  const spd = (hard ? 168 : 178) * spdMul() * abSpdMul();
-  const gapT = hard ? 0.245 : 0.35;
-  const P = { name: 'abVoidSpiral', dur: hard ? 13.2 : 13.4, box, soulMode: 'red', events: [], cx, cy, a0, spin, flashT: 0 };
+  // v13.1 — 하드: 182×abSpdMul · 간격 0.205초 → 같은 팔 중심 간격 56px 안전 틈 · 일반: 186 · 0.30초
+  const spd = (hard ? 182 : 186) * spdMul() * abSpdMul();
+  const tm = abTempoMul();
+  const gapT = (hard ? 0.205 : 0.30) * tm;
+  const P = { name: 'abVoidSpiral', dur: hard ? 13.4 : 13.4, box, soulMode: 'red', events: [], cx, cy, a0, spin, flashT: 0 };
   P.draw = () => drawAbSpiralStage(box, P);
   const start = hard ? 0.12 : 0.25;
   for (let t0 = start; t0 < P.dur - 0.5; t0 += gapT) {
@@ -23753,8 +25391,8 @@ function pAbVoidSpiral() {
       if (G.sound) AU.sfx('ab_tele');
     });
   }
-  // v11.2 — 무적 자리(좌우변) 차단: 중심에서 영혼을 향해 뻗는 조준 공허 파편
-  for (const tt of (hard ? [2.3, 5.3, 8.3, 11.2] : [2.1, 5.1, 8.1, 11.0])) {
+  // v13.1 — 무적 자리(좌우변) 차단: 중심에서 영혼을 향해 뻗는 조준 공허 파편 (하드 6회 · 일반 5회)
+  for (const tt of (hard ? [2.0, 4.1, 6.2, 8.3, 10.2, 12.0] : [2.1, 4.5, 6.9, 9.3, 11.4])) {
     pushEv(P, tt, () => {
       const s = G.soul, a = Math.atan2(s.y - cy, s.x - cx);
       const sp = 128 * spdMul() * abSpdMul();
@@ -23770,44 +25408,62 @@ function pAbVoidSpiral() {
    ===================================================================== */
 function pAbRiftCross() {
   const box = abBox(), hard = !isNormal();
-  const W = hard ? 20 : 18;
-  const P = { name: 'abRiftCross', dur: hard ? 13.6 : 12.8, box, soulMode: 'red', events: [], flashT: 0 };
+  const W = hard ? 22 : 20;
+  const P = { name: 'abRiftCross', dur: hard ? 13.8 : 13.0, box, soulMode: 'red', events: [], flashT: 0 };
   P.draw = () => drawAbRiftStage(box, P);
+  const tm = abTempoMul();
+  /* v13.0.1 — 정지 무적 자리(사분면·모서리) 제거: 십자·X의 교차점이 발사 순간의 하트 좌표에 오도록 조준.
+     십자 두 줄기는 하트에서 정확히 교차하고, 이동하면 큰 사분면 틈으로 벗어날 수 있다. */
+  const shiftToSoul = (a, x0p, y0p, x1p, y1p) => {
+    const sx = box.x + box.w * a.fx, sy = box.y + box.h * a.fy;
+    const yAt = y0p + (sx - x0p) * ((y1p - y0p) / (x1p - x0p));
+    return clamp(sy - yAt, -box.h * 0.85, box.h * 0.85);
+  };
   const X = (t0, fx, fy, o) => pushEv(P, t0, () => {
     P.flashT = 1;
+    const a = abSoulAim(box);
     const oo = Object.assign({ w: W }, o || {});
-    addAbSlash(box, box.x - 20, box.y + box.h * fy, box.x + box.w + 20, box.y + box.h * fy, oo);
-    addAbSlash(box, box.x + box.w * fx, box.y - 20, box.x + box.w * fx, box.y + box.h + 20, oo);
+    const yy = box.y + box.h * a.fy, xx = box.x + box.w * a.fx;
+    addAbSlash(box, box.x - 20, yy, box.x + box.w + 20, yy, oo);
+    addAbSlash(box, xx, box.y - 20, xx, box.y + box.h + 20, oo);
   });
   const EX = (t0, o) => pushEv(P, t0, () => {
     P.flashT = 1;
+    const a = abSoulAim(box);
     const oo = Object.assign({ w: W }, o || {});
-    addAbSlash(box, box.x - 20, box.y - 20, box.x + box.w + 20, box.y + box.h + 20, oo);
-    addAbSlash(box, box.x + box.w + 20, box.y - 20, box.x - 20, box.y + box.h + 20, oo);
+    const d1 = shiftToSoul(a, box.x - 20, box.y - 20, box.x + box.w + 20, box.y + box.h + 20);
+    addAbSlash(box, box.x - 20, box.y - 20 + d1, box.x + box.w + 20, box.y + box.h + 20 + d1, oo);
+    const d2 = shiftToSoul(a, box.x + box.w + 20, box.y - 20, box.x - 20, box.y + box.h + 20);
+    addAbSlash(box, box.x + box.w + 20, box.y - 20 + d2, box.x - 20, box.y + box.h + 20 + d2, oo);
   });
   const EX2 = (t0, o) => pushEv(P, t0, () => {
     P.flashT = 1;
+    const a = abSoulAim(box);
     const oo = Object.assign({ w: W }, o || {});
-    addAbSlash(box, box.x - 0.10 * box.w, box.y + box.h * 0.10, box.x + box.w * 1.10, box.y + box.h * 0.90, oo);
-    addAbSlash(box, box.x + box.w * 1.10, box.y + box.h * 0.10, box.x - 0.10 * box.w, box.y + box.h * 0.90, oo);
+    const x0 = box.x - 0.10 * box.w, x1 = box.x + box.w * 1.10;
+    const y0 = box.y + box.h * 0.10, y1 = box.y + box.h * 0.90;
+    const d1 = shiftToSoul(a, x0, y0, x1, y1);
+    addAbSlash(box, x0, y0 + d1, x1, y1 + d1, oo);
+    const d2 = shiftToSoul(a, x1, y0, x0, y1);
+    addAbSlash(box, x1, y0 + d2, x0, y1 + d2, oo);
   });
   if (hard) {
-    // v11.2 — 14웨이브 · 간격 0.95초 · 예고 0.44초 · 칼날 폭 20px
+    // v13.1 — 16웨이브 · 간격 0.82초 × 페이즈 템포 · 예고 0.42초 · 칼날 폭 22px
     const seq = [['X', 0.50, 0.50], ['EX'], ['X', 0.34, 0.36], ['EX2'], ['X', 0.66, 0.62], ['EX'], ['X', 0.50, 0.50], ['EX2'],
-      ['X', 0.34, 0.36], ['EX'], ['X', 0.66, 0.62], ['EX2'], ['X', 0.50, 0.50], ['EX']];
+      ['X', 0.34, 0.36], ['EX'], ['X', 0.66, 0.62], ['EX2'], ['X', 0.50, 0.50], ['EX'], ['X', 0.34, 0.36], ['EX2']];
     for (let i = 0; i < seq.length; i++) {
-      const t0 = 0.12 + i * 0.95;
-      if (seq[i][0] === 'X') X(t0, seq[i][1], seq[i][2]);
-      else if (seq[i][0] === 'EX') EX(t0);
-      else EX2(t0);
+      const t0 = 0.12 + i * 0.82 * tm, ow = { warn: 0.42 };
+      if (seq[i][0] === 'X') X(t0, seq[i][1], seq[i][2], ow);
+      else if (seq[i][0] === 'EX') EX(t0, ow);
+      else EX2(t0, ow);
     }
   } else {
-    // 일반: 11웨이브 · 간격 1.12초 · 예고 0.58초
-    const ow = { warn: 0.58 };
+    // 일반: 12웨이브 · 간격 0.98초 × 페이즈 템포 · 예고 0.56초
+    const ow = { warn: 0.56 };
     const seq = [['X', 0.50, 0.50], ['EX'], ['X', 0.34, 0.36], ['EX2'], ['X', 0.66, 0.62], ['EX'], ['X', 0.50, 0.50], ['EX2'],
-      ['X', 0.34, 0.36], ['EX'], ['X', 0.66, 0.62]];
+      ['X', 0.34, 0.36], ['EX'], ['X', 0.66, 0.62], ['EX2']];
     for (let i = 0; i < seq.length; i++) {
-      const t0 = 0.22 + i * 1.12;
+      const t0 = 0.22 + i * 0.98 * tm;
       if (seq[i][0] === 'X') X(t0, seq[i][1], seq[i][2], ow);
       else if (seq[i][0] === 'EX') EX(t0, ow);
       else EX2(t0, ow);
@@ -23861,6 +25517,12 @@ function addAbEclipse(box, fx, fy, vx, vy, opts) {
             addAbSpark(box, b.x, b.y, dx / dl * sp * 0.82, dy / dl * sp * 0.82, { r: 5.0 });
           }
         }
+        // v13.0.1 — 가장자리·모서리 무적 자리 제거: 분열 순간 하트를 직접 조준하는 파편 1발
+        //   (charge 예고 동안 조준선이 따라오고, 분열 후엔 직선 — 옆으로 움직여 피한다)
+        {
+          const s = G.soul, dx = s.x - b.x, dy = s.y - b.y, dl = Math.hypot(dx, dy) || 1;
+          addAbSpark(box, b.x, b.y, dx / dl * sp, dy / dl * sp, { r: 5.5 });
+        }
         for (let i = 0; i < 12; i++) {
           const a = rnd(0, TAU), s2 = rnd(40, 150);
           addPart({
@@ -23877,26 +25539,28 @@ function addAbEclipse(box, fx, fy, vx, vy, opts) {
 }
 function pAbEclipseOrbs() {
   const box = abBox(), hard = !isNormal();
-  const P = { name: 'abEclipseOrbs', dur: hard ? 14.4 : 13.7, box, soulMode: 'red', events: [], flashT: 0 };
+  const P = { name: 'abEclipseOrbs', dur: hard ? 14.8 : 15.6, box, soulMode: 'red', events: [], flashT: 0 };
   P.draw = () => drawAbEclipseStage(box, P);
+  const tm = abTempoMul();
   const e = (t0, fx, fy, vx, vy, o) => pushEv(P, t0, () => { P.flashT = 1; addAbEclipse(box, fx, fy, vx, vy, o || {}); });
   if (hard) {
-    // v11.6 — 간격 0.94 → 1.12초: 8방향 파편 분열이 겹쳐 16~24발이 되던 것을 줄임 (12구체)
+    // v13.1 — 13구체 · 간격 0.96초 × 페이즈 템포 · 분열 0.85초 · 예고 0.42초 · 파편 속도 168
     const seq = [
-      [0.15, 0.22, 0.26, 34, 40], [1.27, 0.78, 0.30, -34, 38], [2.39, 0.30, 0.74, 36, -34],
-      [3.51, 0.72, 0.70, -34, -36], [4.63, 0.50, 0.22, 4, 42], [5.75, 0.24, 0.52, 40, 2],
-      [6.87, 0.76, 0.50, -40, 4], [7.99, 0.50, 0.78, 2, -42], [9.11, 0.28, 0.36, 32, 34],
-      [10.23, 0.72, 0.36, -32, 34], [11.35, 0.30, 0.66, 34, -32], [12.47, 0.70, 0.64, -34, -32]
+      [0.15, 0.22, 0.26, 34, 40], [1.11, 0.78, 0.30, -34, 38], [2.07, 0.30, 0.74, 36, -34],
+      [3.03, 0.72, 0.70, -34, -36], [3.99, 0.50, 0.22, 4, 42], [4.95, 0.24, 0.52, 40, 2],
+      [5.91, 0.76, 0.50, -40, 4], [6.87, 0.50, 0.78, 2, -42], [7.83, 0.28, 0.36, 32, 34],
+      [8.79, 0.72, 0.36, -32, 34], [9.75, 0.30, 0.66, 34, -32], [10.71, 0.70, 0.64, -34, -32],
+      [11.67, 0.30, 0.40, 32, 32]
     ];
-    for (const q of seq) e(q[0], q[1], q[2], q[3], q[4]);
+    for (const q of seq) e(q[0] * tm, q[1], q[2], q[3], q[4], { splitT: 0.85, warn: 0.42, sparkSpd: 168 });
   } else {
-    const ow = { splitT: 1.15, warn: 0.58, sparkSpd: 150 };
+    const ow = { splitT: 1.02, warn: 0.55, sparkSpd: 160 };
     const seq = [
-      [0.22, 0.24, 0.26, 26, 30], [1.64, 0.76, 0.30, -26, 28], [3.06, 0.32, 0.72, 26, -26],
-      [4.48, 0.70, 0.68, -24, -28], [5.90, 0.50, 0.24, 2, 30], [7.32, 0.30, 0.50, 28, 2],
-      [8.74, 0.70, 0.74, -26, -24], [10.16, 0.50, 0.66, 2, -28], [11.58, 0.26, 0.50, 26, 2]
+      [0.22, 0.24, 0.26, 26, 30], [1.46, 0.76, 0.30, -26, 28], [2.70, 0.32, 0.72, 26, -26],
+      [3.94, 0.70, 0.68, -24, -28], [5.18, 0.50, 0.24, 2, 30], [6.42, 0.30, 0.50, 28, 2],
+      [7.66, 0.70, 0.74, -26, -24], [8.90, 0.50, 0.66, 2, -28], [10.14, 0.26, 0.50, 26, 2], [11.38, 0.72, 0.60, -26, 24]
     ];
-    for (const q of seq) e(q[0], q[1], q[2], q[3], q[4], ow);
+    for (const q of seq) e(q[0] * tm, q[1], q[2], q[3], q[4], ow);
   }
   P.update = (dt) => { if (P.flashT > 0) P.flashT = Math.max(0, P.flashT - dt * 2.2); };
   return sortEv(P);
@@ -23921,32 +25585,32 @@ function pAbFinalAbyss() {
     addAbGaze(box, 'L', box.x + box.w * lfx, bot, oo);
     addAbGaze(box, 'R', box.x + box.w * rfx, bot, oo);
   });
-  const H = (t0, fy, o) => pushEv(P, t0, () => { P.flashT = 1; addAbSlash(box, box.x - 20, box.y + box.h * fy, box.x + box.w + 20, box.y + box.h * fy, Object.assign({ warn: hard ? 0.44 : 0.58 }, o || {})); });
-  const V = (t0, fx, o) => pushEv(P, t0, () => { P.flashT = 1; addAbSlash(box, box.x + box.w * fx, box.y - 20, box.x + box.w * fx, box.y + box.h + 20, Object.assign({ warn: hard ? 0.44 : 0.58 }, o || {})); });
-  // v11.6 — 간격 1.05 → 1.35초(일반 1.25 → 1.50초): 고리·쌍안·참격이 2~3겹으로 붙던 최종장 뇌절 제거
+  /* v13.0.1 — 최종장의 남은 모서리 무적 자리 제거: 참격은 하트 좌표를, 고리는 하트 각도를 조준 */
+  const H = (t0, fy, o) => pushEv(P, t0, () => { P.flashT = 1; const a = abSoulAim(box); const yy = box.y + box.h * a.fy; addAbSlash(box, box.x - 20, yy, box.x + box.w + 20, yy, Object.assign({ warn: hard ? 0.44 : 0.58 }, o || {})); });
+  const V = (t0, fx, o) => pushEv(P, t0, () => { P.flashT = 1; const a = abSoulAim(box); const xx = box.x + box.w * a.fx; addAbSlash(box, xx, box.y - 20, xx, box.y + box.h + 20, Object.assign({ warn: hard ? 0.44 : 0.58 }, o || {})); });
+  // v13.1 — 고리·쌍안·참격 1.10초 간격 × 페이즈 템포 (13단계 · 하드 2~3겹 중첩 유지)
+  const tm = abTempoMul();
+  const step = (hard ? 1.10 : 1.30) * tm;
   if (hard) {
-    ring(0.12, C(0.50, 0.50));
-    twin(1.47, 0.24, 0.64);
-    ring(2.82, C(0.30, 0.32));
-    H(4.17, 0.62);
-    twin(5.52, 0.28, 0.68);
-    ring(6.87, C(0.70, 0.68));
-    V(8.22, 0.30);
-    twin(9.57, 0.24, 0.64);
-    ring(10.92, C(0.50, 0.50));
-    H(12.27, 0.36);
-    V(13.62, 0.70);
+    const sq = [['r', 0.50, 0.50], ['t', 0.24, 0.64], ['r', 0.30, 0.32], ['H', 0.62], ['t', 0.28, 0.68], ['r', 0.70, 0.68], ['V', 0.30],
+      ['t', 0.24, 0.64], ['r', 0.50, 0.50], ['H', 0.36], ['V', 0.70], ['t', 0.30, 0.66], ['r', 0.30, 0.68]];
+    for (let i = 0; i < sq.length; i++) {
+      const t0 = 0.10 + i * step, q = sq[i];
+      if (q[0] === 'r') ring(t0, C(q[1], q[2]), { vr: 178, gapHalf: 0.25, gapSpin: 0.28, warn: 0.42 });
+      else if (q[0] === 't') twin(t0, q[1], q[2], { warn: 0.42 });
+      else if (q[0] === 'H') H(t0, q[1], { warn: 0.42 });
+      else V(t0, q[1], { warn: 0.42 });
+    }
   } else {
-    ring(0.22, C(0.50, 0.50));
-    twin(1.72, 0.18, 0.67);
-    ring(3.22, C(0.30, 0.32));
-    H(4.72, 0.62);
-    twin(6.22, 0.26, 0.75);
-    ring(7.72, C(0.70, 0.68));
-    V(9.22, 0.30);
-    twin(10.72, 0.18, 0.67);
-    ring(12.22, C(0.50, 0.50));
-    H(13.72, 0.36);
+    const sq = [['r', 0.50, 0.50], ['t', 0.18, 0.67], ['r', 0.30, 0.32], ['H', 0.62], ['t', 0.26, 0.75], ['r', 0.70, 0.68],
+      ['V', 0.30], ['t', 0.18, 0.67], ['r', 0.50, 0.50], ['H', 0.36], ['V', 0.70]];
+    for (let i = 0; i < sq.length; i++) {
+      const t0 = 0.20 + i * step, q = sq[i];
+      if (q[0] === 'r') ring(t0, C(q[1], q[2]), { vr: 158, gapHalf: 0.30, gapSpin: 0.20, warn: 0.56 });
+      else if (q[0] === 't') twin(t0, q[1], q[2], { warn: 0.56 });
+      else if (q[0] === 'H') H(t0, q[1], { warn: 0.56 });
+      else V(t0, q[1], { warn: 0.56 });
+    }
   }
   P.update = (dt) => { if (P.flashT > 0) P.flashT = Math.max(0, P.flashT - dt * 1.8); };
   return sortEv(P);
@@ -28697,6 +30361,7 @@ function drawBoxContent() {
   ctx.clip();
   if (G.phase === 'enemy') {
     if (G.pattern && G.pattern.draw) G.pattern.draw();
+    if (G.bossId === 'abyss' && typeof drawAbGuideOverlay === 'function') drawAbGuideOverlay();   // v13.1 — 〈심연〉 시작 가이드라인·위험 구역 하이라이트
     if (G.soul.mode === 'purple') drawWebLines();
     drawBullets(false);
     if (G.bossId === 'ragnaros' && typeof drawRagBoxFx === 'function') drawRagBoxFx();
@@ -31059,6 +32724,7 @@ function drawWin() {
     txt('🔓 해금 — 각성한 화염의 원천 (THE END (3))', cx, by3 + 6.5, 8.6, '#fde7fb', { align: 'center', kfont: true });
   }
   if (typeof drawProfResultPanel === 'function') drawProfResultPanel(cx, 410);   // v11.7 — 획득 XP · 레벨업 · 레전더리 제작권
+  if (typeof v131DrawWinDust === 'function') v131DrawWinDust(cx, 656);   // v13.1 — 보스 격파 보상: 오브 가루 +N
   drawOverBtn('retry', cx, 534, 210, 48, '다시 도전', true);
   drawOverBtn('prof_result', cx - 55, 598, 100, 46, '프로필', false);
   drawOverBtn('title', cx + 55, 598, 100, 46, '타이틀', false);
@@ -40709,6 +42375,18 @@ function drawAbEclipseB(b) {
       ctx.fillRect(-3.4, -3.4, 6.8, 6.8);
       ctx.restore();
     }
+    // v13.0.1 — 하트를 직접 조준하는 파편 1발의 예고선 (charge 동안 하트를 따라온다)
+    {
+      const s = G.soul;
+      if (s) {
+        ctx.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.35 * pul).toFixed(2) + ')';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 7]);
+        ctx.lineDashOffset = -t * 40;
+        ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(s.x, s.y); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
     ctx.restore();
   }
   ctx.restore();
@@ -40731,6 +42409,197 @@ function drawAbFinalStage(box, P) {
   tg.addColorStop(1, 'rgba(143,107,214,0)');
   ctx.fillStyle = tg;
   ctx.fillRect(box.x + 5, box.y + 5, box.w - 10, 105);
+  ctx.restore();
+}
+
+/* =====================================================================
+   v13.1 — 〈심연〉 시작 가이드라인 / 예고선 강화 (한눈에 읽히는 위험 구역)
+   · 예고 중인 모든 공격의 '실제 판정 영역'을 반투명 레드·퍼플로 먼저 칠한다
+   · 레인형 패턴은 위험이 없는 레인을 초록빛 안전 스트립으로 보여 준다
+   · 예고마다 줄어드는 펄스 카운트다운 링으로 발동까지 남은 시간을 직관적으로
+   · 패턴 시작 0.25~2.2초 동안 상단에 한 줄 가이드 배너
+   ===================================================================== */
+const AB_GUIDE_TEXT = {
+  rain: '불꽃비 — 빨간 세로줄을 피해 초록 레인으로!',
+  slash: '참격 — 하얀 점선이 지나가는 선에서 벗어나라!',
+  rings: '고리 — 초록 틈으로 들어가라!',
+  gaze: '응시 — 빨간 레이저 줄 사이로!',
+  pillars: '흑염 기둥 — 빨간 기둥을 피해 초록 레인으로!',
+  fangs: '그림자 송곳니 — 빨간 영역 밖으로!',
+  spiral: '공허의 나선 — 소용돌이 사이를 돌아라!',
+  riftcross: '균열의 십자 — 빨간 십자에서 대각선으로!',
+  eclipse: '소멸의 탄막 — 구체가 터지기 전에 비켜라!',
+  final: '영원한 어둠 — 빨간 예고를 읽고 비켜라!'
+};
+function abGuideArc(cx, cy, rr, frac, col) {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.arc(cx, cy, rr, 0, TAU); ctx.stroke();
+  const a0 = -Math.PI / 2;
+  ctx.strokeStyle = col || '#ff5a7a';
+  ctx.lineWidth = 2.8;
+  ctx.beginPath(); ctx.arc(cx, cy, rr, a0, a0 + TAU * clamp(1 - frac, 0, 1)); ctx.stroke();
+  ctx.restore();
+}
+function drawAbGuideOverlay() {
+  const P = G.pattern, box = G.box;
+  if (!P || !box || G.phase !== 'enemy') return;
+  const t = G.t, bx = box.x, by = box.y, bw = box.w, bh = box.h;
+  const pul = 0.5 + 0.5 * Math.sin(t * 18);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(bx + 5, by + 5, bw - 10, bh - 10); ctx.clip();
+  // ---- 1) 위험 구역 하이라이트 + 펄스 카운트다운
+  for (let i = 0; i < G.bullets.length; i++) {
+    const b = G.bullets[i];
+    if (b.dead) continue;
+    const T = b.type;
+    if (T === 'abflame' && b.state === 'tele') {
+      const k = clamp(b.t / b.warnT, 0, 1);
+      const hw = b.r + 4.5 + 5;
+      ctx.fillStyle = 'rgba(255,52,104,' + (0.07 + 0.10 * pul * (0.5 + 0.5 * k)).toFixed(3) + ')';
+      ctx.fillRect(b.x - hw, by, hw * 2, bh);
+      ctx.save(); ctx.setLineDash([6, 6]); ctx.lineDashOffset = -t * 60;
+      ctx.strokeStyle = 'rgba(255,90,130,' + (0.45 + 0.35 * pul).toFixed(2) + ')'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(b.x - hw, by + 2); ctx.lineTo(b.x - hw, by + bh - 2); ctx.moveTo(b.x + hw, by + 2); ctx.lineTo(b.x + hw, by + bh - 2); ctx.stroke();
+      ctx.restore();
+      abGuideArc(b.x, by + 20, 8.5, k);
+      // 아래 방향 화살표 (꼬리)
+      ctx.fillStyle = 'rgba(255,150,170,' + (0.6 + 0.4 * pul).toFixed(2) + ')';
+      for (let c = 0; c < 2; c++) {
+        const yy = by + 44 + ((t * 110 + c * 34) % 90);
+        ctx.beginPath(); ctx.moveTo(b.x, yy + 6); ctx.lineTo(b.x - 4.5, yy - 2); ctx.lineTo(b.x + 4.5, yy - 2); ctx.closePath(); ctx.fill();
+      }
+    } else if (T === 'abpillar' && b.state === 'tele') {
+      const k = clamp(b.t / b.warnT, 0, 1);
+      const hw = b.w * 0.5 + 4.5 + 4;
+      ctx.fillStyle = 'rgba(255,52,104,' + (0.08 + 0.11 * pul * (0.5 + 0.5 * k)).toFixed(3) + ')';
+      ctx.fillRect(b.x - hw, by, hw * 2, bh);
+      ctx.save(); ctx.setLineDash([6, 6]); ctx.lineDashOffset = t * 60;
+      ctx.strokeStyle = 'rgba(255,90,130,' + (0.45 + 0.35 * pul).toFixed(2) + ')'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(b.x - hw, by + 2); ctx.lineTo(b.x - hw, by + bh - 2); ctx.moveTo(b.x + hw, by + 2); ctx.lineTo(b.x + hw, by + bh - 2); ctx.stroke();
+      ctx.restore();
+      abGuideArc(b.x, by + bh - 20, 8.5, k);
+      // 위 방향 화살표
+      ctx.fillStyle = 'rgba(255,150,170,' + (0.6 + 0.4 * pul).toFixed(2) + ')';
+      for (let c = 0; c < 2; c++) {
+        const yy = by + bh - 44 - ((t * 110 + c * 34) % 90);
+        ctx.beginPath(); ctx.moveTo(b.x, yy - 6); ctx.lineTo(b.x - 4.5, yy + 2); ctx.lineTo(b.x + 4.5, yy + 2); ctx.closePath(); ctx.fill();
+      }
+    } else if (T === 'ablane' && b.state === 'warn') {
+      const k = clamp(b.t / b.warnT, 0, 1);
+      const hw = b.w * 0.5 + 4.5 + 4;
+      ctx.fillStyle = 'rgba(255,52,104,' + (0.07 + 0.09 * pul * (0.5 + 0.5 * k)).toFixed(3) + ')';
+      ctx.fillRect(b.x - hw, by, hw * 2, bh);
+      abGuideArc(b.x, by + 20, 8.5, k);
+    } else if (T === 'abslash' && b.state === 'warn') {
+      const k = clamp(b.t / b.warnT, 0, 1);
+      ctx.save();
+      ctx.lineCap = 'butt';
+      ctx.strokeStyle = 'rgba(255,52,104,' + (0.10 + 0.10 * pul * (0.5 + 0.5 * k)).toFixed(3) + ')';
+      ctx.lineWidth = b.w + 10;
+      ctx.beginPath(); ctx.moveTo(b.ax, b.ay); ctx.lineTo(b.bx, b.by); ctx.stroke();
+      ctx.restore();
+      const mx = (b.ax + b.bx) / 2, my = (b.ay + b.by) / 2;
+      abGuideArc(clamp(mx, bx + 12, bx + bw - 12), clamp(my, by + 12, by + bh - 12), 9.5, k);
+    } else if (T === 'abgaze' && b.state === 'warn') {
+      const k = clamp(b.t / b.warnT, 0, 1);
+      ctx.save();
+      ctx.lineCap = 'butt';
+      ctx.strokeStyle = 'rgba(255,52,104,' + (0.10 + 0.10 * pul * (0.5 + 0.5 * k)).toFixed(3) + ')';
+      ctx.lineWidth = b.w + 10;
+      ctx.beginPath(); ctx.moveTo(b.ox, b.oy); ctx.lineTo(b.tx, b.ty); ctx.stroke();
+      ctx.restore();
+      abGuideArc(b.ox + (b.eye === 'L' ? -10 : 10), clamp(b.ty, by + 14, by + bh - 14), 9.0, k);
+    } else if (T === 'abfang' && b.state === 'tele') {
+      const k = clamp(b.t / b.warnT, 0, 1);
+      const hw = b.half + 4.5 + 4;
+      const y0 = b.side === 'top' ? by : by + bh - (b.len + 4.5);
+      ctx.fillStyle = 'rgba(255,52,104,' + (0.07 + 0.10 * pul * (0.5 + 0.5 * k)).toFixed(3) + ')';
+      ctx.fillRect(b.cx - hw, y0, hw * 2, b.len + 4.5);
+      ctx.save(); ctx.setLineDash([6, 6]); ctx.lineDashOffset = -t * 60;
+      ctx.strokeStyle = 'rgba(255,90,130,' + (0.42 + 0.32 * pul).toFixed(2) + ')'; ctx.lineWidth = 1.5;
+      ctx.strokeRect(b.cx - hw, y0, hw * 2, b.len + 4.5);
+      ctx.restore();
+      abGuideArc(b.cx, b.side === 'top' ? by + 20 : by + bh - 20, 8.5, k);
+    } else if (T === 'abring' && b.state === 'form') {
+      const k = clamp(b.t / b.warnT, 0, 1);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,52,104,' + (0.10 + 0.10 * pul * (0.5 + 0.5 * k)).toFixed(3) + ')';
+      ctx.lineWidth = b.thick + 10;
+      ctx.beginPath(); ctx.arc(b.cx, b.cy, b.r0, 0, TAU); ctx.stroke();
+      // 회전하는 안전 틈을 초록빛으로 강조
+      for (let gI = 0; gI < b.gapN; gI++) {
+        const ga = b.gapRot + (gI / b.gapN) * TAU;
+        ctx.strokeStyle = 'rgba(110,255,170,' + (0.30 + 0.20 * pul).toFixed(2) + ')';
+        ctx.lineWidth = b.thick + 6;
+        ctx.beginPath(); ctx.arc(b.cx, b.cy, b.r0, ga - b.gapHalf, ga + b.gapHalf); ctx.stroke();
+      }
+      ctx.restore();
+      abGuideArc(b.cx, b.cy, 9.5, k);
+    } else if (T === 'abeclipse' && b.state === 'charge') {
+      const k = clamp(b.t / b.warnT, 0, 1);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,52,104,' + (0.28 + 0.30 * pul).toFixed(2) + ')';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 10 + 4 * k, 0, TAU); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,52,104,' + (0.06 + 0.08 * pul).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 10, 0, TAU); ctx.fill();
+      ctx.restore();
+      abGuideArc(b.x, b.y, Math.max(12, b.r + 20), k);
+    }
+  }
+  // ---- 2) 레인형 패턴: 예고가 없는 레인 = 안전 지대 (초록 스트립 + 화살표)
+  if (P.kind === 'rain' || P.kind === 'pillars') {
+    for (let ln = 0; ln < AB_LANES; ln++) {
+      const cx = box.x + box.w * ((ln + 0.5) / AB_LANES);
+      let danger = false, hasTele = false;
+      for (let i = 0; i < G.bullets.length; i++) {
+        const b = G.bullets[i];
+        if (b.dead) continue;
+        if (b.type === 'abflame' && b.state === 'tele') {
+          hasTele = true;
+          if (Math.abs(b.x - cx) < 35.4) { danger = true; break; }
+        } else if (b.type === 'abpillar' && b.state === 'tele') {
+          hasTele = true;
+          if (Math.abs(b.x - cx) < 35.4) { danger = true; break; }
+        }
+      }
+      if (hasTele && !danger) {
+        ctx.fillStyle = 'rgba(110,255,170,' + (0.07 + 0.05 * pul).toFixed(3) + ')';
+        ctx.fillRect(cx - 35.4 + 2, by + 6, 70.8 - 4, bh - 12);
+        ctx.save(); ctx.setLineDash([5, 7]); ctx.lineDashOffset = -t * 40;
+        ctx.strokeStyle = 'rgba(150,255,200,' + (0.35 + 0.25 * pul).toFixed(2) + ')'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(cx - 35.4 + 3, by + 7); ctx.lineTo(cx - 35.4 + 3, by + bh - 7); ctx.moveTo(cx + 35.4 - 3, by + 7); ctx.lineTo(cx + 35.4 - 3, by + bh - 7); ctx.stroke();
+        ctx.restore();
+        // 안전 화살표 (위에서 아래로 흐르는 초록 셰브런)
+        ctx.fillStyle = 'rgba(150,255,200,' + (0.45 + 0.35 * pul).toFixed(2) + ')';
+        for (let c = 0; c < 3; c++) {
+          const yy = by + 26 + ((t * (P.kind === 'rain' ? 90 : -90) + c * 90) % (bh - 50) + (bh - 50)) % (bh - 50);
+          ctx.beginPath(); ctx.moveTo(cx, yy + 6); ctx.lineTo(cx - 6, yy - 3); ctx.lineTo(cx + 6, yy - 3); ctx.closePath(); ctx.fill();
+        }
+      }
+    }
+  }
+  // ---- 3) 패턴 시작 가이드 배너 (0.25~2.2초)
+  if (P.t < 2.2) {
+    const text = AB_GUIDE_TEXT[P.kind] || '';
+    if (text) {
+      const k = Math.min(1, P.t / 0.25) * Math.min(1, Math.max(0, (2.2 - P.t) / 0.5));
+      ctx.save();
+      ctx.globalAlpha = clamp(k, 0, 1);
+      const fs = 8.6;
+      let tw = measure(text, fs, true) + 26;
+      if (tw > bw - 20) tw = bw - 20;
+      const x = bx + bw / 2 - tw / 2, y = by + 8;
+      roundRect(x, y, tw, 20, 10);
+      ctx.fillStyle = 'rgba(8,6,24,0.88)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,225,130,0.85)'; ctx.lineWidth = 1.4; ctx.stroke();
+      txt('◆ ' + text, bx + bw / 2, y + 5.5, fs, '#ffe9a8', { align: 'center', kfont: true });
+      ctx.restore();
+    }
+  }
   ctx.restore();
 }
 
@@ -55729,6 +57598,7 @@ function updateInputEdges(dt) {
 cvs.addEventListener('pointerdown', (e) => {
   if (typeof orbDeckInputFocused === 'function' && orbDeckInputFocused()) return;   // v11.6 — 덱 이름 입력 모달 중 캔버스 입력 차단
   if (typeof profNickInputFocused === 'function' && profNickInputFocused()) return;   // v11.7 — 닉네임 입력 모달 중 캔버스 입력 차단
+  if (typeof v131SearchFocused === 'function' && v131SearchFocused()) return;   // v13.1 — 선택상자 검색 입력 중 캔버스 입력 차단
   e.preventDefault();
   AU.unlock();
   const p = toLocal(e);
@@ -56371,6 +58241,7 @@ resize();
 buildSprites();
 loadImages();
 if (typeof v117Boot === 'function') v117Boot();   // v11.7 — 프로필 로드 + 업데이트 기념 보상(레어↑ 제작권) 1회 지급
+if (typeof v131Boot === 'function') v131Boot();   // v13.1 — 빨간날 오브 선택상자 5개 자동 지급
 G.hoverCard = 0;
 if (document.fonts && document.fonts.load) {
   document.fonts.load('16px Galmuri11').catch(() => { });
@@ -56902,6 +58773,11 @@ window.__ut = {
 if (typeof V117_DEBUG !== 'undefined') {   // v11.7 — 프로필·제작권·승급 검증용 훅
   window.__ut.v117 = V117_DEBUG;
   for (const k in V117_DEBUG) { if (typeof V117_DEBUG[k] === 'function' && !window.__ut[k]) window.__ut[k] = V117_DEBUG[k]; }
+}
+/* v13.1 — 보관함·선택상자·강화/승급 검증용 훅 */
+if (typeof V131_DEBUG !== 'undefined') {
+  window.__ut.v131 = V131_DEBUG;
+  for (const k in V131_DEBUG) { if (typeof V131_DEBUG[k] === 'function' && !window.__ut[k]) window.__ut[k] = V131_DEBUG[k]; }
 }
 if (typeof ORB_DEBUG !== 'undefined') {
   window.__ut.orb = ORB_DEBUG;
