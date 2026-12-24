@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v13.1.3 · 2026-12-24';
+const BUILD_TAG = 'v13.2 · 2026-12-24';
 
 /* ------------------------------------------------------------------
    v6.5 — 난이도: normal(일반) / hardcore(하드코어)
@@ -2171,6 +2171,11 @@ function orbEffectLines(o, lv) {
   }
   if (o.desc && o.active) {
     /* 시그니처 설명이 있는 경우에도 액티브 수치 줄을 덧붙임 */
+  }
+  /* v13.2 — 해금된 3·6·9·12성 고유 능력 이름을 효과 목록에 표시 */
+  if (typeof v132MilestoneLines === 'function') {
+    const ml = v132MilestoneLines(o, lv);
+    for (let i = 0; i < ml.length; i++) out.push('★ ' + ml[i]);
   }
   return out;
 }
@@ -5621,6 +5626,19 @@ function orbOnBattleStart(bossId, practice) {
     starShieldMit: 0, cdProg: 0
   };
   if (O.star) O.starShieldMit = O.star.shieldMit || 0;
+  /* v13.2 — 오브별 고유 능력 합산 상태 */
+  const ST = O.star || {};
+  O.v132 = {
+    lowInvUsed: false, lowShieldUsed: false,
+    thornsLeft: ST.thornsMax || 0, reviveLeft: ST.reviveCount || 0,
+    tsLeft: O.hasTimeShard ? 1 + (ST.reviveExtra || 0) : 0,
+    phoenixLeft: O.hasPhoenix ? 1 + (ST.reviveExtra || 0) : 0,
+    firstCrit: 0, firstAtk: 0
+  };
+  if (O.hasRage) {
+    /* v13.2 — rageAmp는 orbEnhTriggerInfo에서 이미 합산된다 */
+    O.rage.def = rageInfo.def; O.rage.atk = rageInfo.atk; O.rage.spd = rageInfo.spd;
+  }
   for (let s = 0; s < 2; s++) {
     const o = eq[s];
     if (!o) continue;
@@ -5631,14 +5649,22 @@ function orbOnBattleStart(bossId, practice) {
         const mi = orbEnhTriggerInfo(o, lv);
         O.megaDef = mi.defAdd; O.megaMax = mi.charges;
       }
+      let chMax = (o.active.charges || 1) + extra;
+      if (o.active.kind === 'mega_guard') chMax = orbEnhTriggerInfo(o, lv).charges;   /* v13.2 — 고유 능력 사용 횟수 포함 */
       O.btns.push({
         slot: s, orbId: o.id, name: o.active.name, orbName: o.name, rarity: o.rarity,
-        kind: o.active.kind, left: (o.active.charges || 1) + extra, max: (o.active.charges || 1) + extra
+        kind: o.active.kind, left: chMax, max: chMax
       });
     }
     if (o.auto && o.active) O.autoOrbs.push({
       slot: s, orbId: o.id, kind: o.auto, left: (o.active.charges || 1) + extra, max: (o.active.charges || 1) + extra, armed: true
     });
+  }
+  /* v13.2 — 시간 별 6성 등: 전투 시작 모든 오브 사용 횟수 +N */
+  if (ST.extraCharge > 0) {
+    for (const b of O.btns) { b.max += ST.extraCharge; b.left += ST.extraCharge; }
+    for (const ao of O.autoOrbs) { ao.max += ST.extraCharge; ao.left += ST.extraCharge; }
+    if (O.btns.some(b => b.kind === 'mega_guard')) O.megaMax += ST.extraCharge;
   }
   G.orb = O;
   orbQuestEvent('play', { bossId: bossId });
@@ -5653,16 +5679,41 @@ function orbOnBattleStart(bossId, practice) {
     G.player.maxhp = Math.max(1, Math.round(before * (1 + stats.hpMul)));
     G.player.hp = Math.min(G.player.maxhp, G.player.hp + (G.player.maxhp - before));
   }
-  // v13.1 — 승급 1성·10성·12성: 최대 HP 고정치
+  // v13.1 — 승급 1성·10성·12성: 최대 HP 고정치 / v13.2 — 최대 HP %p (대지·수호 12성)
   if (O.star && O.star.hpFlat > 0) {
     G.player.maxhp += O.star.hpFlat;
     G.player.hp = Math.min(G.player.maxhp, G.player.hp + O.star.hpFlat);
   }
+  if (O.star && O.star.hpPct > 0) {
+    const b0 = G.player.maxhp;
+    G.player.maxhp = Math.max(1, Math.round(b0 * (1 + O.star.hpPct)));
+    G.player.hp = Math.min(G.player.maxhp, G.player.hp + (G.player.maxhp - b0));
+  }
   if (stats.startShield > 0) O.shield += stats.startShield;
+  if (O.star && O.star.startShield > 0) O.shield += O.star.startShield;   /* v13.2 — 수호·대지·거울 등 시작 보호막 */
   if (stats.startHeal > 0) {
     const b = G.player.hp;
     G.player.hp = Math.min(G.player.maxhp, G.player.hp + stats.startHeal);
     if (G.player.hp > b) addFx('+' + (G.player.hp - b), G.soul.x, G.soul.y - 30, '#b6ff9e', 1.0);
+  }
+  if (O.star && O.star.startHealPct > 0) {   /* v13.2 — 생명·빛 시작 회복 % */
+    const b = G.player.hp;
+    G.player.hp = Math.min(G.player.maxhp, G.player.hp + Math.max(1, Math.round(G.player.maxhp * O.star.startHealPct)));
+    if (G.player.hp > b) addFx('+' + (G.player.hp - b), G.soul.x, G.soul.y - 34, '#c8ffb8', 1.05);
+  }
+  if (O.star && O.star.startSlowDur > 0) {   /* v13.2 — 냉기·물: 첫 적 턴 감속 */
+    O.slowMul = Math.min(O.slowMul, O.star.startSlowMul);
+    O.slowT = Math.max(O.slowT, O.star.startSlowDur);
+  }
+  if (O.star && O.star.firstStop > 0) {      /* v13.2 — 시간 12성: 첫 적 턴 완전 정지 */
+    O.stopT = Math.max(O.stopT, O.star.firstStop);
+  }
+  if (O.star && O.star.hasteTurns > 0) {     /* v13.2 — 폭풍 9성: 첫 2턴 가속 */
+    O.hastePct = Math.max(O.hastePct, O.star.hastePct);
+    O.hasteTurns = Math.max(O.hasteTurns, O.star.hasteTurns);
+  }
+  if (O.star && (O.star.startStrike > 0 || O.star.siphonDmg > 0)) {   /* v13.2 — 화염·별·검·용 시작 일격 (보스 HP 초기화 뒤 orbUpdateBattle에서 발동) */
+    O.v132.startStrikePending = true;
   }
   if (O.equip.length > 0) O.notice = { text: '파워 오브 ' + O.equip.length + '개 효과 적용 중', t: 0, dur: 2.4 };
 }
@@ -5702,6 +5753,16 @@ function orbOnPlayerTurn() {
       if (any) orbBattleToast('오브 쿨타임 회복! 사용 횟수 +1');
     }
   }
+  /* v13.2 — 매 턴 첫 공격·확정 치명타 준비 · 매 턴 고유 피해(화염·별·빛·용·영혼 등) */
+  if (O.v132) {
+    O.v132.firstAtk = (O.star && O.star.firstAtkPct > 0) ? 1 : 0;
+    O.v132.firstCrit = (O.star && O.star.firstCrit) ? 1 : 0;
+  }
+  if (O.star && O.star.turnStrike > 0 && G.boss && G.boss.maxhp > 0) {
+    const td = O.star.turnStrike;
+    orbStrikeBoss(td);
+    addFx('고유 피해 ' + td, LAY.bossCx + rnd(-10, 10), 226, '#ffd98a', 0.95);
+  }
   /* v11.5.1 — 턴 시작 자동 발동(TRIGGER) 오브 */
   if (typeof orbAutoFire === 'function') orbAutoFire('turn_start');
 }
@@ -5724,16 +5785,30 @@ function orbCritAdd() {
   const star = (O && !O.sealed && O.star && O.star.critAdd) ? O.star.critAdd : 0;   // v13.1 — 승급 7성·12성: 크리티컬 확률
   return ((P && P.critAdd) || 0) + star;
 }
-function orbHealMul() { const P = orbPassive(); return 1 + ((P && P.healMul) || 0); }
-function orbKrRes() { const P = orbPassive(); return (P && P.krRes) || 0; }
+function orbHealMul() {
+  const P = orbPassive();
+  const O = G.orb;
+  const st = (O && !O.sealed && O.star) ? (O.star.healMul || 0) : 0;   // v13.2 — 생명·성배 고유 능력: 아이템 회복량
+  return 1 + ((P && P.healMul) || 0) + st;
+}
+function orbKrRes() {
+  const P = orbPassive();
+  const O = G.orb;
+  const st = (O && !O.sealed && O.star) ? (O.star.krResAdd || 0) : 0;   // v13.2 — 영혼 고유 능력: 카르마 저항
+  return ((P && P.krRes) || 0) + st;
+}
 function orbBurnRes() { const P = orbPassive(); return (P && P.burnRes) || 0; }
 
 /* 공격 데미지 증가 — 패시브 ATK + 격분(+5%) + 공격력 버프 */
 function orbAtk(dmg) {
   const O = G.orb; if (!O || O.sealed) return dmg;
   let m = 1 + (O.passive.atkMul || 0);
-  if (O.star && O.star.atkPct) m *= (1 + O.star.atkPct);   // v13.1 — 승급 2성·10성·12성: 공격력
+  if (O.star && O.star.atkPct) m *= (1 + O.star.atkPct);   // v13.2 — 고유 능력: 공격 데미지
   if (O.rage.active) m *= (1 + (O.rage.atk || 0.05));   // v11.7 — 격분 공격력 (승급 스케일)
+  /* v13.2 — 검 6성: 매 턴 첫 공격 데미지 증가 */
+  if (O.v132 && O.v132.firstAtk > 0 && O.star && O.star.firstAtkPct > 0) { m *= (1 + O.star.firstAtkPct); O.v132.firstAtk = 0; }
+  /* v13.2 — 별·검·공허·성배 9성: 보스 HP 임계 이하일 때 공격 데미지 증가 */
+  if (O.star && O.star.executeThresh > 0 && G.boss && G.boss.maxhp > 0 && (G.boss.hp / G.boss.maxhp) <= O.star.executeThresh) m *= (1 + O.star.executePct);
   if (O.atkBuffTurns > 0) {
     m *= (1 + O.atkBuffPct);
     O.atkBuffTurns--;
@@ -5744,6 +5819,7 @@ function orbAtk(dmg) {
 function orbForceCrit() {
   const O = G.orb; if (!O || O.sealed) return false;
   if (O.critNext > 0) { O.critNext--; return true; }
+  if (O.v132 && O.v132.firstCrit > 0) { O.v132.firstCrit--; return true; }   // v13.2 — 폭풍·행운: 매 턴 첫 공격 확정 치명타
   return false;
 }
 /* 확정 치명타가 남아 있으면 FIGHT 결과에 한 줄 더 */
@@ -5901,14 +5977,15 @@ function orbUseActive(i) {
   const act = (typeof orbEnhActive === 'function') ? orbEnhActive(def, lv) : def.active;
   if (act.kind === 'mega_guard') {
     const info = orbEnhTriggerInfo(def, lv);
-    O.megaMax = info.charges; O.megaDef = info.defAdd;
-    O.megaStacks = Math.min(O.megaMax, O.megaStacks + 1);   // v11.7 — 승급으로 최대 사용 횟수·피해 감소·방어막 스케일
-    O.shield += info.shield;
+    O.megaMax = Math.max(info.charges, O.megaMax || 0); O.megaDef = info.defAdd;   /* v13.2 — 고유 능력(megaExtra·megaDefAdd·megaShieldAdd)은 orbEnhTriggerInfo에 합산됨 */
+    O.megaStacks = Math.min(O.megaMax, O.megaStacks + 1);
+    const shAdd = info.shield;
+    O.shield += shAdd;
     orbPushVfx({
       style: 'megaguard', c1: '#ffd84a', c2: '#4aa8ff', dur: 2.0,
-      title: '메가 가드!', sub: '방어력 +' + Math.round(info.defAdd * 100) + '% (피해 감소) · 방어막 +' + info.shield + '회', sigil: def.sigil, c1o: def.c1
+      title: '메가 가드!', sub: '방어력 +' + Math.round(O.megaDef * 100) + '% (피해 감소) · 방어막 +' + shAdd + '회', sigil: def.sigil, c1o: def.c1
     });
-    addFx('방어 +' + Math.round(info.defAdd * 100) + '%', G.soul.x, G.soul.y - 46, '#ffe58a', 1.05);
+    addFx('방어 +' + Math.round(O.megaDef * 100) + '%', G.soul.x, G.soul.y - 46, '#ffe58a', 1.05);
     G.shake = Math.max(G.shake, 5);
   } else {
     orbExecEffect(act, false);
@@ -5945,6 +6022,8 @@ function orbOnDamage(n, kind) {
   if (O.megaStacks > 0) d *= (1 - (O.megaDef || 0.15) * O.megaStacks);   // 메가 가드: 사용마다 누적 피해 감소 (승급 스케일)
   // v13.1 — 승급 6성·12성: 받는 피해 감소
   if (O.star && O.star.dmgCut > 0) d *= (1 - O.star.dmgCut);
+  // v13.2 — 보스군 추가 피해 감소 (wardGroup)
+  if (O.star && O.star.ward && O.star.ward[grp] > 0) d *= (1 - O.star.ward[grp]);
   // v13.1 — 승급 8성: 전투 시작 보호막 (1회 피격 35% 완화)
   if (O.starShieldMit > 0) {
     O.starShieldMit--;
@@ -5973,45 +6052,75 @@ function orbOnDamage(n, kind) {
     G.invuln = Math.max(G.invuln, 0.4);
     return { blocked: true };
   }
+  /* v13.2 — 반사·불꽃·대지·용 고유 능력: 피격 시 보스에게 반격 피해 (전투당 횟수 제한) */
+  if (O.v132 && O.v132.thornsLeft > 0 && O.star && O.star.thornsDmg > 0) {
+    O.v132.thornsLeft--;
+    orbStrikeBoss(O.star.thornsDmg);
+    addFx('반격 ' + O.star.thornsDmg, G.soul.x + rnd(-8, 8), G.soul.y - 40, '#ffb37a', 0.95);
+  }
   return { dmg: d };
 }
 
-/* 사망 시 — 시간의 조각 / 불사조의 깃털 / 불사조의 잔불 */
+/* 사망 시 — 시간의 조각 / 불사조의 깃털 / 불사조의 잔불 / v13.2 고유 부활 */
 function orbTryRevive() {
   const O = G.orb;
   if (!O || O.sealed) return false;
   if (G.phase !== 'enemy') return false;
-  if (O.hasPhoenix && !O.phoenixUsed) {
+  const ST = O.star || {};
+  const V = O.v132 || (O.v132 = { lowInvUsed: false, lowShieldUsed: false, thornsLeft: 0, reviveLeft: 0, tsLeft: 0, phoenixLeft: 0, firstCrit: 0, firstAtk: 0 });
+  const hpAdd = ST.reviveHpAdd || 0;
+  if (O.hasPhoenix && (V.phoenixLeft | 0) > 0) {
+    V.phoenixLeft--;
     O.phoenixUsed = true;
-    G.player.hp = Math.max(1, Math.round(G.player.maxhp * O.phoenixPct));
+    const pct = Math.min(1, O.phoenixPct + hpAdd);
+    G.player.hp = Math.max(1, Math.round(G.player.maxhp * pct));
     G.soul.dead = false;
     O.skipTurnPending = true;
     G.statsAnim.flash = 1;
-    orbPushVfx({ style: 'phoenix', c1: '#ffd27a', c2: '#ff5a1e', dur: 2.8, title: '불사조의 깃털!', sub: '치명타를 버티고 HP ' + Math.round(O.phoenixPct * 100) + '%로 되살아났다' });
+    orbPushVfx({ style: 'phoenix', c1: '#ffd27a', c2: '#ff5a1e', dur: 2.8, title: '불사조의 깃털!', sub: '치명타를 버티고 HP ' + Math.round(pct * 100) + '%로 되살아났다' });
     G.shake = Math.max(G.shake, 10);
+    if (typeof v132AfterRevive === 'function') v132AfterRevive(O);
     return true;
   }
   if (O.reviveGuardPct > 0 && !O.reviveGuardUsed) {
     O.reviveGuardUsed = true;
-    G.player.hp = Math.max(1, Math.round(G.player.maxhp * O.reviveGuardPct));
+    const pct = Math.min(1, O.reviveGuardPct + hpAdd);
+    G.player.hp = Math.max(1, Math.round(G.player.maxhp * pct));
     G.soul.dead = false;
     O.skipTurnPending = true;
     G.statsAnim.flash = 1;
-    orbPushVfx({ style: 'phoenix', c1: '#ffd27a', c2: '#ff5a1e', dur: 2.4, title: '불사조의 잔불!', sub: '치명타를 버티고 HP ' + Math.round(O.reviveGuardPct * 100) + '%로 회복' });
+    orbPushVfx({ style: 'phoenix', c1: '#ffd27a', c2: '#ff5a1e', dur: 2.4, title: '불사조의 잔불!', sub: '치명타를 버티고 HP ' + Math.round(pct * 100) + '%로 회복' });
+    if (typeof v132AfterRevive === 'function') v132AfterRevive(O);
     return true;
   }
-  if (O.hasTimeShard && !O.timeShardUsed) {
+  if (O.hasTimeShard && (V.tsLeft | 0) > 0) {
+    V.tsLeft--;
     O.timeShardUsed = true;
-    /* v11.7 — 승급 레벨에 따라 부활 HP 대폭 상승 (0강은 기존처럼 체력 1) */
+    /* v11.7 — 승급 레벨에 따라 부활 HP 대폭 상승 (0강은 기존처럼 체력 1) · v13.2 — 고유 능력 보정 */
     const shardLv = (typeof orbEnhLevel === 'function') ? orbEnhLevel('leg_time_shard') : 0;
-    const shardHp = shardLv > 0 ? Math.max(1, Math.round(1 + G.player.maxhp * 0.05 * shardLv)) : 1;
+    const pct = 0.05 * shardLv + hpAdd;
+    const shardHp = pct > 0 ? Math.max(1, Math.round(G.player.maxhp * pct)) : 1;
     G.player.hp = Math.min(G.player.maxhp, shardHp);
     G.soul.dead = false;
     O.skipTurnPending = true;
     G.statsAnim.flash = 1;
     G.flash = Math.max(G.flash, 0.55); G.flashCol = '#ffe9a8';
     G.shake = Math.max(G.shake, 10);
-    orbPushVfx({ style: 'timeshard', c1: '#ffe58a', c2: '#6fd8ff', dur: 3.0, title: '시간의 조각!', sub: shardLv > 0 ? ('이번 턴을 건너뛰고 HP ' + G.player.hp + '로 부활 (최대 HP의 ' + (5 * shardLv) + '%)') : '이번 턴을 건너뛰고 체력 1로 부활', sigil: 'clock' });
+    orbPushVfx({ style: 'timeshard', c1: '#ffe58a', c2: '#6fd8ff', dur: 3.0, title: '시간의 조각!', sub: pct > 0 ? ('이번 턴을 건너뛰고 HP ' + G.player.hp + '로 부활 (최대 HP의 ' + Math.round(pct * 100) + '%)') : '이번 턴을 건너뛰고 체력 1로 부활', sigil: 'clock' });
+    if (typeof v132AfterRevive === 'function') v132AfterRevive(O);
+    return true;
+  }
+  /* v13.2 — 고유 능력 '부활' (불꽃·생명 9·12성 등) */
+  if (ST.reviveCount > 0 && (V.reviveLeft | 0) > 0) {
+    V.reviveLeft--;
+    const pct = Math.min(1, (ST.revivePct || 0.2) + hpAdd);
+    G.player.hp = Math.max(1, Math.round(G.player.maxhp * pct));
+    G.soul.dead = false;
+    O.skipTurnPending = true;
+    G.statsAnim.flash = 1;
+    G.flash = Math.max(G.flash, 0.45); G.flashCol = '#ffe9a8';
+    orbPushVfx({ style: 'timeshard', c1: '#ffe58a', c2: '#b6ff9e', dur: 2.6, title: '고유 능력 · 부활!', sub: '치명타를 버티고 HP ' + Math.round(pct * 100) + '%로 부활' });
+    if (typeof v132AfterRevive === 'function') v132AfterRevive(O);
     return true;
   }
   return false;
@@ -6038,6 +6147,17 @@ function orbUpdateBattle(dt) {
   if (!O.autoStartDone && !G.introLock) {
     O.autoStartDone = true;
     orbAutoFire('battle_start');
+    /* v13.2 — 전투 시작 고유 일격 (보스 HP 초기화가 끝난 뒤 여기서 발동) */
+    if (O.v132 && O.v132.startStrikePending && G.boss && G.boss.maxhp > 0) {
+      O.v132.startStrikePending = false;
+      const sd = ((O.star && O.star.startStrike) || 0) + ((O.star && O.star.siphonDmg) || 0);
+      if (sd > 0) {
+        orbStrikeBoss(sd);
+        addFx('고유 일격 ' + sd, G.soul.x, G.soul.y - 52, '#ffe58a', 1.15);
+        orbPushVfx({ style: 'strike', c1: '#ffe58a', c2: '#ff7a3a', dur: 1.2, title: '고유 능력 발동!', sub: '전투 시작 일격 ' + sd + ' 피해', silent: true });
+        if (O.star.siphonPct > 0) orbHealNow(G.player.maxhp * O.star.siphonPct);
+      }
+    }
     if (G.turn === 0 && G.phase === 'menu') {
       O.firstTurnAutoDone = true;
       orbAutoFire('turn_start');
@@ -6049,6 +6169,23 @@ function orbUpdateBattle(dt) {
   }
   /* 저체력 조건 자동 발동 */
   orbAutoCheckLowHp();
+  /* v13.2 — 고유 능력: HP 35% 이하 1회 무적/회복 · HP 50% 이하 1회 보호막 */
+  if (O.star && O.v132 && G.player.hp > 0 && G.player.maxhp > 0) {
+    const hpr = G.player.hp / G.player.maxhp;
+    if (!O.v132.lowInvUsed && O.star.lowHpInvulnDur > 0 && hpr <= 0.35) {
+      O.v132.lowInvUsed = true;
+      G.invuln = Math.max(G.invuln, O.star.lowHpInvulnDur);
+      if (O.star.lowHpInvulnHeal > 0) orbHealNow(G.player.maxhp * O.star.lowHpInvulnHeal);
+      orbPushVfx({ style: 'shield', c1: '#ffe58a', c2: '#7dffd0', dur: 1.8, title: '고유 능력 발동!', sub: 'HP 35% 이하 — 무적 ' + O.star.lowHpInvulnDur + '초', silent: true });
+      addFx('무적 ' + O.star.lowHpInvulnDur + '초', G.soul.x, G.soul.y - 46, '#ffe9a8', 1.05);
+    }
+    if (!O.v132.lowShieldUsed && O.star.lowHpShield > 0 && hpr <= 0.5) {
+      O.v132.lowShieldUsed = true;
+      O.shield += O.star.lowHpShield;
+      orbShieldBlockFx('#ffe9a8', '#5fd8ff');
+      addFx('보호막 +' + O.star.lowHpShield + '회', G.soul.x, G.soul.y - 44, '#ffe9a8', 1.05);
+    }
+  }
   // 격분: 체력 15% 미만
   if (O.hasRage && !O.rage.active && G.player.hp > 0 && G.player.maxhp > 0 && G.player.hp / G.player.maxhp < 0.15) {
     O.rage.active = true; O.rage.t = 0;
@@ -6981,32 +7118,38 @@ function orbEnhMul(def, lv) {
   const mx = (def && ORB_ENH_MAXMUL[def.rarity]) || 2.2;
   return 1 + (mx - 1) * (lv / ORB_ENH_MAX);
 }
-/* 강화 반영 패시브 수치 (v13.1 — 강화 +N · 승급 별 고유효과도 함께 반영) */
+/* 강화 반영 패시브 수치 (v13.2 — 강화 +N · 승급 별 고유효과 · 오브별 일반 별 상승분 반영) */
 function orbEnhPass(def, lv) {
   const p = (def && def.pass) || {};
   lv = clamp(lv || 0, 0, ORB_ENH_MAX);
   const aux = (typeof orbAuxMul === 'function') ? orbAuxMul(def) : 1;
   const m = orbEnhMul(def, lv) * aux;
-  if (m <= 1.000001) return p;
-  const out = {};
-  if (p.hpMul) out.hpMul = Math.min(2.0, p.hpMul * m);
-  if (p.defMul) out.defMul = Math.min(0.6, p.defMul * m);
-  if (p.atkMul) out.atkMul = Math.min(2.5, p.atkMul * m);
-  if (p.spdMul) out.spdMul = Math.min(0.9, p.spdMul * m);
-  if (p.invulnAdd) out.invulnAdd = Math.min(0.6, p.invulnAdd * m);
-  if (p.regen) out.regen = Math.max(1, Math.round(p.regen * m));
-  if (p.krRes) out.krRes = Math.min(0.75, p.krRes * m);
-  if (p.burnRes) out.burnRes = Math.min(0.8, p.burnRes * m);
-  if (p.critAdd) out.critAdd = Math.min(0.6, p.critAdd * m);
-  if (p.healMul) out.healMul = Math.min(2.0, p.healMul * m);
-  if (p.startShield) out.startShield = Math.max(1, Math.round(p.startShield * m));
-  if (p.firstTurnShield) out.firstTurnShield = p.firstTurnShield;
-  if (p.startHeal) out.startHeal = Math.round(p.startHeal * m);
-  if (p.lowHpDef) out.lowHpDef = Math.min(0.7, p.lowHpDef * m);
-  if (p.vs) {
-    out.vs = {};
-    for (const g in p.vs) out.vs[g] = Math.min(0.6, p.vs[g] * m);
+  const hasGain = (typeof v132PassHasGain === 'function') && v132PassHasGain(def, lv);
+  if (m <= 1.000001 && !hasGain) return p;
+  let out;
+  if (m <= 1.000001) out = Object.assign({}, p);
+  else {
+    out = {};
+    if (p.hpMul) out.hpMul = Math.min(2.0, p.hpMul * m);
+    if (p.defMul) out.defMul = Math.min(0.6, p.defMul * m);
+    if (p.atkMul) out.atkMul = Math.min(2.5, p.atkMul * m);
+    if (p.spdMul) out.spdMul = Math.min(0.9, p.spdMul * m);
+    if (p.invulnAdd) out.invulnAdd = Math.min(0.6, p.invulnAdd * m);
+    if (p.regen) out.regen = Math.max(1, Math.round(p.regen * m));
+    if (p.krRes) out.krRes = Math.min(0.75, p.krRes * m);
+    if (p.burnRes) out.burnRes = Math.min(0.8, p.burnRes * m);
+    if (p.critAdd) out.critAdd = Math.min(0.6, p.critAdd * m);
+    if (p.healMul) out.healMul = Math.min(2.0, p.healMul * m);
+    if (p.startShield) out.startShield = Math.max(1, Math.round(p.startShield * m));
+    if (p.firstTurnShield) out.firstTurnShield = p.firstTurnShield;
+    if (p.startHeal) out.startHeal = Math.round(p.startHeal * m);
+    if (p.lowHpDef) out.lowHpDef = Math.min(0.7, p.lowHpDef * m);
+    if (p.vs) {
+      out.vs = {};
+      for (const g in p.vs) out.vs[g] = Math.min(0.6, p.vs[g] * m);
+    }
   }
+  if (hasGain) out = v132ApplyPassGain(out, def, lv);
   return out;
 }
 /* 강화 반영 액티브 수치 — 원본을 건드리지 않고 새 객체로 (v13.1 — 강화 +N · 승급 별 고유효과 반영) */
@@ -7015,9 +7158,10 @@ function orbEnhEffect(e, def, lv) {
   lv = clamp(lv || 0, 0, ORB_ENH_MAX);
   const aux = (typeof orbAuxMul === 'function') ? orbAuxMul(def) : 1;
   const m = orbEnhMul(def, lv) * aux;
-  if (m <= 1.000001) return e;
-  const out = Object.assign({}, e);
-  switch (e.kind) {
+  const hasGain = (typeof v132ActiveHasGain === 'function') && v132ActiveHasGain(def, lv, e);
+  if (m <= 1.000001 && !hasGain) return e;
+  let out = Object.assign({}, e);
+  if (m > 1.000001) switch (e.kind) {
     case 'slow': out.mul = clamp(1 - (1 - e.mul) * m, 0.12, 0.95); out.dur = Math.min(12, +(e.dur * m).toFixed(2)); break;
     case 'stop': out.dur = Math.min(10, +(e.dur * m).toFixed(2)); break;
     case 'shield': out.hits = Math.min(12, Math.max(1, Math.round(e.hits * m))); break;
@@ -7059,6 +7203,7 @@ function orbEnhEffect(e, def, lv) {
     case 'balance': out.pct = Math.min(1, e.pct * m); out.invuln = +(e.invuln * m).toFixed(2); break;
     default: break;
   }
+  if (hasGain) out = v132ApplyActiveGain(out, e, def, lv);
   return out;
 }
 function orbEnhActive(def, lv) {
@@ -7073,30 +7218,33 @@ function orbEnhActive(def, lv) {
   }
   return out;
 }
-/* 특수 트리거(시간의 조각·격분·불사조·메가 가드) 강화 수치 */
+/* 특수 트리거(시간의 조각·격분·불사조·메가 가드) 강화 수치 (v13.2 — 고유 능력 보정 포함) */
 function orbEnhTriggerInfo(def, lv) {
   lv = clamp(lv || 0, 0, ORB_ENH_MAX);
   const aux = (typeof orbAuxMul === 'function') ? orbAuxMul(def) : 1;
   const m = orbEnhMul(def, lv) * aux;
   const auxS = Math.min(1.6, Math.sqrt(aux));
+  const sb = (typeof orbStarBonus === 'function') ? orbStarBonus(lv, def) : null;
+  const revAdd = (sb && sb.reviveHpAdd) || 0;
   if (def.trigger === 'time_shard') {
-    return { pctOfMax: lv > 0 ? 5 * lv : 0, text: lv > 0 ? ('최대 HP의 ' + (5 * lv) + '%로 부활') : '체력 1로 부활' };
+    const pct = lv > 0 ? 5 * lv + Math.round(revAdd * 100) : 0;
+    return { pctOfMax: pct, text: pct > 0 ? ('최대 HP의 ' + pct + '%로 부활') : '체력 1로 부활' };
   }
   if (def.trigger === 'rage') {
     return {
-      def: Math.min(0.75, (0.10 + 0.025 * lv) * auxS),
-      atk: Math.min(1.5, (0.05 + 0.025 * lv) * auxS),
-      spd: Math.min(1.5, (0.25 + 0.05 * lv) * auxS)
+      def: Math.min(0.75, (0.10 + 0.025 * lv) * auxS + ((sb && sb.rageDef) || 0)),
+      atk: Math.min(1.5, (0.05 + 0.025 * lv) * auxS + ((sb && sb.rageAtk) || 0)),
+      spd: Math.min(1.5, (0.25 + 0.05 * lv) * auxS + ((sb && sb.rageSpd) || 0))
     };
   }
   if (def.trigger === 'phoenix') {
-    return { pct: Math.min(1, (def.triggerPct || 0.35) * m) };
+    return { pct: Math.min(1, (def.triggerPct || 0.35) * m + revAdd) };
   }
   if (def.active && def.active.kind === 'mega_guard') {
     return {
-      charges: (def.active.charges || 3) + Math.floor(lv / 4),
-      defAdd: Math.min(0.5, (0.15 + 0.02 * lv) * auxS),
-      shield: 2 + Math.floor(lv / 3) + Math.floor((aux - 1) * 2)
+      charges: (def.active.charges || 3) + Math.floor(lv / 4) + ((sb && sb.megaExtra) || 0),
+      defAdd: Math.min(0.5, (0.15 + 0.02 * lv) * auxS + ((sb && sb.megaDefAdd) || 0)),
+      shield: 2 + Math.floor(lv / 3) + Math.floor((aux - 1) * 2) + ((sb && sb.megaShieldAdd) || 0)
     };
   }
   return {};
@@ -8378,239 +8526,227 @@ function drawOrbEnhTranscendBadge(cx, cy, r, count, opts) {
    ===================================================================== */
 const ENH_LEGEND_DIM = { 1: [480, 140], 2: [480, 140], 3: [480, 140], 4: [480, 140], 5: [480, 140] };
 const ENH_LEGEND_SRC = {
-  1: 'data:image/webp;base64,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' +
-    'AAAAA==',
+  1: 'data:image/webp;base64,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' +
+    'VuCVZzFP5zkeWt/Lx4+BweKJWY+KDsM1ZNbXFhVZm5s5vlbzxdPRC748xXnn62e8/g3/LyE3uv/Hou/7D/ESZh7wsSRCT/Hd3kw8' +
+    'QzLm56JmOzvuILLHRH0XUdHcKPP/pZYpCz7UvMSZuhEClyUqTH8vDJt3rfzASF/7/BPa1UCGnoVs3J3XUfmesY1BxqrrlUvLScsS' +
+    '56qp5hE9o4+PRSWLLF0wga2DygRBFxKbkUgT/6I7PD5uj+sFMtJDyVSk3zpHFUfVPKfs4ul55vMiFYkL5XWxPRpSCmfgu5qAI78D' +
+    'u7a/8OX4aZXm7TWWTDg3lIkjWWCWfdAad2Jv4xiHMhur81r3Jmx5B2NEihRIW/LSBdCXU+iGaHRSyBjVX6zR1qyT9X9o7NNNsHuo' +
+    '+t3TpTlxQBCRErzGaWmvK93uXy/oV/uIAbbO5BreHCg9Vp99EIKa8FV1PJVdxvfq6CC1tPQLzszeVT3hPE6isUp6sLko8QTLTXnK' +
+    'pzS9VgpknbIN8eeyVDtQHSchhrfA81qJth1US93rxQRzTaqQ5snLTGRyFxjqRxkS0JQjzESUyPg2rGnGiqK7JhvQuIqcAqrxiCYD' +
+    'vZIbfv7MvLN3zJ6GfkY4zhNhpQGjtoJvlfLr6OZO/ZpCmiMKWbGgq4u+N25tlk7Y/gPekWZ4c38dr5ZRHNPNLxJBDJqWTWyp/wWo' +
+    'nuJjtamPtuha9lA/qwHzSUaml0uJR2EecGut0OXb5Ss6ju4RAdjlduDjZon1HE9lQcDuq16kALSChrmsu3Oh4z9qw+rkXGDYUqsR' +
+    'NO5SAmBLssTnL5J0Srt8Ma2nqKtcsYUctLGh3M94O0Uvdv7Hs5L4/urquJAGs/5ck9gB4x8VXw+8KBdqQgek+P1HY9QwZMKTnHTn' +
+    'RVFTUEtQgouWsVAnhMcaAVDw6u9Lwg531hzUg/lD2tIbJIKRoTop7htHKWXDYK2efpq+vY58t8eZMBnAIdtW5QzUGVDRn4bHxek5' +
+    'FlVK/EmBk/cvHY4cIbvli3gcwyGop3KGh3pfrbAwDpAoyKkZqETyzid31saoLLuSrvtrpmmat9DdTTSo6TDdFWwn/6BVg9wVFAWy' +
+    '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',
   2: 'data:image/webp;base64,UklGRnpKAABXRUJQVlA4WAoAAAAQAAAA3wEAiwAAQUxQSBUMAAABBnvYti9yWn0r2ciGuBFcgltbI' +
     'MXdJbgFqeEOORR39zbUcUvo6RXq3qsEd6gXlxB3X5v5/ZGVmd/MLPs7+k1ETAB6oEOa228KrFrnjQPu5VqwbBarQkR9QNdnBHf6e' +
     'RJ0Xnb81ecERJxK0HQyfqyvB8A4OAgnJx2vCW0HhtT+4WLP54KGcd2CppKqpgU698EQ2rlP4kcf9Gnnq1EW41FrumojllP7z46q/' +
@@ -11072,7 +11208,7 @@ function orbAuxMul(def) {
   if (!def || !def.id) return 1;
   const fm = orbForgeMul(orbForgeLevel(def.id));
   const lv = (typeof orbEnhLevel === 'function') ? orbEnhLevel(def.id) : 0;
-  const sb = orbStarBonus(lv);
+  const sb = orbStarBonus(lv, def);
   return fm * (sb ? sb.effectMul : 1);
 }
 function orbCanForge(id) {
@@ -11100,57 +11236,9 @@ function orbForgeUp(id) {
   return { ok: true, level: chk.next, used: chk.cost, dustLeft: orbStore.dust };
 }
 
-/* ---------------------------------------------------------- 2) 승급 (1성~12성) — 매 별 특수 능력 */
-const ORB_STAR_ABILITIES = [
-  { star: 1, name: '생명의 별', text: '최대 HP +5' },
-  { star: 2, name: '공격의 별', text: '공격력(FIGHT) +4%' },
-  { star: 3, name: '신속의 별', text: '오브 발동 쿨타임 -6%' },
-  { star: 4, name: '질주의 별', text: '이동속도 +5%' },
-  { star: 5, name: '초월 각성', text: '오브 고유 효과 ×1.15' },
-  { star: 6, name: '수호의 별', text: '받는 피해 -4%' },
-  { star: 7, name: '필중의 별', text: '크리티컬 확률 +6%' },
-  { star: 8, name: '가호의 별', text: '전투 시작 보호막 (1회 피격 35% 완화)' },
-  { star: 9, name: '재생의 별', text: '매 턴 회복 +2 HP' },
-  { star: 10, name: '전설 공명', text: '최대 HP +10 & 공격력 +8%' },
-  { star: 11, name: '왕별 축복', text: '오브 쿨타임 -10% & 이속 +6%' },
-  { star: 12, name: 'MAX 초월', text: '오브 고유 효과 ×1.30 & 전 능력치 추가 보너스' }
-];
-function orbStarAbility(star) {
-  for (const a of ORB_STAR_ABILITIES) if (a.star === star) return a;
-  return null;
-}
-/* 승급 성(0~12) 하나가 주는 특수 능력 합산 */
-function orbStarBonus(lv) {
-  lv = clamp(Math.floor(Number(lv) || 0), 0, 12);
-  const b = { hpFlat: 0, atkPct: 0, cdCut: 0, spdPct: 0, effectMul: 1, dmgCut: 0, critAdd: 0, shieldMit: 0, regen: 0 };
-  if (lv >= 1) b.hpFlat += 5;
-  if (lv >= 2) b.atkPct += 0.04;
-  if (lv >= 3) b.cdCut += 0.06;
-  if (lv >= 4) b.spdPct += 0.05;
-  if (lv >= 5) b.effectMul *= 1.15;
-  if (lv >= 6) b.dmgCut += 0.04;
-  if (lv >= 7) b.critAdd += 0.06;
-  if (lv >= 8) b.shieldMit += 1;
-  if (lv >= 9) b.regen += 2;
-  if (lv >= 10) { b.hpFlat += 10; b.atkPct += 0.08; }
-  if (lv >= 11) { b.cdCut += 0.10; b.spdPct += 0.06; }
-  if (lv >= 12) { b.effectMul *= 1.30; b.hpFlat += 10; b.atkPct += 0.10; b.spdPct += 0.05; b.dmgCut += 0.05; b.critAdd += 0.06; b.regen += 2; }
-  return b;
-}
-/* 장착 중인 두 오브의 승급 성 능력 합산 */
-function orbEquipStarTotal() {
-  const total = { hpFlat: 0, atkPct: 0, cdCut: 0, spdPct: 0, dmgCut: 0, critAdd: 0, shieldMit: 0, regen: 0 };
-  if (!orbStore || !orbStore.equipped) return total;
-  for (const id of orbStore.equipped) {
-    if (!id) continue;
-    const b = orbStarBonus(orbEnhLevel(id));
-    total.hpFlat += b.hpFlat; total.atkPct += b.atkPct; total.cdCut += b.cdCut; total.spdPct += b.spdPct;
-    total.dmgCut += b.dmgCut; total.critAdd += b.critAdd; total.shieldMit += b.shieldMit; total.regen += b.regen;
-  }
-  total.cdCut = Math.min(0.5, total.cdCut);
-  total.dmgCut = Math.min(0.35, total.dmgCut);
-  return total;
-}
+/* ---------------------------------------------------------- 2) 승급 (1성~12성) — v13.2 오브별 개별 승급
+   기존 공통 별 테이블(★1 HP+5 · ★2 공+4% …)은 폐기하고,
+   150종 각각의 고유 능력·테마로 만든 개별 성 목록(12k-v132-orb-stars.js)을 쓴다. */
 
 /* ---------------------------------------------------------- 3) 빨간날 + 오브 선택상자 + 오브 가루 */
 const ORB_DUST_WELCOME = 300;
@@ -12126,7 +12214,7 @@ function drawOrbDetailModalV131(id) {
   // 강화 박스 / 승급 박스 높이
   const forgeH = 72;
   const starH = 44;          // 제목 + 별줄 + 진행바
-  const abiRows = 6, abiH = abiRows * 14.5 + 16;
+  const abiH = (typeof V132_STAR_LIST_H === 'number') ? V132_STAR_LIST_H : (6 * 14.5 + 16);   // v13.2 — 오브별 1~12성 목록
   const promoteH = starH + abiH + 8;
   const FOOT = 92;
   const phNeed = HEAD + effH + forgeH + 8 + promoteH + 10 + FOOT + 8;
@@ -12248,7 +12336,7 @@ function drawOrbDetailModalV131(id) {
   ctx.strokeStyle = lv >= 12 ? 'rgba(255,150,235,0.72)' : 'rgba(255,225,130,0.32)'; ctx.lineWidth = 1.3; ctx.stroke();
   txt('승급', px + 20, pY + 7, 9.6, '#ffe58a', { kfont: true });
   txt(lv + '성 / 12성', px + 50, pY + 6.5, 10.2, lv >= 12 ? '#ff9fe0' : '#ffe58a', { kfont: true });
-  txt('특수 능력 ' + lv + ' / 12 활성', px + 124, pY + 8, 7.4, 'rgba(255,255,255,0.6)', { kfont: true });
+  txt('오브 고유 승급 · ★3·6·9·12성 고유 능력', px + 124, pY + 8, 7.2, 'rgba(255,235,170,0.78)', { kfont: true });
   if (typeof drawOrbEnhRow === 'function') drawOrbEnhRow(px + 18, pY + 30.5, 4.8, lv, { big: true, align: 'left', maxW: 150, maxH: 28, fs: 7.6, pill: 'side', pillGap: 4 });
   // 진행 바
   const pbX = px + 20, pbY = pY + 39, pbW = pw - 20 - 20 - 96, pbH = 7;
@@ -12293,22 +12381,23 @@ function drawOrbDetailModalV131(id) {
     txt(lab, ubX + ubW / 2, ubY + 5, 9.0, lv >= 12 ? '#ff9fe0' : 'rgba(255,255,255,0.45)', { align: 'center', kfont: true });
     if (owned && lv < 12) txt('필요 ×' + (need + 1), ubX + ubW / 2, ubY + 17, 7.0, 'rgba(255,255,255,0.35)', { align: 'center', kfont: true });
   }
-  // 1성~12성 특수 능력 리스트 (2열 × 6줄 · 달성=밝게 / 미달성=반투명)
-  const aY0 = pY + starH + 4;
-  const colW = (pw - 20 - 20 - 8) / 2;
-  for (let i = 0; i < ORB_STAR_ABILITIES.length; i++) {
-    const A = ORB_STAR_ABILITIES[i];
-    const got = lv >= A.star;
-    const col = i < 6 ? 0 : 1, row = i % 6;
-    const ax = px + 20 + col * (colW + 8), ay = aY0 + row * 14.5;
-    ctx.save();
-    ctx.globalAlpha = got ? 1 : 0.36;
-    txt('★' + A.star, ax, ay, 7.2, got ? '#ffe27a' : 'rgba(255,255,255,0.7)', { kfont: true });
-    let ts = 7.0;
-    const tw = colW - 22;
-    if (measure(A.text, ts, true) > tw) ts = Math.max(5.4, ts * tw / measure(A.text, ts, true));
-    txt(A.text, ax + 20, ay + 0.2, ts, got ? '#ffe9b0' : 'rgba(255,255,255,0.85)', { kfont: true });
-    ctx.restore();
+  // 1성~12성 오브 고유 승급 목록 (v13.2 — 2열 × 6줄 · 3·6·9·12성 고유 능력은 금빛 왕관 카드로 강조)
+  const aY0 = pY + starH + 3;
+  if (typeof v132DrawStarList === 'function') v132DrawStarList(px + 20, pw - 20, px + 20, aY0, def, lv);
+  else {
+    const colW = (pw - 40 - 8) / 2;
+    for (let i = 0; i < 12; i++) {
+      const A = orbStarEntry(def, i + 1); if (!A) continue;
+      const got = lv >= A.star;
+      const col = i < 6 ? 0 : 1, row = i % 6;
+      const ax = px + 20 + col * (colW + 8), ay = aY0 + row * 14.5;
+      ctx.save(); ctx.globalAlpha = got ? 1 : 0.36;
+      txt('★' + A.star, ax, ay, 7.2, got ? '#ffe27a' : 'rgba(255,255,255,0.7)', { kfont: true });
+      let ts = 7.0; const tw = colW - 22;
+      if (measure(A.text, ts, true) > tw) ts = Math.max(5.4, ts * tw / measure(A.text, ts, true));
+      txt(A.text, ax + 20, ay + 0.2, ts, got ? '#ffe9b0' : 'rgba(255,255,255,0.85)', { kfont: true });
+      ctx.restore();
+    }
   }
 
   // ---- 하단 버튼 (장착 2종 + 닫기)
@@ -12490,8 +12579,8 @@ const V131_DEBUG = {
     const chk = orbCanForge(id); const lv = orbForgeLevel(id);
     return { id, level: lv, max: ORB_FORGE_MAX, cost: chk.cost, dust: orbStore.dust || 0, ok: chk.ok, reason: chk.reason || null, mul: orbForgeMul(lv), pass: orbEnhPass(ORB_BY_ID[id], orbEnhLevel(id)) };
   },
-  starBonus(lv) { return orbStarBonus(lv); },
-  starAbilities() { return ORB_STAR_ABILITIES.map(a => ({ star: a.star, name: a.name, text: a.text })); },
+  starBonus(lv, id) { if (id && ORB_BY_ID[id]) return orbStarBonus(lv, ORB_BY_ID[id]); return null; },
+  starAbilities(id) { if (!id || !ORB_BY_ID[id]) return []; const p = orbStarPlan(ORB_BY_ID[id]); return p ? p.stars.slice(1).map(E => ({ star: E.star, milestone: !!E.milestone, name: E.name, text: E.text })) : []; },
   invOpen(v) { const stt = v131State(); stt.invOpen = v != null ? !!v : !stt.invOpen; stt.invCat = 'all'; return stt.invOpen; },
   invCat(c) { const stt = v131State(); stt.invCat = c || 'all'; return stt.invCat; },
   invSel(k) { const stt = v131State(); if (k != null) stt.invSel = k; return stt.invSel; },
@@ -12730,10 +12819,10 @@ function v1311StartPromoteVfx(id, fromLv, toLv) {
   fromLv = clamp(Math.floor(Number(fromLv) || 0), 0, 12);
   toLv = clamp(Math.floor(Number(toLv) || 0), 1, 12);
   const tier = v1311TierOf(toLv);
-  const abil = (typeof orbStarAbility === 'function') ? orbStarAbility(toLv) : null;
+  const abil = (typeof orbStarAbility === 'function') ? orbStarAbility(def, toLv) : null;
   const V = {
     active: true, id, name: def.name, rarity: def.rarity, fromLv, toLv, tier,
-    ability: abil ? { star: abil.star, name: abil.name, text: abil.text } : null,
+    ability: abil ? { star: abil.star, name: abil.name, text: abil.text, milestone: !!abil.milestone } : null,
     t: 0, slamT: 0.72, dur: 2.4, closeReadyAt: 0.6,
     seed: ((toLv * 7919 + id.length * 131 + fromLv * 17 + (def.index || 0) * 37) >>> 0) || 1,
     parts: []
@@ -13091,54 +13180,74 @@ function v1311DrawPromoteVfx() {
   if (kb > 0) {
     const bw = Math.min(W - 28, 368), bx = (W - bw) / 2;
     const bh = 108, by = 482 - (1 - kb) * 26;
+    const isMs = !!(V.ability && V.ability.milestone);   /* v13.2 — 3·6·9·12성 고유 능력 해금 */
+    const BNR = isMs ? ['#fff6c8', '#ffd84a', '#ff9a1e'] : P.banner;
+    const INK = isMs ? '#3a2200' : P.ink;
+    const GLOW2 = isMs ? '255,214,80' : P.glow;
     ctx.save();
     ctx.globalAlpha = kb;
     // 카드 몸체 + 글로우
     ctx.save();
-    ctx.shadowColor = 'rgba(' + P.glow + ',0.85)';
-    ctx.shadowBlur = 16 + 7 * Math.sin(t * 6);
+    ctx.shadowColor = 'rgba(' + GLOW2 + ',' + (isMs ? '0.95' : '0.85') + ')';
+    ctx.shadowBlur = (isMs ? 20 : 16) + 7 * Math.sin(t * 6);
     roundRect(bx, by, bw, bh, 16);
     const bg = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
-    bg.addColorStop(0, 'rgba(18,14,30,0.95)');
-    bg.addColorStop(0.5, 'rgba(30,22,52,0.95)');
-    bg.addColorStop(1, 'rgba(12,12,26,0.95)');
+    if (isMs) {
+      bg.addColorStop(0, 'rgba(44,26,6,0.96)');
+      bg.addColorStop(0.5, 'rgba(62,34,4,0.96)');
+      bg.addColorStop(1, 'rgba(28,16,4,0.96)');
+    } else {
+      bg.addColorStop(0, 'rgba(18,14,30,0.95)');
+      bg.addColorStop(0.5, 'rgba(30,22,52,0.95)');
+      bg.addColorStop(1, 'rgba(12,12,26,0.95)');
+    }
     ctx.fillStyle = bg; ctx.fill();
     ctx.restore();
-    // 티어 그라데이션 테두리
+    // 카드 테두리 (고유 능력은 금빛 이중 테두리)
     ctx.save();
     roundRect(bx, by, bw, bh, 16);
     const bgr = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
-    bgr.addColorStop(0, P.banner[0]);
-    bgr.addColorStop(0.5, P.banner[1 % P.banner.length]);
-    bgr.addColorStop(1, P.banner[P.banner.length - 1]);
-    ctx.strokeStyle = bgr; ctx.lineWidth = 2.4; ctx.stroke();
+    bgr.addColorStop(0, BNR[0]);
+    bgr.addColorStop(0.5, BNR[1 % BNR.length]);
+    bgr.addColorStop(1, BNR[BNR.length - 1]);
+    ctx.strokeStyle = bgr; ctx.lineWidth = isMs ? 3.0 : 2.4; ctx.stroke();
+    if (isMs) {
+      roundRect(bx + 4, by + 4, bw - 8, bh - 8, 13);
+      ctx.strokeStyle = 'rgba(255,236,160,0.55)'; ctx.lineWidth = 1.2; ctx.stroke();
+    }
     ctx.restore();
-    // 카드 위로 걸치는 헤더 pill
-    const headTxt = V.toLv + '성 특수 능력 해금!';
-    let hfs = 9.8;
-    if (measure(headTxt, hfs, true) > bw - 40) hfs = Math.max(7.6, hfs * (bw - 40) / measure(headTxt, hfs, true));
+    // 카드 위로 걸치는 헤더 pill — 고유 능력은 [고유 능력 해금!] + 왕관 태그
+    const headTxt = isMs ? '[고유 능력 해금!]' : (V.toLv + '성 승급 완료!');
+    let hfs = isMs ? 10.6 : 9.8;
+    const hPad = isMs ? 48 : 30;
+    if (measure(headTxt, hfs, true) > bw - hPad - 8) hfs = Math.max(7.6, hfs * (bw - hPad - 8) / measure(headTxt, hfs, true));
     const htw = measure(headTxt, hfs, true);
-    const hpw = htw + 30, hph = 24, hpx = (W - hpw) / 2, hpy = by - hph / 2 + 1;
+    const hpw = htw + hPad, hph = isMs ? 26 : 24, hpx = (W - hpw) / 2, hpy = by - hph / 2 + 1;
     ctx.save();
+    if (isMs) { ctx.shadowColor = 'rgba(255,214,80,0.9)'; ctx.shadowBlur = 12 + 5 * Math.sin(t * 7); }
     roundRect(hpx, hpy, hpw, hph, hph / 2);
     const hg = ctx.createLinearGradient(hpx, hpy, hpx + hpw, hpy + hph);
-    hg.addColorStop(0, P.banner[0]);
-    hg.addColorStop(0.5, P.banner[1 % P.banner.length]);
-    hg.addColorStop(1, P.banner[P.banner.length - 1]);
+    hg.addColorStop(0, BNR[0]);
+    hg.addColorStop(0.5, BNR[1 % BNR.length]);
+    hg.addColorStop(1, BNR[BNR.length - 1]);
     ctx.fillStyle = hg; ctx.fill();
-    ctx.strokeStyle = '#fffdf0'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.strokeStyle = '#fffdf0'; ctx.lineWidth = isMs ? 1.9 : 1.5; ctx.stroke();
     ctx.restore();
-    txt(headTxt, W / 2, hpy + 5.8, hfs, P.ink, { align: 'center', kfont: true });
+    if (isMs && typeof v132DrawCrown === 'function') {
+      v132DrawCrown(hpx + 14, hpy + hph / 2 + 0.5, 5.6, '#7a3c00');
+      v132DrawCrown(hpx + hpw - 14, hpy + hph / 2 + 0.5, 5.6, '#7a3c00');
+    }
+    txt(headTxt, W / 2, hpy + (isMs ? 6.6 : 5.8), hfs, INK, { align: 'center', kfont: true });
     // 능력 이름 + 설명
     if (V.ability) {
       const bigTxt = '★' + V.ability.star + ' [' + V.ability.name + ']';
-      let bfs = 16;
+      let bfs = 16.4;
       if (measure(bigTxt, bfs, true) > bw - 28) bfs = Math.max(10, bfs * (bw - 28) / measure(bigTxt, bfs, true));
-      txt(bigTxt, W / 2, by + 27, bfs, P.banner[0], { align: 'center', kfont: true });
+      txt(bigTxt, W / 2, by + 29, bfs, isMs ? '#ffe27a' : BNR[0], { align: 'center', kfont: true });
       const descTxt = V.ability.text + ' 해금!';
       const dlines = wrapText(descTxt, bw - 34, 11.4, true);
       for (let i = 0; i < Math.min(2, dlines.length); i++) {
-        txt(dlines[i], W / 2, by + 56 + i * 17, 11.4, '#ffffff', { align: 'center', kfont: true });
+        txt(dlines[i], W / 2, by + 58 + i * 17, 11.4, '#ffffff', { align: 'center', kfont: true });
       }
     } else {
       txt(V.toLv + '성 달성!', W / 2, by + 44, 16, '#ffffff', { align: 'center', kfont: true });
@@ -13146,7 +13255,7 @@ function v1311DrawPromoteVfx() {
     // 모서리 반짝이
     const tsec = t * 7;
     v1311Spark4(bx + 14, by + 14, 3.6, '#ffffff', 0.55 + 0.45 * Math.sin(tsec), 0.2);
-    v1311Spark4(bx + bw - 15, by + 16, 3.0, P.banner[0], 0.55 + 0.45 * Math.sin(tsec + 1.6), 0.5);
+    v1311Spark4(bx + bw - 15, by + 16, 3.0, BNR[0], 0.55 + 0.45 * Math.sin(tsec + 1.6), 0.5);
     v1311Spark4(bx + bw - 24, by + bh - 15, 2.8, '#ffffff', 0.55 + 0.45 * Math.sin(tsec + 3.1), 0.1);
     ctx.restore();
   }
@@ -13220,6 +13329,1089 @@ const V1311_DEBUG = {
   setVfxTime(t) { const V = G.promoteVfx; if (!V) return null; V.t = Math.max(0, Number(t) || 0); return V.t; },
   closeVfx(force) { return v1311ClosePromoteVfx(!!force); },
   promote(id) { return v1311PromoteTap(id); }
+};
+
+/* =====================================================================
+   v13.2 — 오브 개별 승급(1~12성) + 3·6·9·12성 고유 능력
+   · 기존 공통 별 테이블(★1 HP+5 · ★2 공+4% …) 폐기
+   · 150종 각각의 고유 효과(패시브·액티브·트리거·테마)를 분석해
+     1~12성 승급 효과를 오브별로 따로 생성한다.
+     - 일반 별(1·2·4·5·7·8·10·11성): 그 오브 본연의 능력치(패시브 수치 ·
+       액티브 수치 · 트리거 수치)가 오르고, 문구도 그 수치로 만들어진다.
+     - 고유 별(3·6·9·12성): 이름·테마에 맞는 고유 스킬명 + 실제 전투에서
+       발동하는 메커닉(피해·보호막·반사·부활·정화·감속 등) + 오브 효과 배율.
+   ===================================================================== */
+
+/* ---------------------------------------------------------- 0) 공통 상수 */
+const V132_REG_STARS = [1, 2, 4, 5, 7, 8, 10, 11];
+const V132_MS_STARS = [3, 6, 9, 12];
+const V132_REG_NOUN = { 1: '씨앗', 2: '단련', 4: '연마', 5: '승화', 7: '각성', 8: '가호', 10: '공명', 11: '초월' };
+const V132_RAR_POW = { common: 0.9, rare: 1.25, epic: 1.7, legendary: 2.3 };
+const V132_STAR_F = { 3: 0.5, 6: 0.8, 9: 1.15, 12: 1.6 };
+const V132_EFFECT_MUL = { 3: 1.04, 6: 1.07, 9: 1.10, 12: 1.15 };
+const V132_RAR_K = { common: 1.15, rare: 1.0, epic: 0.92, legendary: 0.85 };
+
+function v132PctStr(v) { return (Math.round(v * 1000) / 10) + '%'; }
+function v132R0(x, mn) { return Math.max(mn == null ? 1 : mn, Math.round(x)); }
+function v132PC(x, mn, mx) { return Math.min(mx == null ? 0.95 : mx, Math.max(mn == null ? 0.001 : mn, Math.round(x * 1000) / 1000)); }
+function v132SC(x, mn, mx) { return Math.min(mx == null ? 10 : mx, Math.max(mn == null ? 0.05 : mn, Math.round(x * 100) / 100)); }
+function v132Round(v, mode) {
+  if (mode === 'sec' || mode === 'x' || mode === 'reduce') return Math.round(v * 100) / 100;
+  if (mode === 'pct') return Math.round(v * 1000) / 1000;
+  return Math.round(v);
+}
+
+/* ---------------------------------------------------------- 1) 오브 테마 (150종 전부 명시) */
+const V132_THEME_MAP = {
+  'com_pebble': 'earth', 'com_dust': 'earth', 'com_grassleaf': 'life', 'com_dew': 'water', 'com_candle': 'flame',
+  'com_gravel': 'earth', 'com_dandelion': 'storm', 'com_shell': 'earth', 'com_treeleaf': 'life', 'com_stone': 'earth',
+  'com_chestnut': 'blade', 'com_acorn': 'life', 'com_pinecone': 'earth', 'com_mushroom': 'life', 'com_clover': 'life',
+  'com_ash': 'flame', 'com_mist': 'storm', 'com_waterdrop': 'water', 'com_sand': 'earth', 'com_feather': 'storm',
+  'com_seashell': 'water', 'com_coral': 'water', 'com_glass': 'luck', 'com_compass': 'luck', 'com_lantern': 'life',
+  'com_raindrop': 'water', 'com_mud': 'earth', 'com_soot': 'flame', 'com_thorn': 'blade', 'com_echo': 'luck',
+  'com_magnet': 'luck', 'com_paperboat': 'water', 'com_smoke': 'storm', 'com_wax': 'flame', 'com_charcoal': 'flame',
+  'com_yarn': 'luck', 'com_pineneedle': 'life', 'com_tealeaf': 'life', 'com_inkstone': 'light', 'com_moonbeam': 'star',
+  'com_sunbeam': 'star', 'com_sunset': 'star', 'com_firefly': 'luck', 'com_seed': 'life', 'com_cloud': 'storm',
+  'com_pinwheel': 'storm', 'com_scale': 'dragon', 'com_chime': 'storm', 'com_lucky': 'luck', 'com_guardcharm': 'guard',
+  'rar_bluemoss': 'life', 'rar_stardust': 'star', 'rar_frost': 'frost', 'rar_lightning': 'storm', 'rar_blaze': 'flame',
+  'rar_wind': 'storm', 'rar_earth': 'earth', 'rar_water': 'water', 'rar_shadow': 'void', 'rar_light': 'light',
+  'rar_iron': 'earth', 'rar_crystal': 'earth', 'rar_ember': 'flame', 'rar_iceflower': 'frost', 'rar_storm': 'storm',
+  'rar_moon': 'star', 'rar_sun': 'flame', 'rar_wood': 'life', 'rar_fang': 'blade', 'rar_plate': 'earth',
+  'rar_silver': 'light', 'rar_gold': 'light', 'rar_rune': 'light', 'rar_chaos': 'void', 'rar_dragonscale': 'dragon',
+  'rar_nebula': 'star', 'rar_ward': 'guard', 'rar_regen': 'life', 'rar_crit': 'blade', 'rar_fortune': 'star',
+  'ep_hourglass': 'time', 'ep_aegis': 'guard', 'ep_water': 'water', 'ep_spring': 'life', 'ep_armor': 'earth',
+  'ep_banner': 'blade', 'ep_flame': 'flame', 'ep_step': 'void', 'ep_spear': 'blade', 'ep_branch': 'life',
+  'ep_eye': 'blade', 'ep_mirror': 'mirror', 'ep_earth': 'earth', 'ep_boots': 'storm', 'ep_chalice': 'chalice',
+  'ep_heart': 'blade', 'ep_chain': 'time', 'ep_ember': 'flame', 'ep_scale': 'light', 'ep_bell': 'star',
+  'leg_time_shard': 'time', 'leg_rage': 'blade', 'leg_mega_guard': 'guard', 'leg_chrono': 'time', 'leg_phoenix': 'flame',
+  'leg_dragonheart': 'flame', 'leg_voidmirror': 'mirror', 'leg_zero': 'frost', 'leg_sunchalice': 'chalice', 'leg_starjudge': 'star',
+  'leg_thunder': 'storm', 'leg_goldshield': 'guard', 'leg_soulbond': 'soul', 'leg_abysseye': 'void', 'leg_skywing': 'storm',
+  'leg_comet': 'star', 'leg_nebula': 'star', 'leg_glacier': 'frost', 'leg_stormeye': 'storm', 'leg_earthheart': 'earth',
+  'leg_flamecrown': 'flame', 'leg_moonveil': 'star', 'leg_bloodchalice': 'chalice', 'leg_dragonscale': 'dragon', 'leg_crystalheart': 'frost',
+  'leg_meteor': 'star', 'leg_sandglass': 'time', 'leg_ghostcape': 'void', 'leg_holysword': 'blade', 'leg_lifetree': 'life',
+  'leg_firstflame': 'flame', 'leg_stardrop': 'star', 'leg_fatewire': 'luck', 'leg_dawnbell': 'star', 'leg_duskmirror': 'mirror',
+  'leg_royalseal': 'guard', 'leg_valormark': 'blade', 'leg_guardianoath': 'guard', 'leg_blastcore': 'flame', 'leg_frostcrown': 'frost',
+  'leg_darkchalice': 'chalice', 'leg_lightsword': 'light', 'leg_windseal': 'storm', 'leg_steelheart': 'earth', 'leg_starcluster': 'star',
+  'leg_eternalclock': 'time', 'leg_finalseal': 'void', 'leg_genesislight': 'star', 'leg_sunheart': 'star', 'leg_moonchalice': 'chalice'
+};
+function v132ThemeOf(def) { return (def && V132_THEME_MAP[def.id]) || 'light'; }
+/* 오브 고유 수치에서 뽑는 개성 계수 — 같은 테마·등급이라도 오브마다 수치가 다르게 */
+function v132OwnPower(def) {
+  const p = (def && def.pass) || {};
+  const a = def && def.active;
+  let s = 0;
+  if (p.hpMul) s += p.hpMul * 8;
+  if (p.defMul) s += p.defMul * 8;
+  if (p.atkMul) s += p.atkMul * 8;
+  if (p.spdMul) s += p.spdMul * 8;
+  if (p.critAdd) s += p.critAdd * 10;
+  if (p.invulnAdd) s += p.invulnAdd * 10;
+  if (p.healMul) s += p.healMul * 5;
+  if (p.burnRes) s += p.burnRes * 3;
+  if (p.krRes) s += p.krRes * 4;
+  if (p.regen) s += p.regen * 0.2;
+  if (p.startHeal) s += p.startHeal * 0.1;
+  if (p.lowHpDef) s += p.lowHpDef * 5;
+  if (p.vs) for (const g in p.vs) s += p.vs[g] * 5;
+  if (p.startShield || p.firstTurnShield) s += 0.15;
+  if (a) s += 0.22;
+  if ((def && def.trigger) || (a && a.kind === 'mega_guard')) s += 0.3;
+  const j = 1 + ((((def && def.index) || 0) % 11) - 5) * 0.03;
+  const base = Math.min(1.6, 0.72 + s * 0.42);
+  return Math.round(base * j * 1000) / 1000;
+}
+function v132CoreWord(def) {
+  const t = String((def && def.name) || '').trim().split(/\s+/);
+  let w = t[t.length - 1] || (def && def.name) || '';
+  return w.replace(/의$/, '');
+}
+
+/* ---------------------------------------------------------- 2) 테마별 고유 능력 레시피 */
+/* c = { def, star, rar, P, act, p } — P = 등급 계수 × 별 계수 */
+const V132_RECIPES = {
+  /* 불 — 화염 폭발 · 불꽃 반사 · 불사의 부활 · 매 턴 불길 */
+  flame: {
+    nouns: { 3: ['각성', '불티', '점화', '타오름'], 6: ['갑주', '불길', '작열', '화주'], 9: ['불사조', '잔불', '불멸', '홍염'], 12: ['영원', '천화', '태양', '불세례'] },
+    ms: {
+      3: c => { const dmg = v132R0(20 * c.P, 3); return { ops: [{ type: 'startStrike', dmg }], text: '전투 시작 시 불길 폭발 — 보스에게 ' + dmg + ' 피해' }; },
+      6: c => { const dmg = v132R0(12 * c.P, 2); return { ops: [{ type: 'thorns', dmg, max: 3 }], text: '피격 시 불꽃 반사 — 보스에게 ' + dmg + ' 피해 (전투당 3회)' }; },
+      9: c => { const pct = v132PC(0.10 + 0.05 * c.P, 0.08, 0.5); return { ops: [{ type: 'revive', pct, count: 1 }], text: '전투당 1회 치명타를 버티고 HP ' + v132PctStr(pct) + '로 부활' }; },
+      12: c => { const dmg = v132R0(10 * c.P, 2); const pct = v132PC(0.05 * c.P, 0.005, 0.2); return { ops: [{ type: 'turnStrike', dmg }, { type: 'atkPct', pct }], text: '매 턴 불길 — 보스에게 ' + dmg + ' 피해 · 공격 데미지 +' + v132PctStr(pct) }; }
+    }
+  },
+  /* 냉기 — 첫 턴 감속 · 서리 갑옷 · 얼음 방패 · 탄환 정화 */
+  frost: {
+    nouns: { 3: ['서리', '한기', '빙결', '눈보라'], 6: ['빙갑', '서릿결', '냉기', '빙벽'], 9: ['절대영도', '빙하', '동결', '서리폭풍'], 12: ['영원한 겨울', '설원', '빙궁', '극한'] },
+    ms: {
+      3: c => { const mul = v132SC(0.82 - 0.09 * c.P, 0.5, 0.85); const dur = v132R0(2.5 + 1.5 * c.P, 2); return { ops: [{ type: 'startSlow', mul, dur }], text: '첫 적 턴 ' + dur + '초 동안 패턴 속도 ×' + mul.toFixed(2) }; },
+      6: c => { const pct = v132PC(0.025 * c.P, 0.003, 0.1); return { ops: [{ type: 'dmgCut', pct }], text: '서리 갑옷 — 받는 피해 -' + v132PctStr(pct) }; },
+      9: c => { const hits = Math.min(4, v132R0(1.2 * c.P, 1)); return { ops: [{ type: 'startShield', hits }], text: '전투 시작 얼음 방패 — 피격 ' + hits + '회 무효' }; },
+      12: c => { const n = Math.min(3, v132R0(1.3 * c.P, 1)); return { ops: [{ type: 'purifyTurn', count: n }], text: '적 턴마다 얼음 파편이 탄환 ' + n + '발 자동 정화' }; }
+    }
+  },
+  /* 폭풍 — 돌풍 · 벼락 · 첫 2턴 가속 · 매 턴 첫 공격 확정 치명타 */
+  storm: {
+    nouns: { 3: ['돌풍', '번개', '천둥', '질풍'], 6: ['폭풍', '번갯불', '돌개바람', '우레'], 9: ['뇌전', '태풍', '폭풍우', '천둥폭풍'], 12: ['폭풍의 눈', '뇌왕', '천공', '폭풍우'] },
+    ms: {
+      3: c => { const pct = v132PC(0.06 * c.P, 0.005, 0.25); return { ops: [{ type: 'spdPct', pct }], text: '돌풍 — 이동 속도 +' + v132PctStr(pct) }; },
+      6: c => { const pct = v132PC(0.035 * c.P, 0.004, 0.2); return { ops: [{ type: 'critAdd', pct }], text: '벼락 맞히기 — 치명타 확률 +' + v132PctStr(pct) }; },
+      9: c => { const pct = v132PC(0.25 * c.P, 0.03, 0.7); return { ops: [{ type: 'hasteFirst', pct, turns: 2 }], text: '전투 첫 2턴 이동 속도 +' + v132PctStr(pct) }; },
+      12: c => { const pct = v132PC(0.04 * c.P, 0.005, 0.2); return { ops: [{ type: 'firstCrit' }, { type: 'atkPct', pct }], text: '매 턴 첫 공격 확정 치명타 · 공격 데미지 +' + v132PctStr(pct) }; }
+    }
+  },
+  /* 시간 — 태엽 · 추가 사용 · 저체력 무적 · 첫 턴 완전 정지 */
+  time: {
+    nouns: { 3: ['태엽', '시동', '되감기', '모래'], 6: ['역행', '시간왜곡', '시계태엽', '시침'], 9: ['정지', '균열', '시간의 틈', '멈춤'], 12: ['영겁', '시간의 지배', '무한', '종막'] },
+    ms: {
+      3: c => { const pct = v132PC(0.06 * c.P, 0.005, 0.25); return { ops: [{ type: 'cdCut', pct }], text: '시계태엽 — 오브 쿨타임 회복 +' + v132PctStr(pct) }; },
+      6: c => ({ ops: [{ type: 'extraCharge', n: 1 }], text: '전투 시작 시 모든 오브 사용 횟수 +1' }),
+      9: c => { const dur = v132SC(0.7 + 0.5 * c.P, 0.6, 3); const hp = v132PC(0.05 + 0.04 * c.P, 0.03, 0.4); return { ops: [{ type: 'lowHpInvuln', dur, healPct: hp }], text: 'HP 35% 이하 1회 — 무적 ' + dur + '초 + HP ' + v132PctStr(hp) + ' 회복' }; },
+      12: c => { const dur = v132SC(1.0 + 0.8 * c.P, 1.0, 4); return { ops: [{ type: 'firstStop', dur }], text: '전투 첫 적 턴 ' + dur + '초 동안 완전 정지' }; }
+    }
+  },
+  /* 별 — 별빛 낙하 · 성운 · 초신성 처형 · 매 턴 별빛 */
+  star: {
+    nouns: { 3: ['별빛', '유성', '별가루', '혜성'], 6: ['성운', '성좌', '별무리', '은하'], 9: ['초신성', '별의 심판', '성운폭발', '유성우'], 12: ['태양', '천체', '우주', '창세'] },
+    ms: {
+      3: c => { const dmg = v132R0(18 * c.P, 3); return { ops: [{ type: 'startStrike', dmg }], text: '별빛 낙하 — 전투 시작 보스에게 ' + dmg + ' 피해' }; },
+      6: c => { const a = v132PC(0.03 * c.P, 0.003, 0.2); const b = v132PC(0.03 * c.P, 0.003, 0.2); return { ops: [{ type: 'critAdd', pct: a }, { type: 'atkPct', pct: b }], text: '치명타 확률 +' + v132PctStr(a) + ' · 공격 데미지 +' + v132PctStr(b) }; },
+      9: c => { const pct = v132PC(0.10 * c.P, 0.02, 0.5); return { ops: [{ type: 'execute', thresh: 0.4, pct }], text: '보스 HP 40% 이하일 때 공격 데미지 +' + v132PctStr(pct) }; },
+      12: c => { const dmg = v132R0(9 * c.P, 2); const crit = v132PC(0.02 * c.P, 0.002, 0.1); return { ops: [{ type: 'turnStrike', dmg }, { type: 'critAdd', pct: crit }], text: '매 턴 별빛 — ' + dmg + ' 피해 · 치명타 확률 +' + v132PctStr(crit) }; }
+    }
+  },
+  /* 생명 — 재생 · 개화 · 만개 · 부활 */
+  life: {
+    nouns: { 3: ['새싹', '생명', '숨결', '씨앗'], 6: ['개화', '수액', '잎새', '열매'], 9: ['생명수', '만개', '나무정령', '재생'], 12: ['창생', '세계수', '불로', '영원'] },
+    ms: {
+      3: c => { const amt = Math.min(6, v132R0(1 + 0.9 * c.P, 1)); return { ops: [{ type: 'regenTurn', amt }], text: '매 턴 시작 HP +' + amt }; },
+      6: c => { const hp = v132PC(0.05 * c.P, 0.005, 0.3); const hm = v132PC(0.05 * c.P, 0.005, 0.3); return { ops: [{ type: 'startHealPct', pct: hp }, { type: 'healMulAdd', pct: hm }], text: '전투 시작 HP ' + v132PctStr(hp) + ' 회복 · 아이템 회복량 +' + v132PctStr(hm) }; },
+      9: c => { const dur = v132SC(0.8 + 0.3 * c.P, 0.8, 2); const hp = v132PC(0.10 * c.P, 0.04, 0.5); return { ops: [{ type: 'lowHpInvuln', dur, healPct: hp }], text: 'HP 35% 이하 1회 — 무적 ' + dur + '초 + HP ' + v132PctStr(hp) + ' 회복' }; },
+      12: c => { const pct = v132PC(0.10 + 0.06 * c.P, 0.1, 0.55); return { ops: [{ type: 'revive', pct, count: 1 }], text: '전투당 1회 치명타를 버티고 HP ' + v132PctStr(pct) + '로 부활' }; }
+    }
+  },
+  /* 물 — 정화 · 감속 · 수호 · 해일 정화 */
+  water: {
+    nouns: { 3: ['이슬', '물방울', '세류', '파문'], 6: ['물결', '파도', '정화', '성수'], 9: ['해일', '소용돌이', '빗줄기', '수령'], 12: ['대해', '원천', '해신', '무한수'] },
+    ms: {
+      3: c => ({ ops: [{ type: 'purifyTurn', count: 1 }], text: '적 턴마다 탄환 1발 자동 정화' }),
+      6: c => { const mul = v132SC(0.80 - 0.08 * c.P, 0.55, 0.85); const dur = v132R0(2 + 1.2 * c.P, 2); return { ops: [{ type: 'startSlow', mul, dur }], text: '첫 적 턴 ' + dur + '초 동안 패턴 속도 ×' + mul.toFixed(2) }; },
+      9: c => ({ ops: [{ type: 'startShield', hits: 1 }, { type: 'regenTurn', amt: 1 }], text: '전투 시작 보호막 1회 · 매 턴 시작 HP +1' }),
+      12: c => { const n = Math.min(3, v132R0(1.2 * c.P, 2)); const hp = v132PC(0.08 * c.P, 0.03, 0.3); return { ops: [{ type: 'purifyTurn', count: n }, { type: 'lowHpInvuln', dur: 1.0, healPct: hp }], text: '적 턴마다 탄환 ' + n + '발 정화 · HP 35% 이하 1회 무적 1초' }; }
+    }
+  },
+  /* 대지 — 껍질 · 보호막 · 대지 반격 · 세계수 */
+  earth: {
+    nouns: { 3: ['암반', '흙벽', '모래', '바위'], 6: ['대지', '철벽', '성채', '광맥'], 9: ['지맥', '산맥', '대지의 분노', '균열'], 12: ['천지', '세계의 기둥', '태산', '대륙'] },
+    ms: {
+      3: c => { const pct = v132PC(0.025 * c.P, 0.003, 0.12); return { ops: [{ type: 'dmgCut', pct }], text: '대지의 껍질 — 받는 피해 -' + v132PctStr(pct) }; },
+      6: c => { const hits = Math.min(4, v132R0(1.2 * c.P, 1)); return { ops: [{ type: 'startShield', hits }], text: '전투 시작 보호막 ' + hits + '회' }; },
+      9: c => { const dmg = v132R0(12 * c.P, 2); return { ops: [{ type: 'thorns', dmg, max: 3 }], text: '피격 시 대지 반격 — 보스에게 ' + dmg + ' 피해 (전투당 3회)' }; },
+      12: c => { const hp = v132PC(0.05 * c.P, 0.01, 0.2); const pct = v132PC(0.02 * c.P, 0.003, 0.1); return { ops: [{ type: 'maxHpPct', pct: hp }, { type: 'dmgCut', pct }], text: '최대 HP +' + v132PctStr(hp) + ' · 받는 피해 -' + v132PctStr(pct) }; }
+    }
+  },
+  /* 수호 — 수호 방패 · 철벽 · 저체력 보호막 · 불굴 */
+  guard: {
+    nouns: { 3: ['방패', '수호', '보루', '방벽'], 6: ['철옹성', '성역', '맹세', '금강'], 9: ['불패', '수호신', '성채', '절대방어'], 12: ['영원한 수호', '천하무적', '성역', '불멸'] },
+    ms: {
+      3: c => { const hits = Math.min(3, v132R0(1.0 * c.P, 1)); return { ops: [{ type: 'startShield', hits }], text: '전투 시작 수호 방패 ' + hits + '회' }; },
+      6: c => { const pct = v132PC(0.03 * c.P, 0.004, 0.15); return { ops: [{ type: 'dmgCut', pct }], text: '받는 피해 -' + v132PctStr(pct) }; },
+      9: c => { const hits = Math.min(4, v132R0(1.3 * c.P, 2)); return { ops: [{ type: 'lowHpShield', hits }], text: 'HP 50% 이하 1회 — 보호막 ' + hits + '회' }; },
+      12: c => { const hp = v132PC(0.05 * c.P, 0.01, 0.2); const pct = v132PC(0.025 * c.P, 0.003, 0.12); return { ops: [{ type: 'maxHpPct', pct: hp }, { type: 'dmgCut', pct }], text: '최대 HP +' + v132PctStr(hp) + ' · 받는 피해 -' + v132PctStr(pct) }; }
+    }
+  },
+  /* 검 — 일격 · 연타 · 처형 · 전투 시작 강타 */
+  blade: {
+    nouns: { 3: ['일격', '칼날', '참격', '격돌'], 6: ['맹공', '연격', '검풍', '돌격'], 9: ['심판', '참수', '폭풍검', '일도양단'], 12: ['절대검', '천검', '무쌍', '종결'] },
+    ms: {
+      3: c => { const pct = v132PC(0.06 * c.P, 0.006, 0.3); return { ops: [{ type: 'atkPct', pct }], text: '날카로운 일격 — 공격 데미지 +' + v132PctStr(pct) }; },
+      6: c => { const pct = v132PC(0.16 * c.P, 0.02, 0.7); return { ops: [{ type: 'firstAtkPct', pct }], text: '매 턴 첫 공격 데미지 +' + v132PctStr(pct) }; },
+      9: c => { const pct = v132PC(0.10 * c.P, 0.02, 0.5); return { ops: [{ type: 'execute', thresh: 0.35, pct }], text: '보스 HP 35% 이하일 때 공격 데미지 +' + v132PctStr(pct) }; },
+      12: c => { const dmg = v132R0(26 * c.P, 4); const pct = v132PC(0.04 * c.P, 0.005, 0.2); return { ops: [{ type: 'startStrike', dmg }, { type: 'atkPct', pct }], text: '전투 시작 일격 ' + dmg + ' 피해 · 공격 데미지 +' + v132PctStr(pct) }; }
+    }
+  },
+  /* 공허 — 공허 침식 · 처형 · 저체력 무적 · 심연 */
+  void: {
+    nouns: { 3: ['공허', '어둠', '그림자', '심연'], 6: ['침식', '공허화', '망각', '저주'], 9: ['블랙홀', '심연의 눈', '공허폭발', '종말'], 12: ['무(無)', '영겁의 어둠', '소멸', '태초의 어둠'] },
+    ms: {
+      3: c => { const dmg = v132R0(18 * c.P, 3); return { ops: [{ type: 'startStrike', dmg }], text: '공허가 스며들어 보스에게 ' + dmg + ' 피해' }; },
+      6: c => { const pct = v132PC(0.10 * c.P, 0.02, 0.5); return { ops: [{ type: 'execute', thresh: 0.4, pct }], text: '보스 HP 40% 이하일 때 공격 데미지 +' + v132PctStr(pct) }; },
+      9: c => { const dur = v132SC(0.9 + 0.4 * c.P, 0.9, 2.5); const hp = v132PC(0.07 * c.P, 0.02, 0.3); return { ops: [{ type: 'lowHpInvuln', dur, healPct: hp }], text: 'HP 35% 이하 1회 — 무적 ' + dur + '초 + HP ' + v132PctStr(hp) + ' 회복' }; },
+      12: c => { const a = v132PC(0.06 * c.P, 0.005, 0.25); const d = v132PC(0.03 * c.P, 0.004, 0.12); return { ops: [{ type: 'atkPct', pct: a }, { type: 'dmgCut', pct: d }], text: '공격 데미지 +' + v132PctStr(a) + ' · 받는 피해 -' + v132PctStr(d) }; }
+    }
+  },
+  /* 빛 — 성광 · 은총 · 수호 · 빛줄기 */
+  light: {
+    nouns: { 3: ['성광', '빛줄기', '가호', '축복'], 6: ['신성', '성스러운 빛', '성역', '은총'], 9: ['심판의 빛', '천상', '성광폭발', '빛의 수호'], 12: ['창세', '영광', '성좌', '불멸'] },
+    ms: {
+      3: c => { const pct = v132PC(0.06 * c.P, 0.006, 0.3); return { ops: [{ type: 'startHealPct', pct }], text: '전투 시작 성광 — HP ' + v132PctStr(pct) + ' 회복' }; },
+      6: c => { const a = v132PC(0.025 * c.P, 0.003, 0.15); const b = v132PC(0.03 * c.P, 0.003, 0.2); return { ops: [{ type: 'critAdd', pct: a }, { type: 'atkPct', pct: b }], text: '치명타 확률 +' + v132PctStr(a) + ' · 공격 데미지 +' + v132PctStr(b) }; },
+      9: c => { const dur = v132SC(0.8 + 0.3 * c.P, 0.8, 2); const hp = v132PC(0.08 * c.P, 0.03, 0.4); return { ops: [{ type: 'lowHpInvuln', dur, healPct: hp }], text: 'HP 35% 이하 1회 — 무적 ' + dur + '초 + HP ' + v132PctStr(hp) + ' 회복' }; },
+      12: c => { const dmg = v132R0(10 * c.P, 2); const amt = Math.max(1, v132R0(0.6 + 0.4 * c.P, 1)); return { ops: [{ type: 'turnStrike', dmg }, { type: 'regenTurn', amt }], text: '매 턴 빛줄기 ' + dmg + ' 피해 · HP +' + amt }; }
+    }
+  },
+  /* 거울 — 약한 반사 · 거울 갑옷 · 강한 반사 · 무한 반사 */
+  mirror: {
+    nouns: { 3: ['반사', '반격', '거울', '되돌림'], 6: ['비침', '왜곡', '쌍둥이', '대칭'], 9: ['전환', '절반', '반사폭풍', '거울결'], 12: ['만화경', '무한반사', '대칭', '영겁'] },
+    ms: {
+      3: c => { const dmg = v132R0(10 * c.P, 2); return { ops: [{ type: 'thorns', dmg, max: 2 }], text: '피격 시 반사 — 보스에게 ' + dmg + ' 피해 (전투당 2회)' }; },
+      6: c => { const pct = v132PC(0.025 * c.P, 0.003, 0.12); return { ops: [{ type: 'dmgCut', pct }], text: '거울 갑옷 — 받는 피해 -' + v132PctStr(pct) }; },
+      9: c => { const dmg = v132R0(18 * c.P, 3); return { ops: [{ type: 'thorns', dmg, max: 3 }], text: '피격 시 강한 반사 — 보스에게 ' + dmg + ' 피해 (전투당 3회)' }; },
+      12: c => { const dmg = v132R0(26 * c.P, 4); return { ops: [{ type: 'thorns', dmg, max: 4 }, { type: 'startShield', hits: 1 }], text: '피격 시 반사 ' + dmg + ' 피해 (전투당 4회) · 전투 시작 보호막 1회' }; }
+    }
+  },
+  /* 성배 — 흡수 · 성찬 · 처형 · 흡혈 폭식 */
+  chalice: {
+    nouns: { 3: ['흡수', '갈증', '한 모금', '포식'], 6: ['성찬', '수혈', '핏빛', '축성'], 9: ['만혈', '흡명', '대연회', '혈석'], 12: ['영원한 성찬', '불로의 성배', '혈해', '성배'] },
+    ms: {
+      3: c => { const dmg = v132R0(14 * c.P, 2); const hp = v132PC(0.04 * c.P + 0.02, 0.02, 0.3); return { ops: [{ type: 'startSiphon', dmg, pct: hp }], text: '전투 시작 흡수의 일격 — ' + dmg + ' 피해 + HP ' + v132PctStr(hp) + ' 회복' }; },
+      6: c => { const amt = Math.max(1, v132R0(1 + 0.4 * c.P, 1)); const hm = v132PC(0.05 * c.P, 0.005, 0.3); return { ops: [{ type: 'regenTurn', amt }, { type: 'healMulAdd', pct: hm }], text: '매 턴 시작 HP +' + amt + ' · 아이템 회복량 +' + v132PctStr(hm) }; },
+      9: c => { const pct = v132PC(0.10 * c.P, 0.02, 0.5); return { ops: [{ type: 'execute', thresh: 0.35, pct }], text: '보스 HP 35% 이하일 때 공격 데미지 +' + v132PctStr(pct) }; },
+      12: c => { const dmg = v132R0(24 * c.P, 4); const hp = v132PC(0.08 * c.P, 0.03, 0.4); const mh = v132PC(0.05 * c.P, 0.01, 0.2); return { ops: [{ type: 'startSiphon', dmg, pct: hp }, { type: 'maxHpPct', pct: mh }], text: '전투 시작 흡수 ' + dmg + ' 피해 + HP ' + v132PctStr(hp) + ' 회복 · 최대 HP +' + v132PctStr(mh) }; }
+    }
+  },
+  /* 행운 — 행운의 눈 · 한 끗 · 확정 치명타 · 천운 */
+  luck: {
+    nouns: { 3: ['행운', '한 끗', '행보', '운세'], 6: ['요행', '운명', '방향', '나침'], 9: ['대운', '필중', '인연', '반짝임'], 12: ['천운', '만복', '행운신', '운명의 끝'] },
+    ms: {
+      3: c => { const pct = v132PC(0.04 * c.P, 0.004, 0.2); return { ops: [{ type: 'critAdd', pct }], text: '행운의 눈 — 치명타 확률 +' + v132PctStr(pct) }; },
+      6: c => { const a = v132PC(0.04 * c.P, 0.004, 0.2); const b = v132PC(0.02 * c.P, 0.002, 0.1); return { ops: [{ type: 'spdPct', pct: a }, { type: 'critAdd', pct: b }], text: '이동 속도 +' + v132PctStr(a) + ' · 치명타 확률 +' + v132PctStr(b) }; },
+      9: c => ({ ops: [{ type: 'firstCrit' }], text: '매 턴 첫 공격 확정 치명타' }),
+      12: c => { const a = v132PC(0.05 * c.P, 0.005, 0.25); const b = v132PC(0.03 * c.P, 0.003, 0.15); return { ops: [{ type: 'critAdd', pct: a }, { type: 'atkPct', pct: b }], text: '치명타 확률 +' + v132PctStr(a) + ' · 공격 데미지 +' + v132PctStr(b) }; }
+    }
+  },
+  /* 용 — 비늘 반격 · 용언 · 용의 포효 · 용의 불길 */
+  dragon: {
+    nouns: { 3: ['비늘', '용아', '용린', '서린'], 6: ['용언', '용갑', '비룡', '용염'], 9: ['용왕', '용의 포효', '홍룡', '용폭풍'], 12: ['신룡', '천룡', '용제', '불멸룡'] },
+    ms: {
+      3: c => { const dmg = v132R0(14 * c.P, 2); return { ops: [{ type: 'thorns', dmg, max: 2 }], text: '비늘 반격 — 피격 시 보스에게 ' + dmg + ' 피해 (전투당 2회)' }; },
+      6: c => { const a = v132PC(0.05 * c.P, 0.005, 0.25); const d = v132PC(0.02 * c.P, 0.003, 0.1); return { ops: [{ type: 'atkPct', pct: a }, { type: 'dmgCut', pct: d }], text: '공격 데미지 +' + v132PctStr(a) + ' · 받는 피해 -' + v132PctStr(d) }; },
+      9: c => { const dmg = v132R0(24 * c.P, 4); return { ops: [{ type: 'startStrike', dmg }], text: '용의 포효 — 전투 시작 보스에게 ' + dmg + ' 피해' }; },
+      12: c => { const dmg = v132R0(9 * c.P, 2); const d = v132PC(0.03 * c.P, 0.004, 0.12); return { ops: [{ type: 'turnStrike', dmg }, { type: 'dmgCut', pct: d }], text: '매 턴 용의 불길 ' + dmg + ' 피해 · 받는 피해 -' + v132PctStr(d) }; }
+    }
+  },
+  /* 영혼 — 카르마 · 결속 · 해원 · 영혼불 */
+  soul: {
+    nouns: { 3: ['영혼', '카르마', '한', '저주'], 6: ['결속', '원혼', '영매', '속박'], 9: ['업', '영혼불', '해원', '저주폭발'], 12: ['윤회', '영원', '해탈', '영혼의 끝'] },
+    ms: {
+      3: c => { const d = v132PC(0.03 * c.P, 0.004, 0.12); const k = v132PC(0.05 * c.P, 0.005, 0.3); return { ops: [{ type: 'dmgCut', pct: d }, { type: 'krResAdd', pct: k }], text: '카르마 저항 +' + v132PctStr(k) + ' · 받는 피해 -' + v132PctStr(d) }; },
+      6: c => { const amt = Math.max(1, v132R0(1 + 0.4 * c.P, 1)); const k = v132PC(0.05 * c.P, 0.005, 0.3); return { ops: [{ type: 'regenTurn', amt }, { type: 'krResAdd', pct: k }], text: '매 턴 시작 HP +' + amt + ' · 카르마 저항 +' + v132PctStr(k) }; },
+      9: c => { const dur = v132SC(0.9 + 0.3 * c.P, 0.9, 2.2); const hp = v132PC(0.08 * c.P, 0.03, 0.4); return { ops: [{ type: 'lowHpInvuln', dur, healPct: hp }], text: 'HP 35% 이하 1회 — 무적 ' + dur + '초 + HP ' + v132PctStr(hp) + ' 회복' }; },
+      12: c => { const dmg = v132R0(16 * c.P, 3); const a = v132PC(0.06 * c.P, 0.005, 0.25); return { ops: [{ type: 'turnStrike', dmg }, { type: 'atkPct', pct: a }], text: '매 턴 영혼의 불꽃 ' + dmg + ' 피해 · 공격 데미지 +' + v132PctStr(a) }; }
+    }
+  }
+};
+
+/* 같은 테마 안에서도 6·9성을 다른 메커니즘으로 받는 오브가 섞이도록 하는 대체 레시피
+   (오브 index % 2 로 선택 — 150종 간 고유 능력 종류 차이를 더 넓힌다) */
+const V132_MS_ALT = {
+  flame: {
+    6: [
+      c => { const a = v132PC(0.05 * c.P, 0.005, 0.25); const b = v132PC(0.02 * c.P, 0.003, 0.15); return { ops: [{ type: 'atkPct', pct: a }, { type: 'critAdd', pct: b }], text: '불꽃의 의지 — 공격 데미지 +' + v132PctStr(a) + ' · 치명타 확률 +' + v132PctStr(b) }; },
+      c => { const dmg = v132R0(12 * c.P, 2); return { ops: [{ type: 'thorns', dmg, max: 3 }], text: '피격 시 불꽃 반사 — 보스에게 ' + dmg + ' 피해 (전투당 3회)' }; }
+    ],
+    9: [
+      c => { const pct = v132PC(0.10 + 0.05 * c.P, 0.08, 0.5); return { ops: [{ type: 'revive', pct, count: 1 }], text: '전투당 1회 치명타를 버티고 HP ' + v132PctStr(pct) + '로 부활' }; },
+      c => { const dur = v132SC(0.8 + 0.3 * c.P, 0.8, 2.4); const hp = v132PC(0.06 + 0.04 * c.P, 0.04, 0.4); return { ops: [{ type: 'lowHpInvuln', dur, healPct: hp }], text: '불사조의 숨결 — HP 35% 이하 1회 무적 ' + dur + '초 + HP ' + v132PctStr(hp) + ' 회복' }; }
+    ]
+  },
+  frost: {
+    6: [
+      c => { const pct = v132PC(0.025 * c.P, 0.003, 0.1); return { ops: [{ type: 'dmgCut', pct }], text: '서리 갑옷 — 받는 피해 -' + v132PctStr(pct) }; },
+      c => { const hits = Math.min(3, v132R0(1.0 * c.P, 1)); return { ops: [{ type: 'startShield', hits }], text: '서리 방패 — 전투 시작 보호막 ' + hits + '회' }; }
+    ],
+    9: [
+      c => { const hits = Math.min(4, v132R0(1.2 * c.P, 1)); return { ops: [{ type: 'startShield', hits }], text: '전투 시작 얼음 방패 — 피격 ' + hits + '회 무효' }; },
+      c => { const dmg = v132R0(11 * c.P, 2); return { ops: [{ type: 'thorns', dmg, max: 3 }], text: '얼음 가시 — 피격 시 보스에게 ' + dmg + ' 피해 (전투당 3회)' }; }
+    ]
+  },
+  storm: {
+    6: [
+      c => { const pct = v132PC(0.035 * c.P, 0.004, 0.2); return { ops: [{ type: 'critAdd', pct }], text: '벼락 맞히기 — 치명타 확률 +' + v132PctStr(pct) }; },
+      c => { const pct = v132PC(0.04 * c.P, 0.004, 0.2); return { ops: [{ type: 'atkPct', pct }], text: '질풍의 칼날 — 공격 데미지 +' + v132PctStr(pct) }; }
+    ],
+    9: [
+      c => { const pct = v132PC(0.25 * c.P, 0.03, 0.7); return { ops: [{ type: 'hasteFirst', pct, turns: 2 }], text: '전투 첫 2턴 이동 속도 +' + v132PctStr(pct) }; },
+      c => { const pct = v132PC(0.025 * c.P, 0.003, 0.12); return { ops: [{ type: 'dmgCut', pct }], text: '번개의 갑주 — 받는 피해 -' + v132PctStr(pct) }; }
+    ]
+  },
+  time: {
+    6: [
+      c => ({ ops: [{ type: 'extraCharge', n: 1 }], text: '전투 시작 시 모든 오브 사용 횟수 +1' }),
+      c => ({ ops: [{ type: 'purifyTurn', count: 1 }], text: '적 턴마다 시간의 틈이 탄환 1발 자동 정화' })
+    ],
+    9: [
+      c => { const dur = v132SC(0.7 + 0.5 * c.P, 0.6, 3); const hp = v132PC(0.05 + 0.04 * c.P, 0.03, 0.4); return { ops: [{ type: 'lowHpInvuln', dur, healPct: hp }], text: 'HP 35% 이하 1회 — 무적 ' + dur + '초 + HP ' + v132PctStr(hp) + ' 회복' }; },
+      c => { const hits = Math.min(3, v132R0(1.1 * c.P, 1)); const pct = v132PC(0.02 * c.P, 0.003, 0.1); return { ops: [{ type: 'startShield', hits }, { type: 'dmgCut', pct }], text: '시계의 방벽 — 전투 시작 보호막 ' + hits + '회 · 받는 피해 -' + v132PctStr(pct) }; }
+    ]
+  },
+  star: {
+    6: [
+      c => { const a = v132PC(0.03 * c.P, 0.003, 0.2); const b = v132PC(0.03 * c.P, 0.003, 0.2); return { ops: [{ type: 'critAdd', pct: a }, { type: 'atkPct', pct: b }], text: '치명타 확률 +' + v132PctStr(a) + ' · 공격 데미지 +' + v132PctStr(b) }; },
+      c => { const a = v132PC(0.04 * c.P, 0.004, 0.2); const b = v132PC(0.02 * c.P, 0.002, 0.1); return { ops: [{ type: 'spdPct', pct: a }, { type: 'critAdd', pct: b }], text: '유성의 궤적 — 이동 속도 +' + v132PctStr(a) + ' · 치명타 확률 +' + v132PctStr(b) }; }
+    ],
+    9: [
+      c => { const pct = v132PC(0.10 * c.P, 0.02, 0.5); return { ops: [{ type: 'execute', thresh: 0.4, pct }], text: '보스 HP 40% 이하일 때 공격 데미지 +' + v132PctStr(pct) }; },
+      c => { const dmg = v132R0(24 * c.P, 4); return { ops: [{ type: 'startStrike', dmg }], text: '혜성 일격 — 전투 시작 보스에게 ' + dmg + ' 피해' }; }
+    ]
+  },
+  life: {
+    6: [
+      c => { const hp = v132PC(0.05 * c.P, 0.005, 0.3); const hm = v132PC(0.05 * c.P, 0.005, 0.3); return { ops: [{ type: 'startHealPct', pct: hp }, { type: 'healMulAdd', pct: hm }], text: '전투 시작 HP ' + v132PctStr(hp) + ' 회복 · 아이템 회복량 +' + v132PctStr(hm) }; },
+      c => { const hp = v132PC(0.05 * c.P, 0.01, 0.2); return { ops: [{ type: 'maxHpPct', pct: hp }], text: '생명의 기둥 — 최대 HP +' + v132PctStr(hp) }; }
+    ],
+    9: [
+      c => { const dur = v132SC(0.8 + 0.3 * c.P, 0.8, 2); const hp = v132PC(0.10 * c.P, 0.04, 0.5); return { ops: [{ type: 'lowHpInvuln', dur, healPct: hp }], text: 'HP 35% 이하 1회 — 무적 ' + dur + '초 + HP ' + v132PctStr(hp) + ' 회복' }; },
+      c => { const hp = v132PC(0.10 * c.P, 0.02, 0.4); const hm = v132PC(0.06 * c.P, 0.01, 0.3); return { ops: [{ type: 'startHealPct', pct: hp }, { type: 'healMulAdd', pct: hm }], text: '만개 — 전투 시작 HP ' + v132PctStr(hp) + ' 회복 · 아이템 회복량 +' + v132PctStr(hm) }; }
+    ]
+  },
+  water: {
+    6: [
+      c => { const mul = v132SC(0.80 - 0.08 * c.P, 0.55, 0.85); const dur = v132R0(2 + 1.2 * c.P, 2); return { ops: [{ type: 'startSlow', mul, dur }], text: '첫 적 턴 ' + dur + '초 동안 패턴 속도 ×' + mul.toFixed(2) }; },
+      c => { const pct = v132PC(0.02 * c.P, 0.003, 0.1); return { ops: [{ type: 'dmgCut', pct }], text: '물의 장막 — 받는 피해 -' + v132PctStr(pct) }; }
+    ],
+    9: [
+      c => ({ ops: [{ type: 'startShield', hits: 1 }, { type: 'regenTurn', amt: 1 }], text: '전투 시작 보호막 1회 · 매 턴 시작 HP +1' }),
+      c => ({ ops: [{ type: 'purifyTurn', count: 2 }], text: '적 턴마다 탄환 2발 자동 정화' })
+    ]
+  },
+  earth: {
+    6: [
+      c => { const hits = Math.min(4, v132R0(1.2 * c.P, 1)); return { ops: [{ type: 'startShield', hits }], text: '전투 시작 보호막 ' + hits + '회' }; },
+      c => { const dmg = v132R0(10 * c.P, 2); return { ops: [{ type: 'thorns', dmg, max: 2 }], text: '가시 암반 — 피격 시 보스에게 ' + dmg + ' 피해 (전투당 2회)' }; }
+    ],
+    9: [
+      c => { const dmg = v132R0(12 * c.P, 2); return { ops: [{ type: 'thorns', dmg, max: 3 }], text: '피격 시 대지 반격 — 보스에게 ' + dmg + ' 피해 (전투당 3회)' }; },
+      c => { const hits = Math.min(3, v132R0(1.2 * c.P, 1)); return { ops: [{ type: 'startShield', hits }], text: '대지의 성벽 — 전투 시작 보호막 ' + hits + '회' }; }
+    ]
+  },
+  guard: {
+    6: [
+      c => { const pct = v132PC(0.03 * c.P, 0.004, 0.15); return { ops: [{ type: 'dmgCut', pct }], text: '받는 피해 -' + v132PctStr(pct) }; },
+      c => { const hp = v132PC(0.04 * c.P, 0.01, 0.2); return { ops: [{ type: 'maxHpPct', pct: hp }], text: '수호의 심장 — 최대 HP +' + v132PctStr(hp) }; }
+    ],
+    9: [
+      c => { const hits = Math.min(4, v132R0(1.3 * c.P, 2)); return { ops: [{ type: 'lowHpShield', hits }], text: 'HP 50% 이하 1회 — 보호막 ' + hits + '회' }; },
+      c => { const pct = v132PC(0.03 * c.P, 0.004, 0.15); return { ops: [{ type: 'dmgCut', pct }, { type: 'startShield', hits: 1 }], text: '철옹성 — 받는 피해 -' + v132PctStr(pct) + ' · 전투 시작 보호막 1회' }; }
+    ]
+  },
+  blade: {
+    6: [
+      c => { const pct = v132PC(0.16 * c.P, 0.02, 0.7); return { ops: [{ type: 'firstAtkPct', pct }], text: '매 턴 첫 공격 데미지 +' + v132PctStr(pct) }; },
+      c => { const dmg = v132R0(16 * c.P, 3); return { ops: [{ type: 'startStrike', dmg }], text: '선제 일격 — 전투 시작 보스에게 ' + dmg + ' 피해' }; }
+    ],
+    9: [
+      c => { const pct = v132PC(0.10 * c.P, 0.02, 0.5); return { ops: [{ type: 'execute', thresh: 0.35, pct }], text: '보스 HP 35% 이하일 때 공격 데미지 +' + v132PctStr(pct) }; },
+      c => { const a = v132PC(0.03 * c.P, 0.003, 0.15); const b = v132PC(0.10 * c.P, 0.02, 0.5); return { ops: [{ type: 'critAdd', pct: a }, { type: 'firstAtkPct', pct: b }], text: '필살의 눈 — 치명타 확률 +' + v132PctStr(a) + ' · 매 턴 첫 공격 데미지 +' + v132PctStr(b) }; }
+    ]
+  },
+  void: {
+    6: [
+      c => { const pct = v132PC(0.10 * c.P, 0.02, 0.5); return { ops: [{ type: 'execute', thresh: 0.4, pct }], text: '보스 HP 40% 이하일 때 공격 데미지 +' + v132PctStr(pct) }; },
+      c => { const mul = v132SC(0.80 - 0.07 * c.P, 0.55, 0.85); const dur = v132R0(2 + 1.2 * c.P, 2); return { ops: [{ type: 'startSlow', mul, dur }], text: '공허의 손아귀 — 첫 적 턴 ' + dur + '초 패턴 속도 ×' + mul.toFixed(2) }; }
+    ],
+    9: [
+      c => { const dur = v132SC(0.9 + 0.4 * c.P, 0.9, 2.5); const hp = v132PC(0.07 * c.P, 0.02, 0.3); return { ops: [{ type: 'lowHpInvuln', dur, healPct: hp }], text: 'HP 35% 이하 1회 — 무적 ' + dur + '초 + HP ' + v132PctStr(hp) + ' 회복' }; },
+      c => { const dmg = v132R0(14 * c.P, 2); return { ops: [{ type: 'thorns', dmg, max: 3 }], text: '심연의 촉수 — 피격 시 보스에게 ' + dmg + ' 피해 (전투당 3회)' }; }
+    ]
+  },
+  light: {
+    6: [
+      c => { const a = v132PC(0.025 * c.P, 0.003, 0.15); const b = v132PC(0.03 * c.P, 0.003, 0.2); return { ops: [{ type: 'critAdd', pct: a }, { type: 'atkPct', pct: b }], text: '치명타 확률 +' + v132PctStr(a) + ' · 공격 데미지 +' + v132PctStr(b) }; },
+      c => { const hits = Math.min(3, v132R0(1.0 * c.P, 1)); return { ops: [{ type: 'startShield', hits }], text: '성스러운 방패 — 전투 시작 보호막 ' + hits + '회' }; }
+    ],
+    9: [
+      c => { const dur = v132SC(0.8 + 0.3 * c.P, 0.8, 2); const hp = v132PC(0.08 * c.P, 0.03, 0.4); return { ops: [{ type: 'lowHpInvuln', dur, healPct: hp }], text: 'HP 35% 이하 1회 — 무적 ' + dur + '초 + HP ' + v132PctStr(hp) + ' 회복' }; },
+      c => { const pct = v132PC(0.10 + 0.04 * c.P, 0.1, 0.5); return { ops: [{ type: 'revive', pct, count: 1 }], text: '부활의 은총 — 전투당 1회 치명타를 버티고 HP ' + v132PctStr(pct) + '로 부활' }; }
+    ]
+  },
+  mirror: {
+    6: [
+      c => { const pct = v132PC(0.025 * c.P, 0.003, 0.12); return { ops: [{ type: 'dmgCut', pct }], text: '거울 갑옷 — 받는 피해 -' + v132PctStr(pct) }; },
+      c => { const hits = Math.min(3, v132R0(1.1 * c.P, 1)); return { ops: [{ type: 'startShield', hits }], text: '거울 방패 — 전투 시작 보호막 ' + hits + '회' }; }
+    ],
+    9: [
+      c => { const dmg = v132R0(18 * c.P, 3); return { ops: [{ type: 'thorns', dmg, max: 3 }], text: '피격 시 강한 반사 — 보스에게 ' + dmg + ' 피해 (전투당 3회)' }; },
+      c => { const pct = v132PC(0.03 * c.P, 0.004, 0.15); const dmg = v132R0(10 * c.P, 2); return { ops: [{ type: 'dmgCut', pct }, { type: 'thorns', dmg, max: 2 }], text: '비침의 반격 — 받는 피해 -' + v132PctStr(pct) + ' · 피격 시 ' + dmg + ' 반사 (전투당 2회)' }; }
+    ]
+  },
+  chalice: {
+    6: [
+      c => { const amt = Math.max(1, v132R0(1 + 0.4 * c.P, 1)); const hm = v132PC(0.05 * c.P, 0.005, 0.3); return { ops: [{ type: 'regenTurn', amt }, { type: 'healMulAdd', pct: hm }], text: '매 턴 시작 HP +' + amt + ' · 아이템 회복량 +' + v132PctStr(hm) }; },
+      c => { const pct = v132PC(0.06 * c.P, 0.005, 0.3); return { ops: [{ type: 'startHealPct', pct }], text: '성찬 — 전투 시작 HP ' + v132PctStr(pct) + ' 회복' }; }
+    ],
+    9: [
+      c => { const pct = v132PC(0.10 * c.P, 0.02, 0.5); return { ops: [{ type: 'execute', thresh: 0.35, pct }], text: '보스 HP 35% 이하일 때 공격 데미지 +' + v132PctStr(pct) }; },
+      c => { const dmg = v132R0(18 * c.P, 3); const hp = v132PC(0.04 * c.P + 0.02, 0.02, 0.3); return { ops: [{ type: 'startSiphon', dmg, pct: hp }], text: '흡수의 갈증 — ' + dmg + ' 피해 + HP ' + v132PctStr(hp) + ' 회복' }; }
+    ]
+  },
+  luck: {
+    6: [
+      c => { const a = v132PC(0.04 * c.P, 0.004, 0.2); const b = v132PC(0.02 * c.P, 0.002, 0.1); return { ops: [{ type: 'spdPct', pct: a }, { type: 'critAdd', pct: b }], text: '이동 속도 +' + v132PctStr(a) + ' · 치명타 확률 +' + v132PctStr(b) }; },
+      c => { const pct = v132PC(0.02 * c.P, 0.003, 0.1); return { ops: [{ type: 'dmgCut', pct }], text: '요행의 회피 — 받는 피해 -' + v132PctStr(pct) }; }
+    ],
+    9: [
+      c => ({ ops: [{ type: 'firstCrit' }], text: '매 턴 첫 공격 확정 치명타' }),
+      c => { const a = v132PC(0.05 * c.P, 0.005, 0.25); const b = v132PC(0.03 * c.P, 0.003, 0.15); return { ops: [{ type: 'critAdd', pct: a }, { type: 'spdPct', pct: b }], text: '대운 — 치명타 확률 +' + v132PctStr(a) + ' · 이동 속도 +' + v132PctStr(b) }; }
+    ]
+  },
+  dragon: {
+    6: [
+      c => { const a = v132PC(0.05 * c.P, 0.005, 0.25); const d = v132PC(0.02 * c.P, 0.003, 0.1); return { ops: [{ type: 'atkPct', pct: a }, { type: 'dmgCut', pct: d }], text: '공격 데미지 +' + v132PctStr(a) + ' · 받는 피해 -' + v132PctStr(d) }; },
+      c => { const hp = v132PC(0.05 * c.P, 0.01, 0.2); return { ops: [{ type: 'maxHpPct', pct: hp }], text: '용린 갑주 — 최대 HP +' + v132PctStr(hp) }; }
+    ],
+    9: [
+      c => { const dmg = v132R0(24 * c.P, 4); return { ops: [{ type: 'startStrike', dmg }], text: '용의 포효 — 전투 시작 보스에게 ' + dmg + ' 피해' }; },
+      c => { const dmg = v132R0(22 * c.P, 3); return { ops: [{ type: 'thorns', dmg, max: 3 }], text: '역린 — 피격 시 보스에게 ' + dmg + ' 피해 (전투당 3회)' }; }
+    ]
+  },
+  soul: {
+    6: [
+      c => { const amt = Math.max(1, v132R0(1 + 0.4 * c.P, 1)); const k = v132PC(0.05 * c.P, 0.005, 0.3); return { ops: [{ type: 'regenTurn', amt }, { type: 'krResAdd', pct: k }], text: '매 턴 시작 HP +' + amt + ' · 카르마 저항 +' + v132PctStr(k) }; },
+      c => { const d = v132PC(0.03 * c.P, 0.004, 0.12); const k = v132PC(0.04 * c.P, 0.004, 0.25); return { ops: [{ type: 'dmgCut', pct: d }, { type: 'krResAdd', pct: k }], text: '원혼의 장막 — 받는 피해 -' + v132PctStr(d) + ' · 카르마 저항 +' + v132PctStr(k) }; }
+    ],
+    9: [
+      c => { const dur = v132SC(0.9 + 0.3 * c.P, 0.9, 2.2); const hp = v132PC(0.08 * c.P, 0.03, 0.4); return { ops: [{ type: 'lowHpInvuln', dur, healPct: hp }], text: 'HP 35% 이하 1회 — 무적 ' + dur + '초 + HP ' + v132PctStr(hp) + ' 회복' }; },
+      c => { const dmg = v132R0(12 * c.P, 2); const k = v132PC(0.03 * c.P, 0.003, 0.2); return { ops: [{ type: 'thorns', dmg, max: 2 }, { type: 'krResAdd', pct: k }], text: '저주의 반향 — 피격 시 ' + dmg + ' 피해 (전투당 2회) · 카르마 저항 +' + v132PctStr(k) }; }
+    ]
+  }
+};
+
+/* ---------------------------------------------------------- 3) 시그니처 오브 전용 고유 능력 (손수 지정) */
+const V132_SPECIAL_MS = {
+  leg_time_shard: {
+    names: { 3: '되감긴 순간', 6: '균열의 파동', 9: '멈춘 톱니', 12: '영겁의 조각' },
+    ms: {
+      3: c => ({ ops: [{ type: 'reviveHpAdd', pct: 0.05 }, { type: 'reviveInvuln', sec: 0.5 }], text: '부활 HP +5%p · 부활 직후 무적 +0.5초' }),
+      6: c => ({ ops: [{ type: 'reviveClear', radius: 90 }], text: '부활 시 주변 탄환 소거 (반경 +90)' }),
+      9: c => ({ ops: [{ type: 'reviveStop', sec: 1.5 }], text: '부활 시 적 패턴 1.5초 정지' }),
+      12: c => ({ ops: [{ type: 'reviveExtra', n: 1 }, { type: 'reviveHpAdd', pct: 0.10 }], text: '부활 1회 추가 (총 2회) · 부활 HP +10%p' })
+    }
+  },
+  leg_phoenix: {
+    names: { 3: '타오르는 깃', 6: '재의 결계', 9: '불꽃의 정지', 12: '영원한 불사조' },
+    ms: {
+      3: c => ({ ops: [{ type: 'reviveHpAdd', pct: 0.05 }, { type: 'reviveInvuln', sec: 0.8 }], text: '부활 HP +5%p · 부활 직후 무적 +0.8초' }),
+      6: c => ({ ops: [{ type: 'reviveClear', radius: 70 }], text: '부활 시 주변 탄환 소거 (반경 +70)' }),
+      9: c => ({ ops: [{ type: 'reviveStop', sec: 1.0 }], text: '부활 시 적 패턴 1.0초 정지' }),
+      12: c => ({ ops: [{ type: 'reviveExtra', n: 1 }, { type: 'reviveHpAdd', pct: 0.08 }], text: '부활 1회 추가 (총 2회) · 부활 HP +8%p' })
+    }
+  },
+  leg_rage: {
+    names: { 3: '불굴의 격분', 6: '역린의 반격', 9: '혈전의 각오', 12: '광전사의 맹세' },
+    ms: {
+      3: c => ({ ops: [{ type: 'rageAmp', def: 0.03, atk: 0.03, spd: 0.05 }], text: '격분 효과 +3%p(방어·공격) · 이동 +5%p' }),
+      6: c => { const dmg = v132R0(14 * c.P, 2); return { ops: [{ type: 'thorns', dmg, max: 3 }], text: '격분 반격 — 피격 시 보스에게 ' + dmg + ' 피해 (전투당 3회)' }; },
+      9: c => ({ ops: [{ type: 'lowHpInvuln', dur: 1.2, healPct: 0.15 }], text: 'HP 35% 이하 1회 — 무적 1.2초 + HP 15% 회복' }),
+      12: c => ({ ops: [{ type: 'rageAmp', def: 0.05, atk: 0.05, spd: 0.08 }, { type: 'execute', thresh: 0.3, pct: 0.2 }], text: '격분 효과 +5%p · 보스 HP 30% 이하 공격 데미지 +20%' })
+    }
+  },
+  leg_mega_guard: {
+    names: { 3: '삼중 방벽', 6: '강철의 결의', 9: '불굴의 방어막', 12: '절대 수호' },
+    ms: {
+      3: c => ({ ops: [{ type: 'megaExtra', n: 1 }], text: '메가 가드 최대 사용 횟수 +1' }),
+      6: c => ({ ops: [{ type: 'megaDefAdd', pct: 0.05 }], text: '메가 가드 방어력 +5%p' }),
+      9: c => ({ ops: [{ type: 'megaShieldAdd', hits: 1 }, { type: 'megaDefAdd', pct: 0.03 }], text: '메가 가드 방어막 +1회 · 방어력 +3%p' }),
+      12: c => ({ ops: [{ type: 'megaExtra', n: 1 }, { type: 'megaDefAdd', pct: 0.05 }, { type: 'megaShieldAdd', hits: 1 }], text: '메가 가드 사용 +1회 · 방어력 +5%p · 방어막 +1회' })
+    }
+  }
+};
+
+/* ---------------------------------------------------------- 4) 일반 별(1·2·4·5·7·8·10·11성) 트랙 사양 */
+const V132_PASS_SPEC = {
+  hpMul: { label: '최대 HP', mode: 'pct', cap: 8 },
+  defMul: { label: '피해 감소', mode: 'pct', cap: 8 },
+  atkMul: { label: '공격 데미지', mode: 'pct', cap: 8 },
+  spdMul: { label: '이동 속도', mode: 'pct', cap: 8 },
+  invulnAdd: { label: '피격 무적', mode: 'sec', f: 0.14, cap: 8 },
+  critAdd: { label: '치명타 확률', mode: 'pct', cap: 8 },
+  healMul: { label: '아이템 회복량', mode: 'pct', cap: 8 },
+  burnRes: { label: '화상 저항', mode: 'pct', cap: 8 },
+  krRes: { label: '카르마 저항', mode: 'pct', cap: 8 },
+  lowHpDef: { label: '저체력 피해 감소', mode: 'pct', cap: 8 },
+  regen: { label: '턴 회복', mode: 'int', f: 0.14, cap: 8, suffix: '' },
+  startHeal: { label: '전투 시작 회복', mode: 'int', f: 0.14, cap: 8, suffix: '' },
+  startShield: { label: '전투 시작 보호막', mode: 'int', cap: 2, suffix: '회' }
+};
+const V132_ACTIVE_SPEC = {
+  slow: [['mul', { label: '패턴 속도', mode: 'reduce', f: 0.09, cap: 6 }], ['dur', { label: '감속 시간', mode: 'sec', f: 0.08, cap: 6 }]],
+  stop: [['dur', { label: '정지 시간', mode: 'sec', f: 0.08, cap: 6 }]],
+  shield: [['hits', { label: '보호막', mode: 'int', cap: 3, suffix: '회' }]],
+  purify: [['count', { label: '정화 탄환', mode: 'int', cap: 4, suffix: '발' }]],
+  heal: [['pct', { label: 'HP 회복', mode: 'pct', f: 0.10, cap: 8 }]],
+  defUp: [['pct', { label: '피해 감소', mode: 'pct', f: 0.10, cap: 8 }], ['turns', { label: '지속 턴', mode: 'int', cap: 1, suffix: '턴' }]],
+  atkUp: [['pct', { label: '공격 데미지 증가', mode: 'pct', f: 0.10, cap: 8 }], ['attacks', { label: '공격 횟수', mode: 'int', cap: 3, suffix: '회' }]],
+  cleanse: [['invuln', { label: '해제 무적', mode: 'sec', f: 0.08, cap: 6 }]],
+  invuln: [['dur', { label: '무적 시간', mode: 'sec', f: 0.08, cap: 6 }]],
+  strike: [['dmg', { label: '보스 피해', mode: 'int', f: 0.10, cap: 8, suffix: '' }]],
+  strikeStop: [['dmg', { label: '보스 피해', mode: 'int', f: 0.10, cap: 8, suffix: '' }], ['stop', { label: '정지 시간', mode: 'sec', f: 0.08, cap: 4 }]],
+  siphon: [['dmg', { label: '보스 피해', mode: 'int', f: 0.10, cap: 8, suffix: '' }], ['healPct', { label: '흡수 회복', mode: 'pct', f: 0.10, cap: 6 }]],
+  regen: [['per', { label: '턴 회복량', mode: 'int', cap: 4, suffix: '' }], ['turns', { label: '지속 턴', mode: 'int', cap: 1, suffix: '턴' }]],
+  critNext: [['mult', { label: '치명타 배율', mode: 'x', f: 0.06, cap: 4 }], ['attacks', { label: '확정 치명타', mode: 'int', cap: 3, suffix: '회' }]],
+  reflect: [['hits', { label: '반사 횟수', mode: 'int', cap: 3, suffix: '회' }], ['dmg', { label: '반사 피해', mode: 'int', f: 0.10, cap: 6, suffix: '' }]],
+  haste: [['pct', { label: '이동 속도 증가', mode: 'pct', f: 0.09, cap: 8 }], ['turns', { label: '지속 턴', mode: 'int', cap: 1, suffix: '턴' }]],
+  overload: [['atkPct', { label: '공격 데미지 증가', mode: 'pct', f: 0.08, cap: 8 }], ['attacks', { label: '공격 횟수', mode: 'int', cap: 1, suffix: '회' }]],
+  reviveGuard: [['pct', { label: '부활 HP', mode: 'pct', f: 0.08, cap: 8 }]],
+  balance: [['pct', { label: 'HP 회복', mode: 'pct', f: 0.10, cap: 8 }], ['invuln', { label: '무적 시간', mode: 'sec', f: 0.08, cap: 4 }]],
+  fullHeal: [],
+  mega_guard: []
+};
+
+function v132MakeTrack(src, key, spec, base, kind, rar) {
+  const rk = V132_RAR_K[rar] || 1;
+  const f = spec.f != null ? spec.f : 0.165;
+  let step = 1;
+  if (spec.mode === 'pct') step = v132PC(base * f * rk, 0.002, 0.5);
+  else if (spec.mode === 'sec') step = v132SC(base * f * rk, 0.01, 1);
+  else if (spec.mode === 'reduce') step = v132SC(Math.max(0.02, (1 - base) * f * rk), 0.02, 0.2);
+  else if (spec.mode === 'x') step = Math.max(0.02, Math.round(base * f * rk * 100) / 100);
+  else if (spec.mode === 'int') step = spec.f != null ? Math.max(1, Math.round(base * spec.f * rk)) : 1;
+  const cap = spec.cap != null ? spec.cap : 8;
+  return { src, key, kind, mode: spec.mode, base, step, cap, label: spec.label, suffix: spec.suffix || '' };
+}
+function v132GainText(tr, amt, cum) {
+  const lab = tr.label;
+  const base = tr.base;
+  if (tr.mode === 'pct') return lab + ' +' + v132PctStr(amt) + ' (기본 ' + v132PctStr(base) + '·누적 +' + v132PctStr(cum) + ')';
+  if (tr.mode === 'sec') return lab + ' +' + amt.toFixed(2) + '초 (기본 ' + base.toFixed(2) + '초·누적 +' + cum.toFixed(2) + '초)';
+  if (tr.mode === 'reduce') return lab + ' -' + amt.toFixed(2) + ' (기본 ' + base.toFixed(2) + '·누적 -' + cum.toFixed(2) + ')';
+  if (tr.mode === 'x') return lab + ' +' + amt.toFixed(2) + ' (기본 ' + base.toFixed(2) + '·누적 +' + cum.toFixed(2) + ')';
+  return lab + ' +' + amt + tr.suffix + ' (기본 ' + base + tr.suffix + '·누적 +' + cum + tr.suffix + ')';
+}
+
+/* ---------------------------------------------------------- 5) 고유 능력 이름 은행 (150종 × 4 = 600개 전부 고유) */
+const V132_NAME_BANK = {};
+(function () {
+  const used = {};
+  const regSet = {};
+  for (const s in V132_REG_NOUN) regSet[V132_REG_NOUN[s]] = 1;
+  for (let i = 0; i < ORB_LIST.length; i++) {
+    const o = ORB_LIST[i];
+    const theme = v132ThemeOf(o);
+    const core = v132CoreWord(o);
+    const bank = {};
+    const sp = V132_SPECIAL_MS[o.id];
+    for (let j = 0; j < V132_MS_STARS.length; j++) {
+      const s = V132_MS_STARS[j];
+      let name = null;
+      if (sp && sp.names && sp.names[s]) name = sp.names[s];
+      else {
+        const rec = V132_RECIPES[theme];
+        const nouns = (rec && rec.nouns && rec.nouns[s]) || ['각성'];
+        for (let k = 0; k < nouns.length; k++) {
+          const noun = nouns[(o.index + k) % nouns.length];
+          if (noun === core) continue;   /* 'X의 X' 반복 방지 */
+          if (regSet[noun]) continue;    /* 일반 별 이름(씨앗·단련 등)과 겹침 방지 */
+          const cand = core + '의 ' + noun;
+          if (!used[cand]) { name = cand; break; }
+        }
+        if (!name) name = o.name + '의 ' + nouns[0];
+      }
+      if (used[name]) { /* 시그니처 이름 충돌 방지 */ name = o.name + ' · ' + name; }
+      used[name] = 1;
+      bank[s] = name;
+    }
+    for (let j = 0; j < V132_REG_STARS.length; j++) {
+      const s = V132_REG_STARS[j];
+      bank[s] = core + '의 ' + V132_REG_NOUN[s];
+    }
+    V132_NAME_BANK[o.id] = bank;
+  }
+})();
+
+/* ---------------------------------------------------------- 6) 승급 플랜 생성 */
+function v132BuildRegular(def, plan, names) {
+  const rar = def.rarity || 'common';
+  const act = def.active || null;
+  const kind = act ? act.kind : null;
+  const isTrigger = !!def.trigger || kind === 'mega_guard';
+  const isFullHeal = kind === 'fullHeal';
+
+  if (isTrigger) {
+    for (const s of V132_REG_STARS) plan.stars[s] = { star: s, milestone: false, name: names[s] || '', ops: [], text: '' };
+    if (def.trigger === 'time_shard') {
+      for (const s of V132_REG_STARS) {
+        const E = plan.stars[s];
+        if (s === 1 || s === 4 || s === 7 || s === 10) { E.ops = [{ type: 'reviveInvuln', sec: 0.25 }]; E.text = '부활 HP ' + (5 * s) + '% · 부활 무적 +0.25초'; }
+        else { E.ops = [{ type: 'reviveClear', radius: 22 }]; E.text = '부활 HP ' + (5 * s) + '% · 소거 반경 +22'; }
+      }
+    }
+    plan._triggerDeferred = true;
+    return;
+  }
+  if (isFullHeal) {
+    for (const s of V132_REG_STARS) {
+      const text = (s % 4 === 0)
+        ? ('사용 시 방어막 +1회 (총 ' + Math.floor(s / 4) + '회)')
+        : ('사용 시 무적 +0.1초 (총 ' + (s * 0.1).toFixed(1) + '초)');
+      plan.stars[s] = { star: s, milestone: false, name: names[s] || '', ops: [], text };
+    }
+    return;
+  }
+  /* 트랙: 액티브가 있으면 액티브 수치가 주력, 패시브 수치가 보조 */
+  const tracks = [];
+  if (act && V132_ACTIVE_SPEC[kind]) {
+    const specs = V132_ACTIVE_SPEC[kind];
+    for (let i = 0; i < specs.length; i++) {
+      const key = specs[i][0], spec = specs[i][1];
+      const base = act[key];
+      if (typeof base !== 'number') continue;
+      tracks.push(v132MakeTrack('active', key, spec, base, kind, rar));
+    }
+  }
+  const p = def.pass || {};
+  const passOrder = ['hpMul', 'defMul', 'atkMul', 'spdMul', 'invulnAdd', 'critAdd', 'healMul', 'burnRes', 'krRes', 'lowHpDef', 'regen', 'startHeal', 'startShield'];
+  for (let i = 0; i < passOrder.length; i++) {
+    const key = passOrder[i];
+    if (typeof p[key] !== 'number' || !p[key]) continue;
+    const spec = V132_PASS_SPEC[key]; if (!spec) continue;
+    tracks.push(v132MakeTrack('pass', key, spec, p[key], null, rar));
+  }
+  if (p.vs) for (const g in p.vs) {
+    if (!p.vs[g]) continue;
+    tracks.push(v132MakeTrack('pass', 'vs_' + g, { label: (typeof ORB_GROUP_LABEL !== 'undefined' ? ORB_GROUP_LABEL[g] : g) + '전 피해 감소', mode: 'pct', f: 0.165, cap: 8 }, p.vs[g], null, rar));
+  }
+  if (!tracks.length) {
+    if (p.firstTurnShield) tracks.push(v132MakeTrack('pass', 'invulnAdd', V132_PASS_SPEC.invulnAdd, 0.02, null, rar));
+    else tracks.push(v132MakeTrack('pass', 'hpMul', V132_PASS_SPEC.hpMul, 0.02, null, rar));
+  }
+  const used = tracks.map(() => 0);
+  for (let i = 0; i < V132_REG_STARS.length; i++) {
+    const s = V132_REG_STARS[i];
+    let ti = -1;
+    const secSlot = (i === 2 || i === 5 || i === 6);
+    if (secSlot && tracks.length > 1) {
+      for (let j = 1; j < tracks.length; j++) if (used[j] < tracks[j].cap) { ti = j; break; }
+    }
+    if (ti < 0) for (let j = 0; j < tracks.length; j++) if (used[j] < tracks[j].cap) { ti = j; break; }
+    if (ti < 0) {
+      /* 모든 트랙이 cap — 남은 별은 가장 여유 있는 트랙에 최소치로 */
+      let best = 0;
+      for (let j = 1; j < tracks.length; j++) if (used[j] / tracks[j].cap < used[best] / tracks[best].cap) best = j;
+      ti = best;
+    }
+    used[ti]++;
+    const tr = tracks[ti];
+    const amt = tr.step;
+    const cum = v132Round(amt * used[ti], tr.mode);
+    plan.stars[s] = {
+      star: s, milestone: false, name: names[s] || '', ops: [],
+      gain: { src: tr.src, key: tr.key, kind: tr.kind, amt: amt },
+      text: v132GainText(tr, amt, cum)
+    };
+  }
+}
+
+function v132BuildPlan(def) {
+  const plan = { id: def.id, theme: v132ThemeOf(def), core: v132CoreWord(def), stars: [null] };
+  def._v132Plan = plan;   /* 재귀 방지 — orbEnhTriggerInfo→orbAuxMul→orbStarBonus가 이 plan을 본다 */
+  const names = V132_NAME_BANK[def.id] || {};
+  const rar = def.rarity || 'common';
+  for (let i = 0; i < V132_MS_STARS.length; i++) {
+    const s = V132_MS_STARS[i];
+    const c = { def, star: s, rar, P: (V132_RAR_POW[rar] || 1) * V132_STAR_F[s] * v132OwnPower(def), act: def.active || null, p: def.pass || {} };
+    const sp = V132_SPECIAL_MS[def.id];
+    const altArr = V132_MS_ALT[plan.theme] && V132_MS_ALT[plan.theme][s];
+    /* 6성·8·9성 대체 레시피 선택: index의 다른 비트를 써서 (6성,9성) 조합이 4가지로 갈리게 */
+    const varIdx = altArr ? (s === 9 ? ((def.index >> 1) % altArr.length) : (def.index % altArr.length)) : 0;
+    const fn = altArr ? altArr[varIdx] : V132_RECIPES[plan.theme].ms[s];
+    const res = (sp && sp.ms && sp.ms[s]) ? sp.ms[s](c) : fn(c);
+    plan.stars[s] = {
+      star: s, milestone: true,
+      name: names[s] || ('고유 능력 ' + s + '성'),
+      text: res.text + ' · 효과 ×' + V132_EFFECT_MUL[s].toFixed(2),
+      ops: res.ops || []
+    };
+  }
+  v132BuildRegular(def, plan, names);
+  if (plan._triggerDeferred) {
+    for (let i = 0; i < V132_REG_STARS.length; i++) {
+      const s = V132_REG_STARS[i];
+      const E = plan.stars[s];
+      if (def.trigger === 'time_shard') continue;
+      const sbA = orbStarBonus(s - 1, def), sbB = orbStarBonus(s, def);
+      if (def.trigger === 'rage') {
+        const ia = orbEnhTriggerInfo(def, s - 1), ib = orbEnhTriggerInfo(def, s);
+        const dd = Math.round((ib.def - (sbB.rageDef || 0) - (ia.def - (sbA.rageDef || 0))) * 10000) / 100;
+        const da = Math.round((ib.atk - (sbB.rageAtk || 0) - (ia.atk - (sbA.rageAtk || 0))) * 10000) / 100;
+        const ds = Math.round((ib.spd - (sbB.rageSpd || 0) - (ia.spd - (sbA.rageSpd || 0))) * 10000) / 100;
+        E.text = '격분 방어 +' + dd + '%p·공격 +' + da + '%p·이동 +' + ds + '%p';
+      } else if (def.trigger === 'phoenix') {
+        const ia = orbEnhTriggerInfo(def, s - 1).pct, ib = orbEnhTriggerInfo(def, s).pct;
+        const ba = ia - (sbA.reviveHpAdd || 0), bb = ib - (sbB.reviveHpAdd || 0);
+        const d = Math.round((bb - ba) * 10000) / 100;
+        E.text = d > 0 ? ('부활 HP +' + d + '%p → ' + v132PctStr(bb)) : ('부활 HP 최대 (' + v132PctStr(bb) + ')');
+      } else if (def.active && def.active.kind === 'mega_guard') {
+        const ia = orbEnhTriggerInfo(def, s - 1), ib = orbEnhTriggerInfo(def, s);
+        const ba = { charges: ia.charges - (sbA.megaExtra || 0), shield: ia.shield - (sbA.megaShieldAdd || 0), defAdd: ia.defAdd - (sbA.megaDefAdd || 0) };
+        const bb = { charges: ib.charges - (sbB.megaExtra || 0), shield: ib.shield - (sbB.megaShieldAdd || 0), defAdd: ib.defAdd - (sbB.megaDefAdd || 0) };
+        const parts = [];
+        if (bb.charges > ba.charges) parts.push('사용 횟수 +1');
+        if (bb.shield > ba.shield) parts.push('방어막 +1회');
+        const dd = Math.round((bb.defAdd - ba.defAdd) * 10000) / 100;
+        if (dd > 0) parts.push('방어 +' + dd + '%p');
+        E.text = parts.join(' · ') || '고유 성능 상승';
+      }
+    }
+  }
+  return plan;
+}
+function orbStarPlan(def) {
+  if (!def || !def.id) return null;
+  return def._v132Plan || v132BuildPlan(def);
+}
+function orbStarEntry(def, star) {
+  const plan = orbStarPlan(def); if (!plan) return null;
+  return plan.stars[clamp(Math.floor(Number(star) || 0), 0, 12)] || null;
+}
+/* 하위 호환: orbStarAbility(def, star) — 예전 orbStarAbility(star) 형태도 무시하고 null */
+function orbStarAbility(a, b) {
+  if (typeof a === 'number') { if (typeof b === 'object') return orbStarEntry(b, a); return null; }
+  if (typeof b === 'number') return orbStarEntry(a, b);
+  return null;
+}
+
+/* ---------------------------------------------------------- 7) 별 합산(보너스) 객체 */
+function v132ZeroStar() {
+  return {
+    effectMul: 1,
+    hpFlat: 0, hpPct: 0, atkPct: 0, spdPct: 0, critAdd: 0, dmgCut: 0, cdCut: 0, regen: 0, shieldMit: 0,
+    startShield: 0, startHealPct: 0, healMul: 0, invulnAdd: 0, krResAdd: 0,
+    startStrike: 0, turnStrike: 0, siphonDmg: 0, siphonPct: 0,
+    thornsDmg: 0, thornsMax: 0,
+    hastePct: 0, hasteTurns: 0,
+    startSlowMul: 1, startSlowDur: 0,
+    firstStop: 0, purifyTurn: 0, extraCharge: 0,
+    firstAtkPct: 0, executeThresh: 0, executePct: 0,
+    lowHpInvulnDur: 0, lowHpInvulnHeal: 0, lowHpShield: 0,
+    revivePct: 0, reviveCount: 0, reviveHpAdd: 0, reviveInvuln: 0, reviveClear: 0, reviveStop: 0, reviveExtra: 0,
+    ward: {}, firstCrit: 0,
+    rageDef: 0, rageAtk: 0, rageSpd: 0, megaExtra: 0, megaDefAdd: 0, megaShieldAdd: 0
+  };
+}
+function v132ApplyOp(agg, op) {
+  if (!op) return;
+  switch (op.type) {
+    case 'startStrike': agg.startStrike += op.dmg || 0; break;
+    case 'turnStrike': agg.turnStrike += op.dmg || 0; break;
+    case 'startSiphon': agg.siphonDmg += op.dmg || 0; agg.siphonPct += op.pct || 0; break;
+    case 'thorns': agg.thornsDmg += op.dmg || 0; agg.thornsMax += op.max || 0; break;
+    case 'dmgCut': agg.dmgCut += op.pct || 0; break;
+    case 'atkPct': agg.atkPct += op.pct || 0; break;
+    case 'spdPct': agg.spdPct += op.pct || 0; break;
+    case 'critAdd': agg.critAdd += op.pct || 0; break;
+    case 'hasteFirst': agg.hastePct = Math.max(agg.hastePct, op.pct || 0); agg.hasteTurns = Math.max(agg.hasteTurns, op.turns || 0); break;
+    case 'startShield': agg.startShield += op.hits || 0; break;
+    case 'regenTurn': agg.regen += op.amt || 0; break;
+    case 'maxHpPct': agg.hpPct += op.pct || 0; break;
+    case 'startHealPct': agg.startHealPct += op.pct || 0; break;
+    case 'healMulAdd': agg.healMul += op.pct || 0; break;
+    case 'startSlow': agg.startSlowMul = Math.min(agg.startSlowMul, op.mul || 1); agg.startSlowDur = Math.max(agg.startSlowDur, op.dur || 0); break;
+    case 'firstStop': agg.firstStop += op.dur || 0; break;
+    case 'purifyTurn': agg.purifyTurn += op.count || 0; break;
+    case 'cdCut': agg.cdCut += op.pct || 0; break;
+    case 'extraCharge': agg.extraCharge += op.n || 0; break;
+    case 'firstAtkPct': agg.firstAtkPct += op.pct || 0; break;
+    case 'execute': agg.executeThresh = Math.max(agg.executeThresh, op.thresh || 0); agg.executePct += op.pct || 0; break;
+    case 'lowHpInvuln': agg.lowHpInvulnDur += op.dur || 0; agg.lowHpInvulnHeal += op.healPct || 0; break;
+    case 'lowHpShield': agg.lowHpShield += op.hits || 0; break;
+    case 'revive': agg.revivePct = Math.max(agg.revivePct, op.pct || 0); agg.reviveCount += op.count || 0; break;
+    case 'reviveHpAdd': agg.reviveHpAdd += op.pct || 0; break;
+    case 'reviveInvuln': agg.reviveInvuln += op.sec || 0; break;
+    case 'reviveClear': agg.reviveClear += op.radius || 0; break;
+    case 'reviveStop': agg.reviveStop += op.sec || 0; break;
+    case 'reviveExtra': agg.reviveExtra += op.n || 0; break;
+    case 'wardGroup': agg.ward[op.group] = (agg.ward[op.group] || 0) + (op.cut || 0); break;
+    case 'krResAdd': agg.krResAdd += op.pct || 0; break;
+    case 'firstCrit': agg.firstCrit = 1; break;
+    case 'rageAmp': agg.rageDef += op.def || 0; agg.rageAtk += op.atk || 0; agg.rageSpd += op.spd || 0; break;
+    case 'megaExtra': agg.megaExtra += op.n || 0; break;
+    case 'megaDefAdd': agg.megaDefAdd += op.pct || 0; break;
+    case 'megaShieldAdd': agg.megaShieldAdd += op.hits || 0; break;
+    default: break;
+  }
+}
+/* 한 오브의 승급 성(0~12) 하나가 주는 고유 능력 합산 — orbStarBonus(lv, def) */
+function orbStarBonus(lv, def) {
+  lv = clamp(Math.floor(Number(lv) || 0), 0, 12);
+  const agg = v132ZeroStar();
+  if (!def || !def.id) return agg;
+  const plan = orbStarPlan(def); if (!plan) return agg;
+  for (let s = 1; s <= lv; s++) {
+    const E = plan.stars[s]; if (!E) continue;
+    if (E.milestone) agg.effectMul *= V132_EFFECT_MUL[s];
+    if (E.ops && E.ops.length) for (let i = 0; i < E.ops.length; i++) v132ApplyOp(agg, E.ops[i]);
+  }
+  return agg;
+}
+function v132MergeStar(total, b) {
+  if (!b) return total;
+  total.effectMul *= (b.effectMul || 1);
+  const add = ['hpFlat', 'hpPct', 'atkPct', 'spdPct', 'critAdd', 'dmgCut', 'cdCut', 'regen', 'shieldMit', 'startShield', 'startHealPct', 'healMul', 'invulnAdd', 'krResAdd', 'startStrike', 'turnStrike', 'siphonDmg', 'siphonPct', 'thornsDmg', 'thornsMax', 'firstStop', 'purifyTurn', 'extraCharge', 'firstAtkPct', 'executePct', 'lowHpInvulnDur', 'lowHpInvulnHeal', 'lowHpShield', 'reviveCount', 'reviveHpAdd', 'reviveInvuln', 'reviveClear', 'reviveStop', 'reviveExtra', 'rageDef', 'rageAtk', 'rageSpd', 'megaExtra', 'megaDefAdd', 'megaShieldAdd'];
+  for (let i = 0; i < add.length; i++) { const k = add[i]; total[k] = (total[k] || 0) + (b[k] || 0); }
+  total.hastePct = Math.max(total.hastePct || 0, b.hastePct || 0);
+  total.hasteTurns = Math.max(total.hasteTurns || 0, b.hasteTurns || 0);
+  total.startSlowMul = Math.min(total.startSlowMul, b.startSlowMul != null ? b.startSlowMul : 1);
+  total.startSlowDur = Math.max(total.startSlowDur || 0, b.startSlowDur || 0);
+  total.executeThresh = Math.max(total.executeThresh || 0, b.executeThresh || 0);
+  total.revivePct = Math.max(total.revivePct || 0, b.revivePct || 0);
+  total.firstCrit = (total.firstCrit || 0) || (b.firstCrit || 0);
+  if (b.ward) for (const g in b.ward) total.ward[g] = (total.ward[g] || 0) + b.ward[g];
+  return total;
+}
+function v132ClampStar(t) {
+  if (!t) return t;
+  t.dmgCut = Math.min(0.35, t.dmgCut || 0);
+  t.atkPct = Math.min(1.5, t.atkPct || 0);
+  t.spdPct = Math.min(0.9, t.spdPct || 0);
+  t.critAdd = Math.min(0.5, t.critAdd || 0);
+  t.cdCut = Math.min(0.5, t.cdCut || 0);
+  t.hpPct = Math.min(0.6, t.hpPct || 0);
+  t.healMul = Math.min(1.0, t.healMul || 0);
+  t.krResAdd = Math.min(0.6, t.krResAdd || 0);
+  t.startSlowMul = Math.max(0.3, Math.min(1, t.startSlowMul == null ? 1 : t.startSlowMul));
+  t.reviveHpAdd = Math.min(0.6, t.reviveHpAdd || 0);
+  t.reviveClear = Math.min(300, t.reviveClear || 0);
+  t.executePct = Math.min(1.0, t.executePct || 0);
+  t.firstAtkPct = Math.min(1.0, t.firstAtkPct || 0);
+  for (const g in t.ward) t.ward[g] = Math.min(0.5, t.ward[g]);
+  return t;
+}
+/* 장착 중인 두 오브의 승급 성(고유 능력 + 배율) 합산 */
+function orbEquipStarTotal() {
+  const total = v132ZeroStar();
+  if (typeof orbStore === 'undefined' || !orbStore || !orbStore.equipped) return total;
+  for (let i = 0; i < orbStore.equipped.length; i++) {
+    const id = orbStore.equipped[i];
+    if (!id) continue;
+    const def = ORB_BY_ID[id]; if (!def) continue;
+    v132MergeStar(total, orbStarBonus(orbEnhLevel(id), def));
+  }
+  return v132ClampStar(total);
+}
+
+/* ---------------------------------------------------------- 8) 패시브·액티브 수치에 일반 별 상승분 반영 */
+function v132PassHasGain(def, lv) {
+  if (!def || !def.id || !(lv > 0)) return false;
+  const plan = orbStarPlan(def); if (!plan) return false;
+  for (let s = 1; s <= lv; s++) { const E = plan.stars[s]; if (E && E.gain && E.gain.src === 'pass') return true; }
+  return false;
+}
+function v132ApplyPassGain(out, def, lv) {
+  if (!def || !def.id || !(lv > 0)) return out;
+  const plan = orbStarPlan(def); if (!plan) return out;
+  const sums = {};
+  for (let s = 1; s <= lv; s++) {
+    const E = plan.stars[s]; if (!E || !E.gain || E.gain.src !== 'pass') continue;
+    sums[E.gain.key] = (sums[E.gain.key] || 0) + E.gain.amt;
+  }
+  for (const k in sums) {
+    const g = Math.round(sums[k] * 10000) / 10000;
+    if (k.indexOf('vs_') === 0) {
+      const grp = k.slice(3);
+      out.vs = Object.assign({}, out.vs || {});
+      out.vs[grp] = Math.min(0.6, Math.round(((out.vs[grp] || 0) + g) * 1000) / 1000);
+      continue;
+    }
+    const cur = out[k] || 0;
+    if (k === 'hpMul') out.hpMul = Math.min(2.0, Math.round((cur + g) * 1000) / 1000);
+    else if (k === 'defMul') out.defMul = Math.min(0.6, Math.round((cur + g) * 1000) / 1000);
+    else if (k === 'atkMul') out.atkMul = Math.min(2.5, Math.round((cur + g) * 1000) / 1000);
+    else if (k === 'spdMul') out.spdMul = Math.min(0.9, Math.round((cur + g) * 1000) / 1000);
+    else if (k === 'invulnAdd') out.invulnAdd = Math.min(0.6, Math.round((cur + g) * 100) / 100);
+    else if (k === 'critAdd') out.critAdd = Math.min(0.6, Math.round((cur + g) * 1000) / 1000);
+    else if (k === 'healMul') out.healMul = Math.min(2.0, Math.round((cur + g) * 1000) / 1000);
+    else if (k === 'burnRes') out.burnRes = Math.min(0.8, Math.round((cur + g) * 1000) / 1000);
+    else if (k === 'krRes') out.krRes = Math.min(0.75, Math.round((cur + g) * 1000) / 1000);
+    else if (k === 'lowHpDef') out.lowHpDef = Math.min(0.7, Math.round((cur + g) * 1000) / 1000);
+    else if (k === 'regen') out.regen = cur + g;
+    else if (k === 'startHeal') out.startHeal = cur + g;
+    else if (k === 'startShield') out.startShield = cur + g;
+    else out[k] = cur + g;
+  }
+  return out;
+}
+function v132ActiveHasGain(def, lv, e) {
+  if (!def || !def.id || !(lv > 0) || !e) return false;
+  const plan = orbStarPlan(def); if (!plan) return false;
+  for (let s = 1; s <= lv; s++) { const E = plan.stars[s]; if (E && E.gain && E.gain.src === 'active' && E.gain.kind === e.kind) return true; }
+  return false;
+}
+function v132ApplyActiveGain(out, e, def, lv) {
+  if (!e || !out || !def || !def.id || !(lv > 0)) return out;
+  const plan = orbStarPlan(def); if (!plan) return out;
+  const sums = {};
+  for (let s = 1; s <= lv; s++) {
+    const E = plan.stars[s]; if (!E || !E.gain || E.gain.src !== 'active') continue;
+    if (E.gain.kind !== e.kind) continue;
+    sums[E.gain.key] = (sums[E.gain.key] || 0) + E.gain.amt;
+  }
+  for (const k in sums) {
+    const g = Math.round(sums[k] * 1000) / 1000;
+    if (k === 'dmg' && out.dmg != null) out.dmg = Math.round(out.dmg + g);
+    else if (k === 'pct' && out.pct != null) out.pct = Math.min(e.kind === 'heal' || e.kind === 'balance' ? 1 : 0.95, Math.round((out.pct + g) * 1000) / 1000);
+    else if (k === 'dur' && out.dur != null) out.dur = Math.min(12, Math.round((out.dur + g) * 100) / 100);
+    else if (k === 'stop' && out.stop != null) out.stop = Math.min(10, Math.round((out.stop + g) * 100) / 100);
+    else if (k === 'invuln' && out.invuln != null) out.invuln = Math.min(8, Math.round((out.invuln + g) * 100) / 100);
+    else if (k === 'hits' && out.hits != null) out.hits = Math.min(12, out.hits + g);
+    else if (k === 'count' && out.count != null) out.count = out.count + g;
+    else if (k === 'turns' && out.turns != null) out.turns = out.turns + g;
+    else if (k === 'attacks' && out.attacks != null) out.attacks = out.attacks + g;
+    else if (k === 'per' && out.per != null) out.per = out.per + g;
+    else if (k === 'healPct' && out.healPct != null) out.healPct = Math.min(1, Math.round((out.healPct + g) * 1000) / 1000);
+    else if (k === 'mult' && out.mult != null) out.mult = Math.round((out.mult + g) * 100) / 100;
+    else if (k === 'mul' && out.mul != null) out.mul = Math.max(0.2, Math.min(0.95, Math.round((out.mul - g) * 100) / 100));
+    else if (k === 'atkPct' && out.atkPct != null) out.atkPct = Math.min(10, Math.round((out.atkPct + g) * 1000) / 1000);
+  }
+  return out;
+}
+
+/* ---------------------------------------------------------- 9) 효과 설명 보조 · 전투 훅 보조 */
+function v132MilestoneLines(def, lv) {
+  if (!def || !(lv > 0)) return [];
+  const out = [];
+  for (let i = 0; i < V132_MS_STARS.length; i++) {
+    const s = V132_MS_STARS[i];
+    if (lv >= s) { const E = orbStarEntry(def, s); if (E) out.push(['3', '6', '9', '12'][i] + '성 고유 능력 [' + E.name + '] 활성'); }
+  }
+  return out;
+}
+/* 적 턴 시작 (30-game startEnemyTurn에서 호출) — 정화 탄환 보급 */
+function orbOnEnemyTurnStart() {
+  const O = G.orb; if (!O || O.sealed) return;
+  if (O.star && O.star.purifyTurn > 0) O.purifyLeft = Math.min(12, (O.purifyLeft || 0) + O.star.purifyTurn);
+}
+/* 부활 직후 공통 효과 — 무적 · 탄 소거 · 패턴 정지 */
+function v132AfterRevive(O) {
+  if (!O || !O.star) return;
+  const st = O.star;
+  if (st.reviveInvuln > 0) G.invuln = Math.max(G.invuln, st.reviveInvuln);
+  if (st.reviveStop > 0) O.stopT = Math.max(O.stopT || 0, st.reviveStop);
+  if (st.reviveClear > 0) {
+    let n = 0;
+    for (let i = 0; i < G.bullets.length; i++) {
+      const b = G.bullets[i];
+      if (!b || b.dead || b.type === 'platform') continue;
+      const d = Math.hypot((b.x || 0) - G.soul.x, (b.y || 0) - G.soul.y);
+      if (d <= st.reviveClear) { b.dead = true; n++; }
+    }
+    orbPushVfx({ style: 'shieldblock', c1: '#ffe58a', c2: '#6fd8ff', dur: 1.1, x: G.soul.x, y: G.soul.y });
+    addFx('탄 소거 ' + st.reviveClear, G.soul.x, G.soul.y - 40, '#ffe9a8', 1.1);
+  }
+}
+
+/* ---------------------------------------------------------- 10) 상세 모달 · 배너 전용 아이콘 */
+function v132DrawCrown(cx, cy, s, col) {
+  ctx.save();
+  ctx.fillStyle = col || '#ffd84a';
+  ctx.strokeStyle = 'rgba(70,40,0,0.55)';
+  ctx.lineWidth = Math.max(0.6, s * 0.16);
+  ctx.beginPath();
+  ctx.moveTo(cx - s, cy + s * 0.55);
+  ctx.lineTo(cx - s, cy - s * 0.35);
+  ctx.lineTo(cx - s * 0.45, cy + s * 0.10);
+  ctx.lineTo(cx, cy - s * 0.80);
+  ctx.lineTo(cx + s * 0.45, cy + s * 0.10);
+  ctx.lineTo(cx + s, cy - s * 0.35);
+  ctx.lineTo(cx + s, cy + s * 0.55);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+const V132_STAR_LIST_H = 132;
+
+/* 상세 모달 승급 박스 — 1~12성 전용 별 목록 (3·6·9·12성 고유 능력 금빛 강조) */
+function v132DrawStarList(px, pw, x0, y0, def, lv) {
+  const colW = (pw - 40 - 8) / 2;
+  const rowH = [15, 15, 31, 15, 15, 31];
+  const rowY = [0, 15, 30, 61, 76, 91];
+  for (let r = 0; r < 6; r++) {
+    for (let col = 0; col < 2; col++) {
+      const star = r + 1 + col * 6;
+      const E = orbStarEntry(def, star); if (!E) continue;
+      const ax = x0 + col * (colW + 8), ay = y0 + rowY[r];
+      const got = lv >= star;
+      if (E.milestone) {
+        /* 고유 능력 — 금빛 왕관 카드 */
+        ctx.save();
+        ctx.globalAlpha = got ? 1 : 0.42;
+        roundRect(ax - 2, ay, colW, rowH[r] - 2, 5);
+        const bg = ctx.createLinearGradient(ax, ay, ax + colW, ay + rowH[r]);
+        if (got) { bg.addColorStop(0, 'rgba(255,214,80,0.24)'); bg.addColorStop(0.5, 'rgba(255,170,60,0.14)'); bg.addColorStop(1, 'rgba(255,232,140,0.22)'); }
+        else { bg.addColorStop(0, 'rgba(255,214,80,0.07)'); bg.addColorStop(1, 'rgba(255,214,80,0.04)'); }
+        ctx.fillStyle = bg; ctx.fill();
+        ctx.strokeStyle = got ? 'rgba(255,226,122,0.92)' : 'rgba(255,226,122,0.34)';
+        ctx.lineWidth = got ? 1.3 : 1.0;
+        ctx.stroke();
+        ctx.restore();
+        /* 태그 pill: [왕관] N성 고유 */
+        const tag = star + '성 고유';
+        const tfs = 6.0, ttw = measure(tag, tfs, true) + 14;
+        ctx.save();
+        ctx.globalAlpha = got ? 1 : 0.5;
+        roundRect(ax + 1.5, ay + 2.5, ttw, 10, 5);
+        const tg = ctx.createLinearGradient(ax + 1.5, ay + 2.5, ax + 1.5 + ttw, ay + 12.5);
+        if (got) { tg.addColorStop(0, '#fff2b0'); tg.addColorStop(0.5, '#ffd23c'); tg.addColorStop(1, '#ff9a2a'); }
+        else { tg.addColorStop(0, 'rgba(255,226,150,0.34)'); tg.addColorStop(1, 'rgba(200,150,60,0.30)'); }
+        ctx.fillStyle = tg; ctx.fill();
+        ctx.strokeStyle = got ? '#fffbe8' : 'rgba(255,240,200,0.4)';
+        ctx.lineWidth = 0.9; ctx.stroke();
+        v132DrawCrown(ax + 7.2, ay + 7.4, 3.3, got ? '#7a3c00' : 'rgba(90,70,30,0.8)');
+        ctx.restore();
+        txt(tag, ax + 1.5 + ttw / 2 + 3.4, ay + 4.4, tfs, got ? '#3a2200' : 'rgba(255,240,205,0.75)', { align: 'center', kfont: true });
+        /* 고유 이름 */
+        const nx = ax + 1.5 + ttw + 4, nw = colW - ttw - 8;
+        let nfs = 7.2;
+        if (measure(E.name, nfs, true) > nw) nfs = Math.max(5.4, nfs * nw / measure(E.name, nfs, true));
+        txt(E.name, nx, ay + 3.2, nfs, got ? '#ffe27a' : 'rgba(255,240,200,0.8)', { kfont: true });
+        /* 설명 (최대 2줄 자동 축소) */
+        const tw = colW - 8;
+        let lines = [], fs = 6.2;
+        for (const f2 of [6.2, 5.8, 5.4, 5.0, 4.6]) {
+          fs = f2;
+          lines = wrapText(E.text, tw, fs, true);
+          if (lines.length <= 2) break;
+        }
+        const ly0 = ay + 13.4;
+        for (let i = 0; i < Math.min(2, lines.length); i++) {
+          let ln = lines[i];
+          if (i === 1 && lines.length > 2) ln = ln.slice(0, Math.max(1, ln.length - 1)) + '…';
+          ctx.save(); ctx.globalAlpha = got ? 1 : 0.45;
+          txt(ln, ax + 3, ly0 + i * 7.6, fs, got ? '#fff3d0' : 'rgba(255,245,220,0.8)', { kfont: true });
+          ctx.restore();
+        }
+      } else {
+        ctx.save();
+        ctx.globalAlpha = got ? 1 : 0.36;
+        txt('★' + star, ax, ay + 1.5, 7.2, got ? '#ffe27a' : 'rgba(255,255,255,0.7)', { kfont: true });
+        let ts = 7.0;
+        const tw = colW - 18;
+        if (measure(E.text, ts, true) > tw) ts = Math.max(5.2, ts * tw / measure(E.text, ts, true));
+        txt(E.text, ax + 18, ay + 1.7, ts, got ? '#ffe9b0' : 'rgba(255,255,255,0.85)', { kfont: true });
+        ctx.restore();
+      }
+    }
+  }
+}
+
+/* ---------------------------------------------------------- 11) 검증용 훅 */
+const V132_DEBUG = {
+  version: 'v13.2',
+  themeOf(id) { const d = ORB_BY_ID[id]; return d ? v132ThemeOf(d) : null; },
+  plan(id) {
+    const d = ORB_BY_ID[id]; if (!d) return null;
+    const p = orbStarPlan(d);
+    return { id: p.id, theme: p.theme, core: p.core, stars: p.stars.slice(1).map(E => ({ star: E.star, milestone: !!E.milestone, name: E.name, text: E.text, ops: E.ops || [], gain: E.gain || null })) };
+  },
+  allPlans() {
+    const out = {};
+    for (let i = 0; i < ORB_LIST.length; i++) out[ORB_LIST[i].id] = V132_DEBUG.plan(ORB_LIST[i].id);
+    return out;
+  },
+  bonus(lv, id) { const d = ORB_BY_ID[id]; return d ? orbStarBonus(lv, d) : null; },
+  equipTotal() { return orbEquipStarTotal(); },
+  lines(id, lv) { const d = ORB_BY_ID[id]; return d ? orbEffectLines(d, lv == null ? orbEnhLevel(id) : lv) : []; },
+  namesBank() { return V132_NAME_BANK; }
 };
 
 /* =====================================================================
@@ -17413,6 +18605,8 @@ function startEnemyTurn(skipTaunt) {
   }
   const P = buildPattern(G.bossId, G.turn);
   G.pattern = P;
+  /* v13.2 — 오브 고유 능력: 적 턴 시작 시 탄환 정화 보급 등 */
+  if (typeof orbOnEnemyTurnStart === 'function') orbOnEnemyTurnStart();
   setBox(P.box || LAY.boxEnemy);
   placeSoul();
   // v5 — 패턴이 정한 영혼 모드(초록 방패·노랑 슈터 포함)를 그대로 쓴다
