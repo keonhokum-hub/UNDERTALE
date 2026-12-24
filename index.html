@@ -3959,6 +3959,15 @@ function drawOrbSlotCard(slot, x, y, w, h) {
   const lv = (typeof orbEnhLevel === 'function') ? orbEnhLevel(def.id) : 0;
   orbCardBg(x, y, w, h, def.rarity, 11);
   txt('SLOT ' + (slot + 1), x + 8, y + 5, 6.2, 'rgba(34,38,50,0.70)', { kfont: true });
+  // v13.1.2 — 보유 개수 ×N 미니 배지 (SLOT 라벨 옆)
+  {
+    const ctxt = '×' + (orbStore.owned[def.id] || 0);
+    const cw1 = Math.max(21, Math.ceil(measure(ctxt, 6.4, true) + 9));
+    roundRect(x + 36, y + 4, cw1, 11.5, 5.75);
+    ctx.fillStyle = 'rgba(22,24,34,0.72)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.42)'; ctx.lineWidth = 1; ctx.stroke();
+    txt(ctxt, x + 36 + cw1 / 2, y + 5.8, 6.4, '#ffffff', { align: 'center', kfont: true });
+  }
   // 투명 유색 구슬 + 블랙 문양
   drawOrbMini(x + 33, y + 43, 21.5, def, 1);
   // 이름 — 밝은 파스텔 위 짙은 차콜
@@ -4034,17 +4043,24 @@ function drawOrbCard(idx, x, y, w, h, def) {
       txt('+' + fLv, x + w - 15, y + 20.5, 6.8, '#ffe9a8', { align: 'center', kfont: true });
     }
   }
-  // 좌상단 — 장착 / 중복 배지
-  if (eq) {
-    const slot = orbStore.equipped[0] === def.id ? 1 : 2;
-    roundRect(x + 4, y + 4, 37, 12.5, 6.25);
-    ctx.fillStyle = 'rgba(255,214,74,0.97)'; ctx.fill();
-    ctx.strokeStyle = 'rgba(120,80,0,0.85)'; ctx.lineWidth = 1; ctx.stroke();
-    txt('장착 ' + slot, x + 22.5, y + 6, 6.8, '#2a1c00', { align: 'center', kfont: true });
-  } else if (n > 1) {
-    roundRect(x + 4, y + 4, 24, 12.5, 6.25);
-    ctx.fillStyle = 'rgba(22,24,34,0.80)'; ctx.fill();
-    txt('×' + n, x + 16, y + 6, 6.8, '#ffffff', { align: 'center', kfont: true });
+  // 좌상단 — 보유 개수 ×N (v13.1.2: ×1도 항상 작게 표시) + 장착 배지(오른쪽에 나란히)
+  {
+    const cntTxt = '×' + n;
+    const cfs = 6.8;
+    const ctw = measure(cntTxt, cfs, true);
+    const cw0 = Math.max(21, Math.ceil(ctw + 9));
+    roundRect(x + 4, y + 4, cw0, 12.5, 6.25);
+    ctx.fillStyle = n > 1 ? 'rgba(22,24,34,0.88)' : 'rgba(22,24,34,0.66)'; ctx.fill();
+    ctx.strokeStyle = n > 1 ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.32)'; ctx.lineWidth = 1; ctx.stroke();
+    txt(cntTxt, x + 4 + cw0 / 2, y + 6, cfs, n > 1 ? '#ffffff' : '#e8eefc', { align: 'center', kfont: true });
+    if (eq) {
+      const slot = orbStore.equipped[0] === def.id ? 1 : 2;
+      const ex = x + 4 + cw0 + 3;
+      roundRect(ex, y + 4, 37, 12.5, 6.25);
+      ctx.fillStyle = 'rgba(255,214,74,0.97)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(120,80,0,0.85)'; ctx.lineWidth = 1; ctx.stroke();
+      txt('장착 ' + slot, ex + 18.5, y + 6, 6.8, '#2a1c00', { align: 'center', kfont: true });
+    }
   }
   // 투명 유색 구슬 + 순수 블랙 문양
   drawOrbMini(x + w / 2, y + 35, 20.5, def, 1);
@@ -4201,7 +4217,7 @@ function drawOrbDetailModal(id) {
   // 큰 구슬 (투명 유색 + 순수 블랙 문양)
   drawOrbMini(px + 70, py + 76, 46, def, 1);
   // 보유 캡슐 (헤더 우상단)
-  const ownTxt = owned ? ('보유 ×' + count + ' · 파편 ' + shards) : '미보유';
+  const ownTxt = owned ? ('보유 ×' + count) : '미보유';
   ctx.save();
   ctx.font = '8.4px ' + KFONT;
   const ow = ctx.measureText(ownTxt).width + 18;
@@ -4255,13 +4271,13 @@ function drawOrbDetailModal(id) {
   txt('승급 강화', upX, upY + 7, 8.6, 'rgba(255,255,255,0.62)', { kfont: true });
   txt('Lv.' + lv + ' / 12', upX + upW, upY + 6, 9.2, lv >= 12 ? '#ff9fe0' : '#ffe58a', { align: 'right', kfont: true });
   if (typeof drawOrbEnhRow === 'function') drawOrbEnhRow(upX - 2, upY + 37.5, 5.2, lv, { big: true, align: 'left', maxW: 156, maxH: 32, fs: 8.4, pill: 'side', pillGap: 5 });
-  // 진행 바 (보유 파편 / 필요 파편)
+  // 진행 바 (보유 ×N / 필요 ×(need+1))
   const pbX = upX, pbY = upY + 58, pbW = upW - 96, pbH = 8;
   if (lv < 12) {
     roundRect(pbX, pbY, pbW, pbH, 4); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
     const pk = clamp(shards / Math.max(1, need), 0, 1);
     if (pk > 0) { roundRect(pbX, pbY, Math.max(5, pbW * pk), pbH, 4); ctx.fillStyle = canUp.ok ? '#ffe27a' : '#4ab8ff'; ctx.fill(); }
-    txt('파편 ' + shards + ' / ' + need, pbX + pbW, pbY - 12, 7.6, canUp.ok ? '#ffe58a' : 'rgba(255,255,255,0.62)', { align: 'right', kfont: true });
+    txt('보유 ×' + count + ' / ×' + (need + 1), pbX + pbW, pbY - 12, 7.6, canUp.ok ? '#ffe58a' : 'rgba(255,255,255,0.62)', { align: 'right', kfont: true });
   } else {
     txt('MAX 달성 — 최고 강화!', pbX, pbY - 2, 8.2, '#ff9fe0', { kfont: true });
   }
@@ -4274,14 +4290,14 @@ function drawOrbDetailModal(id) {
     ctx.fillStyle = ug; ctx.fill();
     ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = 1.6; ctx.stroke();
     txt('승급', ubx + ubw / 2, uby + 5, 10.6, '#2a1a00', { align: 'center', kfont: true });
-    txt('파편 ' + need + '개', ubx + ubw / 2, uby + 18, 7.0, 'rgba(60,36,0,0.82)', { align: 'center', kfont: true });
+    txt('중복 ' + need + '개', ubx + ubw / 2, uby + 18, 7.0, 'rgba(60,36,0,0.82)', { align: 'center', kfont: true });
     uiRect('orb_upgrade', ubx, uby, ubw, ubh);
   } else {
     ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.2; ctx.stroke();
-    const lab = !owned ? '미보유' : (lv >= 12 ? 'MAX' : '파편 부족');
+    const lab = !owned ? '미보유' : (lv >= 12 ? 'MAX' : '중복 부족');
     txt(lab, ubx + ubw / 2, uby + 5, 9.6, lv >= 12 ? '#ff9fe0' : 'rgba(255,255,255,0.45)', { align: 'center', kfont: true });
-    if (owned && lv < 12) txt(need + '개 필요', ubx + ubw / 2, uby + 18, 7.0, 'rgba(255,255,255,0.35)', { align: 'center', kfont: true });
+    if (owned && lv < 12) txt('필요 ×' + (need + 1), ubx + ubw / 2, uby + 18, 7.0, 'rgba(255,255,255,0.35)', { align: 'center', kfont: true });
   }
   // 다음 승급 미리보기 — 바뀌는 수치만
   let py2 = upY + upBaseH + 2;
@@ -4292,7 +4308,7 @@ function drawOrbDetailModal(id) {
   } else if (lv >= 12) {
     txt('★ 12강 MAX — 더 이상 승급할 수 없어요 ★', upX, py2 + 2, 8.2, '#ff9fe0', { kfont: true });
   } else if (owned) {
-    txt('보유 파편이 필요 파편보다 부족해요', upX, py2 + 2, 7.8, 'rgba(255,255,255,0.42)', { kfont: true });
+    txt('같은 오브가 더 있어야 승급할 수 있어요', upX, py2 + 2, 7.8, 'rgba(255,255,255,0.42)', { kfont: true });
   }
   // 하단 버튼
   const by = py + ph - FOOT + 2;
@@ -4409,7 +4425,7 @@ function drawOrbGachaTab() {
     ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1.2; ctx.stroke();
     txt('아직 제작 기록이 없어요', W / 2, listTop + 42, 10.4, 'rgba(255,255,255,0.75)', { align: 'center', kfont: true });
     txt('1회 / 10회 제작으로 첫 파워 오브를 만들어 보세요!', W / 2, listTop + 62, 8.6, 'rgba(255,255,255,0.5)', { align: 'center', kfont: true });
-    txt('중복 오브는 보유 수와 파편으로 조용히 저장돼요.', W / 2, listTop + 78, 8, 'rgba(255,255,255,0.38)', { align: 'center', kfont: true });
+    txt('같은 오브를 또 얻으면 보유 수가 늘고, 승급 재료로 쓰여요.', W / 2, listTop + 78, 8, 'rgba(255,255,255,0.38)', { align: 'center', kfont: true });
   } else {
     const rowH = 36, ry0 = listTop + 24;
     const maxRows = Math.floor((836 - ry0) / rowH);
@@ -5371,7 +5387,7 @@ function orbPointerDown(e, p) {
     const id = hitUI(p.x, p.y);
     if (typeof v131DetailTap === 'function' && v131DetailTap(id)) return;   // v13.1 — 강화 버튼
     if (id === 'orb_detail_close') { G.orbDetail = null; if (G.sound) AU.sfx('cancel'); return; }
-    if (id === 'orb_upgrade') {   // v11.7 — 오브 승급 (파편 소모 · 1강씩) · v13.1.1 — 승급 축하 VFX
+    if (id === 'orb_upgrade') {   // v11.7 — 오브 승급 (중복 소모 · 1강씩) · v13.1.1 — 승급 축하 VFX
       if (typeof v1311PromoteTap === 'function' && v1311PromoteTap(G.orbDetail)) return;
       const r = (typeof orbEnhanceUp === 'function') ? orbEnhanceUp(G.orbDetail) : { ok: false, err: 'no' };
       if (!r.ok) { orbToast(r.err); if (G.sound) AU.sfx('cancel'); }
@@ -6659,7 +6675,7 @@ function drawOrbVfxStyle(v, style, k, a, c1, c2, cx, cy, sx, sy) {
    · 프로필/XP/닉네임: localStorage['ut_profile_v1'] 기기·브라우저별 저장
    · 제작권 4종: basic(금색) / rarePlus(스카이 블루) / epicPlus(로즈 핑크) /
      legendary(딥 사파이어~시안·에메랄드) — 티켓을 탭하면 보관함이 열린다
-   · 오브 승급: 중복 파편(shards)으로 0→12강, 쿠키런식 별 표시
+   · 오브 승급: 중복(여분 복사본, shards)으로 0→12강, 쿠키런식 별 표시
    ===================================================================== */
 
 /* ---------------------------------------------------------- 1) 프로필/XP */
@@ -6921,7 +6937,7 @@ function orbEnhCanUp(id) {
   const lv = orbEnhLevel(id);
   if (lv >= ORB_ENH_MAX) return { ok: false, reason: 'MAX', lv, have: orbEnhShards(id), need: 0 };
   const need = ORB_ENH_COSTS[lv], have = orbEnhShards(id);
-  if (have < need) return { ok: false, reason: '파편 부족', lv, have, need };
+  if (have < need) return { ok: false, reason: '중복 부족', lv, have, need };
   return { ok: true, lv, next: lv + 1, need, have };
 }
 function orbEnhanceUp(id) {
@@ -6929,13 +6945,18 @@ function orbEnhanceUp(id) {
   if (!chk.ok) {
     if (chk.reason === 'MAX') return { ok: false, err: '이미 12강 MAX예요!' };
     if (chk.reason === '미보유') return { ok: false, err: '아직 보유하지 않은 오브예요.' };
-    return { ok: false, err: '파편이 부족해요! (' + chk.have + ' / ' + chk.need + ')' };
+    const have0 = (orbStore.owned && orbStore.owned[id]) || 0;
+    return { ok: false, err: '같은 오브가 부족해요! (보유 ×' + have0 + ' / 필요 ×' + (chk.need + 1) + ')' };
   }
   orbStore.shards[id] = chk.have - chk.need;
+  /* v13.1.2 — 승급 재료(중복)는 같은 오브의 여분 복사본이라 보유 개수도 함께 줄어든다 (최소 ×1 유지) */
+  if (!orbStore.owned) orbStore.owned = {};
+  const hadOwned = orbStore.owned[id] || 0;
+  if (hadOwned > 1) orbStore.owned[id] = Math.max(1, hadOwned - chk.need);
   if (!orbStore.enhance) orbStore.enhance = {};
   orbStore.enhance[id] = chk.next;
   orbSave();
-  return { ok: true, level: chk.next, used: chk.need, left: orbStore.shards[id] };
+  return { ok: true, level: chk.next, used: chk.need, left: orbStore.shards[id], owned: orbStore.owned[id] || hadOwned };
 }
 function orbEnhSetLevel(id, lv) {
   if (!ORB_BY_ID[id]) return null;
@@ -11460,7 +11481,7 @@ function drawOrbGachaTabV131() {
     ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1.2; ctx.stroke();
     txt('아직 제작 기록이 없어요', W / 2, listTop + 38, 10.2, 'rgba(255,255,255,0.75)', { align: 'center', kfont: true });
     txt('위에서 제작권을 고르고 1회 / 10개 제작을 눌러 보세요!', W / 2, listTop + 58, 8.2, 'rgba(255,255,255,0.5)', { align: 'center', kfont: true });
-    txt('중복 오브는 보유 수와 승급 파편으로 조용히 저장돼요.', W / 2, listTop + 73, 7.8, 'rgba(255,255,255,0.38)', { align: 'center', kfont: true });
+    txt('같은 오브를 또 얻으면 보유 수(×N)가 늘고, 승급 재료로 쓰여요.', W / 2, listTop + 73, 7.8, 'rgba(255,255,255,0.38)', { align: 'center', kfont: true });
   } else {
     const rowH = 34, ry0 = listTop + 22;
     const maxRows = Math.floor((836 - ry0) / rowH);
@@ -11516,7 +11537,7 @@ function v131InvItems() {
     key: 'box_choice', cat: 'box', name: '오브 선택상자', grade: '상자', tint: '#c9a2ff', col: '#d9b8ff', col2: '#7a4bd0',
     count: orbStore.boxes || 0, btn: '선택상자 열기', action: 'box',
     icon: (cx, cy, s) => drawChoiceBoxIcon(cx, cy, s),
-    desc: '빨간날(일요일·한국 공휴일)마다 5개씩 자동 지급! 150종 중 원하는 오브 1종을 직접 골라 확정 획득해요. 이미 보유 중이면 승급 파편 +1.'
+    desc: '빨간날(일요일·한국 공휴일)마다 5개씩 자동 지급! 150종 중 원하는 오브 1종을 직접 골라 확정 획득해요. 이미 보유 중이면 같은 오브가 1개 더 늘어나요.'
   });
   list.push({
     key: 'dust', cat: 'mat', name: '오브 가루', grade: '재료', tint: '#ffe9a8', col: '#ffe9a8', col2: '#c58a1a',
@@ -11880,8 +11901,8 @@ function drawV131ChoiceBox() {
       drawOrbMini(cx0 + cw / 2, cy0 + 104, 52, def, 1);
       let ns = 14.5; if (measure(def.name, ns, true) > cw - 30) ns = Math.max(9.5, ns * (cw - 30) / measure(def.name, ns, true));
       txt(def.name, cx0 + cw / 2, cy0 + 168, ns, '#ffffff', { align: 'center', kfont: true });
-      txt(R.label + (res.isNew ? ' · NEW!' : ' · 중복 → 승급 파편 +1'), cx0 + cw / 2, cy0 + 190, 9.2, res.isNew ? '#ffe58a' : R.col, { align: 'center', kfont: true });
-      txt(res.isNew ? ('보유 ×' + res.count) : ('보유 ×' + res.count + ' · 파편 ' + res.shards + '개'), cx0 + cw / 2, cy0 + 206, 8.6, 'rgba(255,255,255,0.72)', { align: 'center', kfont: true });
+      txt(R.label + (res.isNew ? ' · NEW!' : ' · 중복 획득! (×' + res.count + ')'), cx0 + cw / 2, cy0 + 190, 9.2, res.isNew ? '#ffe58a' : R.col, { align: 'center', kfont: true });
+      txt('보유 ×' + res.count + (res.isNew ? '' : ' · 보유 +1'), cx0 + cw / 2, cy0 + 206, 8.6, 'rgba(255,255,255,0.72)', { align: 'center', kfont: true });
     }
     const okW = cw - 36, okH = 42, okX = cx0 + 18, okY = cy0 + ch - okH - 16;
     roundRect(okX, okY, okW, okH, 12);
@@ -11951,7 +11972,7 @@ function drawV131ChoiceBox() {
     const R = ORB_RARITY[sEl.rarity];
     drawOrbMini(px + 44, pvY + pvH / 2, 26, sEl, 1);
     txt(sEl.name, px + 80, pvY + 10, 11.6, '#ffffff', { kfont: true });
-    txt(R.label + (orbOwned(sEl.id) ? ' · 이미 보유 → 승급 파편 +1' : ' · 신규 획득!'), px + 80, pvY + 28, 7.8, R.col, { kfont: true });
+    txt(R.label + (orbOwned(sEl.id) ? (' · 이미 보유 → 중복 획득! (×' + ((orbStore.owned[sEl.id] || 0) + 1) + ')') : ' · 신규 획득! (×1)'), px + 80, pvY + 28, 7.8, R.col, { kfont: true });
     const dl = (typeof orbEffectLines === 'function') ? orbEffectLines(sEl, orbEnhLevel(sEl.id)) : [];
     let dlf = 7.4; let dls = dl[0] || '';
     if (measure(dls, dlf, true) > pw - 100) dlf = Math.max(5.6, dlf * (pw - 100) / measure(dls, dlf, true));
@@ -12026,7 +12047,7 @@ function drawOrbDetailModalV131(id) {
   ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(px + 1, py + HEAD, pw - 2, 1);
   drawOrbMini(px + 64, py + 66, 40, def, 1);
   // 보유 캡슐
-  const ownTxt = owned ? ('보유 ×' + count + ' · 파편 ' + shards) : '미보유';
+  const ownTxt = owned ? ('보유 ×' + count) : '미보유';
   ctx.save();
   ctx.font = '8.2px ' + KFONT;
   const ow = ctx.measureText(ownTxt).width + 16;
@@ -12120,14 +12141,14 @@ function drawOrbDetailModalV131(id) {
     if (owned && !fMax) txt('필요 ' + fCan.cost, fbX + fbW / 2, fbY + 17, 7.0, 'rgba(255,255,255,0.35)', { align: 'center', kfont: true });
   }
 
-  // ---- [승급 1~12성] 박스 (중복 파편 · 매 별 특수 능력)
+  // ---- [승급 1~12성] 박스 (중복 = 같은 오브 여분 복사본 · 매 별 특수 능력)
   const pY = fY + forgeH + 8;
   roundRect(px + 10, pY, pw - 20, promoteH, 11);
   ctx.fillStyle = 'rgba(255,225,130,0.05)'; ctx.fill();
   ctx.strokeStyle = lv >= 12 ? 'rgba(255,150,235,0.72)' : 'rgba(255,225,130,0.32)'; ctx.lineWidth = 1.3; ctx.stroke();
   txt('승급', px + 20, pY + 7, 9.6, '#ffe58a', { kfont: true });
   txt(lv + '성 / 12성', px + 50, pY + 6.5, 10.2, lv >= 12 ? '#ff9fe0' : '#ffe58a', { kfont: true });
-  txt('특수 능력 ' + lv + ' / 12 활성', px + pw - 20, pY + 8, 7.4, 'rgba(255,255,255,0.6)', { align: 'right', kfont: true });
+  txt('특수 능력 ' + lv + ' / 12 활성', px + 124, pY + 8, 7.4, 'rgba(255,255,255,0.6)', { kfont: true });
   if (typeof drawOrbEnhRow === 'function') drawOrbEnhRow(px + 18, pY + 30.5, 4.8, lv, { big: true, align: 'left', maxW: 150, maxH: 28, fs: 7.6, pill: 'side', pillGap: 4 });
   // 진행 바
   const pbX = px + 20, pbY = pY + 39, pbW = pw - 20 - 20 - 96, pbH = 7;
@@ -12135,7 +12156,7 @@ function drawOrbDetailModalV131(id) {
     roundRect(pbX, pbY, pbW, pbH, 3.5); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
     const pk = clamp(shards / Math.max(1, need), 0, 1);
     if (pk > 0) { roundRect(pbX, pbY, Math.max(4, pbW * pk), pbH, 3.5); ctx.fillStyle = canUp.ok ? '#ffe27a' : '#4ab8ff'; ctx.fill(); }
-    txt('파편 ' + shards + ' / ' + need, pbX + pbW, pbY - 10, 7.2, canUp.ok ? '#ffe58a' : 'rgba(255,255,255,0.62)', { align: 'right', kfont: true });
+    txt('보유 ×' + count + ' / ×' + (need + 1), pbX + pbW, pbY - 10, 7.2, canUp.ok ? '#ffe58a' : 'rgba(255,255,255,0.62)', { align: 'right', kfont: true });
   } else {
     txt('★ 12성 MAX — 모든 특수 능력 활성화! ★', pbX, pbY - 1, 7.8, '#ff9fe0', { kfont: true });
   }
@@ -12156,7 +12177,7 @@ function drawOrbDetailModalV131(id) {
     ctx.lineWidth = 1.7 + 0.7 * pulse2; ctx.stroke();
     ctx.restore();
     txt('승급 → ' + (lv + 1) + '성', ubX + ubW / 2, ubY + 4, 9.4, '#2a1a00', { align: 'center', kfont: true });
-    txt('파편 ' + need + '개', ubX + ubW / 2, ubY + 16, 7.2, 'rgba(60,36,0,0.82)', { align: 'center', kfont: true });
+    txt('중복 ' + need + '개', ubX + ubW / 2, ubY + 16, 7.2, 'rgba(60,36,0,0.82)', { align: 'center', kfont: true });
     const dpx = ubX + ubW - 4, dpy = ubY + 2;
     ctx.save();
     ctx.globalAlpha = 0.68 + 0.32 * pulse2;
@@ -12168,9 +12189,9 @@ function drawOrbDetailModalV131(id) {
   } else {
     ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.2; ctx.stroke();
-    const lab = !owned ? '미보유' : (lv >= 12 ? 'MAX' : '파편 부족');
+    const lab = !owned ? '미보유' : (lv >= 12 ? 'MAX' : '중복 부족');
     txt(lab, ubX + ubW / 2, ubY + 5, 9.0, lv >= 12 ? '#ff9fe0' : 'rgba(255,255,255,0.45)', { align: 'center', kfont: true });
-    if (owned && lv < 12) txt('필요 ' + need, ubX + ubW / 2, ubY + 17, 7.0, 'rgba(255,255,255,0.35)', { align: 'center', kfont: true });
+    if (owned && lv < 12) txt('필요 ×' + (need + 1), ubX + ubW / 2, ubY + 17, 7.0, 'rgba(255,255,255,0.35)', { align: 'center', kfont: true });
   }
   // 1성~12성 특수 능력 리스트 (2열 × 6줄 · 달성=밝게 / 미달성=반투명)
   const aY0 = pY + starH + 4;
@@ -12392,14 +12413,14 @@ const V131_DEBUG = {
 
 /* =====================================================================
    v13.1.1 — 승급 가능 표시 + 승급 축하 이펙트 (승급할 때도 이펙트!)
-   ① 파편이 다음 승급 비용 이상인 보유 오브(0~11성)에
+   ① 같은 오브 중복(승급 재료)이 다음 승급 비용 이상인 보유 오브(0~11성)에
       · 도감 카드: 황금/에메랄드 펄스 `↑ 승급!` 배지 + 반짝이 테두리 글로우
       · 장착 슬롯 카드: 구슬 둘레 펄스 링 + ↑ 미니 뱃지
       · 오브 상세 모달 `승급` 버튼: 황금 펄스 강조 + 빨간 `!` 점
       · 상단 `장착 / 도감` 탭 · 타이틀 `🔮 오브 · 제작` 버튼: 빨간 알림 배지
    ② `승급하기` 성공 시 약 2.4초 풀스크린 승급 축하 VFX
       · 티어별 빛기둥·방사형 광선(1~5성 금/초월 · 6~10성 시안/오로라 · 11~12성 왕별 크라운 오로라)
-      · 화면 플래시 + 별·파편 파티클 폭죽(90+)
+      · 화면 플래시 + 별·조각 파티클 폭죽(90+)
       · 구 등급 별 → 새 등급 별 스케일업 슬램
       · 새로 해금된 `N성 특수 능력` 배너 카드
       · WebAudio 상승 아르페지오 + 차임(뮤트 설정 준수) · 0.6초 후 탭/확인으로 닫기
@@ -12570,7 +12591,7 @@ function v1311BuildVfxParticles(V) {
   const P = V1311_PAL[V.tier] || V1311_PAL[1];
   const r = v1311Rng(V.seed || 20261224);
   const parts = [];
-  /* 별·파편 폭죽 — 슬램 순간 중심에서 48개가 터진다 */
+  /* 별·조각 파티클 폭죽 — 슬램 순간 중심에서 48개가 터진다 */
   const shapes = ['star4', 'star4', 'star5', 'diamond', 'dot'];
   for (let i = 0; i < 48; i++) {
     const ang = r() * TAU;
@@ -12908,7 +12929,7 @@ function v1311DrawPromoteVfx() {
   }
   ctx.restore();   // 흔들림 끝
 
-  /* 파티클 폭죽 (별·파편 92개) — 흔들림과 무관하게 화면 기준으로 */
+  /* 파티클 폭죽 (별·조각 92개) — 흔들림과 무관하게 화면 기준으로 */
   v1311DrawParticles(V, t, cx, cy);
 
   /* 상단 타이틀 */
