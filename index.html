@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v13.2.1 · 2026-12-25';
+const BUILD_TAG = 'v13.2.2 · 2026-12-25';
 
 /* ------------------------------------------------------------------
    v6.5 — 난이도: normal(일반) / hardcore(하드코어)
@@ -2257,6 +2257,7 @@ function orbDefaultState() {
     activeDeck: 0,              // v11.6 — 현재 적용 중인 덱 인덱스 (0~24)
     ticketPlus: { rarePlus: 0, epicPlus: 0, legendary: 0 },   // v11.7 — 등급별 제작권 보관함 (기본은 tickets)
     enhance: {},                // v11.7 — 오브 승급 성 (0~12성)
+    v1322CostRefunded: false,   // v13.2.2 — 승급 비용 완화 차액 1회 환급 완료 플래그
     forge: {},                  // v13.1 — 오브 강화 (+0~+10, 오브 가루)
     dust: 0,                    // v13.1 — 오브 가루
     boxes: 0,                   // v13.1 — 오브 선택상자
@@ -7069,8 +7070,57 @@ function orbTicketPull(type) {
 
 /* ---------------------------------------------------- 3) 오브 12강 승급 */
 const ORB_ENH_MAX = 12;
-const ORB_ENH_COSTS = [1, 1, 2, 2, 3, 4, 5, 6, 8, 10, 12, 15];   /* 0→1강 … 11→12강 (누적 69) */
-const ORB_ENH_CUM = [0, 1, 2, 4, 6, 9, 13, 18, 24, 32, 42, 54, 69];
+const ORB_ENH_COSTS = [1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3];   /* v13.2.2 — 0→1강 … 11→12강 (합 20 · 기본 포함 총 21개) */
+const ORB_ENH_CUM = [0, 1, 2, 3, 4, 5, 7, 9, 11, 13, 15, 17, 20];
+/* v13.2.2 — 비용 완화 전(v11.7~v13.2.1) 누적표. 기존 승급자 차액 1회 환급용 */
+const OLD_ORB_ENH_CUM_V1321 = [0, 1, 2, 4, 6, 9, 13, 18, 24, 32, 42, 54, 69];
+let ORB_V1322_REFUND_TOTAL = 0;
+let ORB_V1322_REFUND_LAST = 0;
+let ORB_V1322_REFUND_PENDING_TOAST = 0;
+function v1322RefundLegacyCosts() {
+  ORB_V1322_REFUND_TOTAL = 0;
+  ORB_V1322_REFUND_LAST = 0;
+  if (typeof orbStore === 'undefined' || !orbStore) return 0;
+  if (orbStore.v1322CostRefunded) return 0;
+  if (!orbStore.shards) orbStore.shards = {};
+  if (!orbStore.owned) orbStore.owned = {};
+  let total = 0;
+  const enh = orbStore.enhance || {};
+  for (const id in enh) {
+    if (!ORB_BY_ID[id]) continue;
+    const lv = clamp(Math.floor(Number(enh[id]) || 0), 0, ORB_ENH_MAX);
+    if (lv <= 0) continue;
+    const diff = OLD_ORB_ENH_CUM_V1321[lv] - ORB_ENH_CUM[lv];
+    if (diff <= 0) continue;
+    /* 승급 때 shards·owned 에서 같은 수만큼 빠졌으므로 둘 다 같은 차액을 되돌린다(owned = shards + 1 관계 유지) */
+    orbStore.shards[id] = Math.max(0, Math.floor(Number(orbStore.shards[id]) || 0)) + diff;
+    orbStore.owned[id] = Math.max(1, Math.floor(Number(orbStore.owned[id]) || 1)) + diff;
+    total += diff;
+  }
+  orbStore.v1322CostRefunded = true;
+  orbSave();
+  ORB_V1322_REFUND_TOTAL = total;
+  ORB_V1322_REFUND_LAST = total;
+  return total;
+}
+/* 부팅 시 1회 — orbLoad(12b) 뒤에 실행되고, G(v117Toast)는 60-main 부팅 뒤에 존재하므로 여기서는 결과 숫자만 기억 */
+v1322RefundLegacyCosts();
+function v1322Boot() {
+  const total = ORB_V1322_REFUND_TOTAL;
+  ORB_V1322_REFUND_TOTAL = 0;
+  if (total <= 0) return;
+  /* 같은 버전 업데이트 보상 팝업이 떠 있으면 그게 닫힌 뒤로 토스트를 미룬다 */
+  if (G.updateReward && G.updateReward.active) { ORB_V1322_REFUND_PENDING_TOAST = total; return; }
+  if (typeof v117Toast === 'function') v117Toast('승급 비용 완화! 더 낸 오브 ×' + total + '개 돌려받았어요');
+}
+function v1322RefundToastTick() {
+  if (ORB_V1322_REFUND_PENDING_TOAST <= 0) return;
+  if (G.updateReward && G.updateReward.active) return;
+  if (G.v117Toast) return;
+  const total = ORB_V1322_REFUND_PENDING_TOAST;
+  ORB_V1322_REFUND_PENDING_TOAST = 0;
+  if (typeof v117Toast === 'function') v117Toast('승급 비용 완화! 더 낸 오브 ×' + total + '개 돌려받았어요');
+}
 const ORB_ENH_MAXMUL = { common: 2.2, rare: 2.4, epic: 2.8, legendary: 3.5 };
 
 function orbEnhLevel(id) {
@@ -8334,6 +8384,9 @@ const V117_DEBUG = {
   enhSet(id, lv) { return orbEnhSetLevel(id, lv); },
   enhSetShards(id, n) { if (!ORB_BY_ID[id]) return null; orbStore.shards[id] = Math.max(0, Math.floor(n || 0)); orbSave(); return orbStore.shards[id]; },
   enhCosts() { return ORB_ENH_COSTS.slice(); },
+  enhCum() { return ORB_ENH_CUM.slice(); },
+  enhOldCum() { return OLD_ORB_ENH_CUM_V1321.slice(); },
+  refundState() { return { done: !!orbStore.v1322CostRefunded, last: ORB_V1322_REFUND_LAST, pending: ORB_V1322_REFUND_TOTAL }; },
   enhInfo(id) {
     const def = ORB_BY_ID[id]; if (!def) return null;
     const lv = orbEnhLevel(id);
@@ -60748,6 +60801,7 @@ function update(dt) {
   else if (G.scene === 'over') G.overT += dt;
   else if (G.scene === 'win') G.winT += dt;
   if (G.v117Toast) { G.v117Toast.t += dt; if (G.v117Toast.t > G.v117Toast.dur) G.v117Toast = null; }   // v11.7
+  if (typeof v1322RefundToastTick === 'function') v1322RefundToastTick();   // v13.2.2 — 차익 환급 안내 토스트(업데이트 보상 팝업 뒤에 표시)
   if (G.updateReward && G.updateReward.active) G.updateReward.t = (G.updateReward.t || 0) + dt;
   updateFx(dt);
   AU.readPeak();
@@ -60800,6 +60854,7 @@ buildSprites();
 loadImages();
 if (typeof v117Boot === 'function') v117Boot();   // v11.7 — 프로필 로드 + 업데이트 기념 보상(레어↑ 제작권) 1회 지급
 if (typeof v131Boot === 'function') v131Boot();   // v13.1 — 빨간날 오브 선택상자 5개 자동 지급
+if (typeof v1322Boot === 'function') v1322Boot();   // v13.2.2 — 승급 비용 완화 차액 환급 안내
 if (typeof utNavBoot === 'function') utNavBoot();   // v13.2.1 — History API 뒤로가기 스택
 G.hoverCard = 0;
 if (document.fonts && document.fonts.load) {
