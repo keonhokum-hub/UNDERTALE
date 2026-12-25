@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v13.2 · 2026-12-24';
+const BUILD_TAG = 'v13.2.1 · 2026-12-25';
 
 /* ------------------------------------------------------------------
    v6.5 — 난이도: normal(일반) / hardcore(하드코어)
@@ -3731,11 +3731,13 @@ function openOrbs(tab) {
   G.orbDetail = null;
   G.orbToast = null;
   G.gacha = { active: false, t: 0, results: [], count: 0 };
+  if (typeof utNavOnOrbOpen === 'function') utNavOnOrbOpen(G.orbTab);   // v13.2.1 — 서브탭 뒤로가기 기록
   orbDailyResetIfNeeded(false);
   if (G.sound) AU.sfx('select');
 }
 function orbBack() {
   if (typeof v1311ClosePromoteVfx === 'function' && v1311ClosePromoteVfx(false)) return;   // v13.1.1 — 승급 축하 VFX 먼저 닫기
+  if (typeof v131EscClose === 'function' && v131EscClose()) return;   // v13.2.1 — 선택상자·보관함을 먼저 닫기
   if (G.gacha.active) {
     /* v11.5.1 — 컷신·카드 공개 중에는 뒤로가기로도 건너뛰지 않는다. 전부 공개된 뒤에만 닫힘 */
     if (G.gacha.t >= gachaAllShownAt(G.gacha.results.length)) { orbGachaClose(); if (typeof AU !== 'undefined' && AU.gachaConfirm) AU.gachaConfirm(); }
@@ -3752,6 +3754,7 @@ function orbSetTab(tab) {
   G.orbMomentum = 0;
   G.orbDetail = null;
   if (tab === 'decks') G.deckSel = orbDeckActiveIdx();
+  if (typeof utNavOnOrbTab === 'function') utNavOnOrbTab(tab);   // v13.2.1 — 서브탭 뒤로가기 기록
   if (G.sound) AU.sfx('select');
 }
 function orbToast(text) {
@@ -5413,7 +5416,7 @@ function orbPointerDown(e, p) {
       }
       return;
     }
-    if (!id) G.orbDetail = null;
+    /* v13.2.1 — 빈 공간(바탕) 탭으로는 닫지 않는다. 닫기 버튼·뒤로가기(Esc)로만 닫힘 */
     return;
   }
   const id = hitUI(p.x, p.y);
@@ -8178,16 +8181,26 @@ function drawV117Overlays() {
   drawV117Toast();
 }
 
+function v117DismissUpdateReward() {
+  const U = G.updateReward; if (!U || !U.active) return false;
+  const amt = U.amount || 1;
+  U.active = false;
+  v117Toast('업데이트 기념 보상! 레어↑ 제작권 +' + amt + ' 지급 완료');
+  if (G.sound) AU.sfx('select');
+  return true;
+}
 /* ---------------- 포인터 처리 (오버레이 최우선) ---------------- */
 function v117CloseOverlays(p) {
   const id = hitUI(p.x, p.y);
   if (G.profileOpen) {
-    if (id === 'prof_close' || id === 'prof_close_x' || id === 'v117_blank') { G.profileOpen = false; if (G.sound) AU.sfx('cancel'); }
+    /* v13.2.1 — 빈 공간(바탕) 탭으로는 닫지 않는다. 닫기·✕ 버튼 / 뒤로가기로만 닫힘 */
+    if (id === 'prof_close' || id === 'prof_close_x') { G.profileOpen = false; if (G.sound) AU.sfx('cancel'); }
     else if (id === 'prof_nick') { profOpenNick(); }
     return true;
   }
   if (G.ticketVault) {
-    if (id === 'tv_close' || id === 'tv_close_x' || id === 'v117_blank') { G.ticketVault = false; if (G.sound) AU.sfx('cancel'); }
+    /* v13.2.1 — 빈 공간(바탕) 탭으로는 닫지 않는다. 닫기·✕ 버튼 / 뒤로가기로만 닫힘 */
+    if (id === 'tv_close' || id === 'tv_close_x') { G.ticketVault = false; if (G.sound) AU.sfx('cancel'); }
     else if (id && id.indexOf('tv_pull_') === 0) {
       const type = id.slice(8);
       const res = orbTicketPull(type);
@@ -8199,11 +8212,9 @@ function v117CloseOverlays(p) {
     return true;
   }
   if (G.updateReward && G.updateReward.active) {
-    if (id === 'upd_ok' || id === 'v117_blank') {
-      const amt = G.updateReward.amount || 1;
-      G.updateReward.active = false;
-      v117Toast('업데이트 기념 보상! 레어↑ 제작권 +' + amt + ' 지급 완료');
-      if (G.sound) AU.sfx('select');
+    /* v13.2.1 — 빈 공간(바탕) 탭으로는 닫지 않는다. 확인 버튼 / 뒤로가기로만 닫힘 */
+    if (id === 'upd_ok') {
+      v117DismissUpdateReward();
     }
     return true;
   }
@@ -11907,7 +11918,7 @@ function v131InvUse() {
     return { ok: true, action: 'ticket', ticket: it.tkey };
   }
   if (it.action === 'box') {
-    stt.invOpen = false;
+    /* v13.2.1 — 보관함은 그대로 둔 채 선택상자를 그 위에 연다 (뒤로가기: 선택상자 → 보관함 → 오브 → 타이틀) */
     const r = v131OpenChoiceBox();
     return { ok: r, action: 'box' };
   }
@@ -11950,6 +11961,7 @@ function v131OpenChoiceBox() {
   const stt = v131State();
   if ((orbStore.boxes || 0) <= 0) { orbToast('오브 선택상자가 없어요!'); if (G.sound) AU.sfx('cancel'); return false; }
   stt.boxOpen = true; stt.boxSel = null; stt.boxResult = null; stt.boxFilter = 'all'; stt.boxSearch = ''; stt.boxPage = 0; stt.boxSort = 'rare';
+  v131SearchClose();
   v131State();
   if (G.sound) AU.sfx('select');
   return true;
@@ -11969,8 +11981,9 @@ function v131PickChoiceBox(orbId) {
   return { ok: true, orbId: orbId, rarity: def.rarity, isNew: before === 0, count: orbStore.owned[orbId], shards: orbStore.shards[orbId] || 0, boxesLeft: orbStore.boxes };
 }
 /* 검색용 DOM 입력 — 모달의 검색 칸 위에 띄운다 (모바일 키보드/IME 대응) */
-let _v131SearchWrap = null, _v131SearchInput = null;
-function v131SearchFocused() { return !!(_v131SearchWrap && _v131SearchWrap.style.display !== 'none'); }
+let _v131SearchWrap = null, _v131SearchInput = null, _v131SearchBlurT = 0;
+/* v13.2.1 — '검색 입력 중' = 실제로 입력칸에 포커스가 있을 때만. (예전엔 입력칸이 화면에 떠 있기만 해도 캔버스 탭이 전부 막혀 오브 선택이 안 됐다) */
+function v131SearchFocused() { return !!(_v131SearchWrap && _v131SearchWrap.style.display !== 'none' && _v131SearchInput && document.activeElement === _v131SearchInput); }
 function v131BuildSearchDom() {
   if (_v131SearchWrap) return;
   const wrap = document.createElement('div');
@@ -11993,9 +12006,17 @@ function v131BuildSearchDom() {
     stt.boxSearch = _v131SearchInput.value || '';
     stt.boxPage = 0;
   });
+  /* v13.2.1 — 포커스가 빠지면(키보드 닫힘·바깥 탭) 입력칸을 치워 캔버스 검색칸으로 돌아간다 */
+  _v131SearchInput.addEventListener('blur', () => {
+    clearTimeout(_v131SearchBlurT);
+    _v131SearchBlurT = setTimeout(() => {
+      if (_v131SearchWrap && document.activeElement !== _v131SearchInput) _v131SearchWrap.style.display = 'none';
+    }, 80);
+  });
 }
 function v131SearchOpen() {
   v131BuildSearchDom();
+  clearTimeout(_v131SearchBlurT);
   try {
     const r = cvs.getBoundingClientRect();
     const kx = r.width / W, ky = r.height / H;
@@ -12010,8 +12031,17 @@ function v131SearchOpen() {
   setTimeout(() => { try { _v131SearchInput.focus(); } catch (e) { } }, 30);
 }
 function v131SearchClose() {
+  clearTimeout(_v131SearchBlurT);
   if (_v131SearchWrap) _v131SearchWrap.style.display = 'none';
   if (_v131SearchInput) { try { _v131SearchInput.blur(); } catch (e) { } }
+}
+/* v13.2.1 — 키보드 Esc/뒤로가기 보조: 선택상자 결과 → 선택상자 → 보관함 순으로 한 단계만 닫는다 */
+function v131EscClose() {
+  const stt = v131State();
+  if (stt.boxResult) { stt.boxResult = null; if (G.sound) AU.sfx('select'); return true; }
+  if (stt.boxOpen) { stt.boxOpen = false; stt.boxSel = null; v131SearchClose(); if (G.sound) AU.sfx('cancel'); return true; }
+  if (stt.invOpen) { stt.invOpen = false; if (G.sound) AU.sfx('cancel'); return true; }
+  return false;
 }
 function drawV131ChoiceBox() {
   const stt = v131State();
@@ -12491,16 +12521,23 @@ function v131PointerDown(e, p) {
   // ---- 오브 선택상자 모달
   if (stt.boxOpen) {
     if (stt.boxResult) {
-      if (id === 'v131_box_result_ok' || id === 'v131_box_blank') { stt.boxResult = null; if (G.sound) AU.sfx('select'); }
+      /* v13.2.1 — 결과 팝업은 확인 버튼(또는 뒤로가기)으로만 닫힌다 (빈 공간 탭 닫기 제거) */
+      if (id === 'v131_box_result_ok') { stt.boxResult = null; if (G.sound) AU.sfx('select'); }
       return true;
     }
-    if (id === 'v131_box_close' || id === 'v131_box_blank') { stt.boxOpen = false; v131SearchClose(); if (G.sound) AU.sfx('cancel'); return true; }
+    /* v13.2.1 — ✕ 버튼(또는 뒤로가기)으로만 닫힌다 (빈 공간 탭 닫기 제거) */
+    if (id === 'v131_box_close') { stt.boxOpen = false; stt.boxResult = null; stt.boxSel = null; v131SearchClose(); if (G.sound) AU.sfx('cancel'); return true; }
     if (id && id.indexOf('v131_box_f_') === 0) { stt.boxFilter = id.slice(11); stt.boxPage = 0; if (G.sound) AU.sfx('select'); return true; }
     if (id === 'v131_box_sort') { v131BoxSortCycle(); return true; }
     if (id === 'v131_box_search') { v131SearchOpen(); return true; }
     if (id === 'v131_box_prev') { stt.boxPage = Math.max(0, (stt.boxPage || 0) - 1); if (G.sound) AU.sfx('select'); return true; }
     if (id === 'v131_box_next') { stt.boxPage = (stt.boxPage || 0) + 1; if (G.sound) AU.sfx('select'); return true; }
-    if (id && id.indexOf('v131_box_item_') === 0) { stt.boxSel = id.slice(13); if (G.sound) AU.sfx('select'); return true; }
+    /* v13.2.1 — 접두어 'v131_box_item_' 는 14자. 예전 slice(13) 은 앞에 '_' 가 붙어 없는 오브 id 가 저장돼 선택이 전혀 안 됐다 */
+    if (id && id.indexOf('v131_box_item_') === 0) {
+      const oid = id.slice(14);
+      if (ORB_BY_ID[oid]) { stt.boxSel = oid; if (G.sound) AU.sfx('select'); }
+      return true;
+    }
     if (id === 'v131_box_confirm') {
       if (!stt.boxSel) { orbToast('오브를 먼저 선택하세요'); if (G.sound) AU.sfx('cancel'); return true; }
       const r = v131PickChoiceBox(stt.boxSel);
@@ -12513,7 +12550,8 @@ function v131PointerDown(e, p) {
   }
   // ---- 보관함
   if (stt.invOpen) {
-    if (id === 'v131_inv_close' || id === 'v131_inv_blank') { stt.invOpen = false; if (G.sound) AU.sfx('cancel'); return true; }
+    /* v13.2.1 — ✕ 버튼(또는 뒤로가기)으로만 닫힌다 (빈 공간 탭 닫기 제거) */
+    if (id === 'v131_inv_close') { stt.invOpen = false; if (G.sound) AU.sfx('cancel'); return true; }
     if (id && id.indexOf('v131_inv_tab_') === 0) { stt.invCat = id.slice(13); stt.invSel = null; const l = v131InvList(); if (l[0]) stt.invSel = l[0].key; if (G.sound) AU.sfx('select'); return true; }
     if (id && id.indexOf('v131_inv_slot_') === 0) { stt.invSel = id.slice(14); if (G.sound) AU.sfx('select'); return true; }
     if (id === 'v131_inv_use') { v131InvUse(); return true; }
@@ -12837,7 +12875,7 @@ function v1311UpdatePromoteVfx(dt) {
   if (G.scene !== 'orbs') { V.active = false; G.promoteVfx = null; return; }
   V.t += dt;
 }
-/* 0.6초 뒤부터 탭/확인/뒤로가기로 닫힌다. 반환값 true = 입력을 가로챘다 */
+/* 0.6초 뒤부터 확인 버튼 / 뒤로가기로 닫힌다. 반환값 true = 입력을 가로챘다 */
 function v1311ClosePromoteVfx(force) {
   const V = G.promoteVfx; if (!V || !V.active) return false;
   if (!force && V.t < (V.closeReadyAt || 0.6)) return true;
@@ -12845,10 +12883,11 @@ function v1311ClosePromoteVfx(force) {
   if (G.sound && typeof AU !== 'undefined') AU.sfx('select');
   return true;
 }
+/* v13.2.1 — 빈 공간 탭으로는 닫지 않는다. 명시적인 「확인」 버튼(또는 뒤로가기)으로만 닫힘 */
 function v1311PromoteVfxPointer(p) {
   const V = G.promoteVfx; if (!V || !V.active) return true;
-  if (V.t < (V.closeReadyAt || 0.6)) return true;
-  v1311ClosePromoteVfx(false);
+  const id = hitUI(p.x, p.y);
+  if (id === 'promote_vfx_ok') v1311ClosePromoteVfx(false);
   return true;
 }
 /* 상세 모달 `승급` 버튼 처리 — 성공하면 승급 VFX 재생 */
@@ -13285,7 +13324,7 @@ function v1311DrawPromoteVfx() {
     uiRect('promote_vfx_ok', btnX, btnY, btnW, btnH);
   }
   if (t >= 0.6) {
-    txt('화면을 탭하면 닫혀요', W / 2, 764, 8.8, 'rgba(255,255,255,0.42)', { align: 'center', kfont: true });
+    txt('확인 버튼을 누르면 닫혀요', W / 2, 764, 8.8, 'rgba(255,255,255,0.42)', { align: 'center', kfont: true });
   }
 
   /* 슬램 플래시 + 시작 화이트 플래시 */
@@ -14413,6 +14452,217 @@ const V132_DEBUG = {
   lines(id, lv) { const d = ORB_BY_ID[id]; return d ? orbEffectLines(d, lv == null ? orbEnhLevel(id) : lv) : []; },
   namesBank() { return V132_NAME_BANK; }
 };
+
+/* =====================================================================
+   v13.2.1 — 뒤로가기 통합 네비게이션 스택 (History API)
+   · 안드로이드/브라우저 뒤로가기 1번 = 지금 맨 위에 열린 화면/모달 1단계만 닫힘
+     (예: 선택상자 → 보관함 → 오브 탭 → 타이틀 … 역순으로 한 단계씩)
+   · 오브 화면의 서브탭(제작·퀘스트·프리셋 덱)도 한 단계로 쌓여, 뒤로가기하면 직전 탭으로 돌아간다
+   · 보스전(20종 전체 · 일반/하드 · THE END · 각성 포함)에서 뒤로가기 = 즉시 종료/타이틀 튕김 대신
+     「도망가기 확인 창(계속 싸우기 / 도망가기)」
+   · 타이틀처럼 더 돌아갈 곳이 없을 때만 브라우저 기본 이탈 동작 허용
+
+   동작 원리
+   · 화면 상태에서 현재 열린 레이어 목록을 utNavLayers() 로 뽑아(아래→위),
+     history 엔트리 개수(UTNAV.hdepth)가 항상 레이어 수와 같도록 맞춘다.
+   · popstate(뒤로가기)가 오면 e.state.__utNav (= 남아야 할 레이어 수)까지
+     맨 위 레이어부터 utNavCloseToken() 으로 하나씩 닫는다.
+   · 버튼·탭으로 앱이 직접 상태를 바꾸면 다음 프레임 utNavSync() 가
+     차이만큼 pushState / history.go / replaceState 로 히스토리를 맞춘다.
+   ===================================================================== */
+
+const UTNAV = { ready: false, enabled: true, stack: [], hdepth: 0, tabTrail: [] };
+
+/* 오브 화면 서브탭을 거쳐 온 순서 (뒤로가기 = 직전 서브탭으로) */
+function utNavOnOrbOpen(tab) {
+  UTNAV.tabTrail = (tab && tab !== 'equip') ? [tab] : [];
+}
+function utNavOnOrbTab(tab) {
+  if (G.scene !== 'orbs' || !tab || tab === 'equip') { UTNAV.tabTrail = []; return; }
+  const t = UTNAV.tabTrail;
+  if (t.length && t[t.length - 1] === tab) return;
+  const i = t.indexOf(tab);
+  if (i >= 0) t.length = i + 1; else t.push(tab);
+}
+
+/* 지금 화면에 열려 있는 레이어 — 그리는 순서(아래→위)와 같게 */
+function utNavLayers() {
+  const L = [];
+  if (!G) return L;
+  const st = G.v131 || null;
+  const sc = G.scene;
+  if (sc === 'battle') {
+    L.push('battle');
+    if (G.fleeAsk) L.push('flee');
+  } else if (sc === 'over' || sc === 'win') {
+    L.push('result');
+  } else if (sc === 'orbs') {
+    L.push('orbs');
+    if (G.orbTab && G.orbTab !== 'equip') {
+      const tr = UTNAV.tabTrail;
+      if (!tr.length || tr[tr.length - 1] !== G.orbTab) UTNAV.tabTrail = [G.orbTab];
+      for (const tb of UTNAV.tabTrail) L.push('orbtab:' + tb);
+    } else UTNAV.tabTrail = [];
+    if (G.orbDetail) L.push('detail');
+    if (G.gacha && G.gacha.active) L.push('gacha');
+    if (st && st.invOpen) L.push('inv');
+    if (st && st.boxOpen) L.push('box');
+    if (st && st.boxOpen && st.boxResult) L.push('boxresult');
+    if (G.promoteVfx && G.promoteVfx.active) L.push('promote');
+  } else if (sc === 'title') {
+    if (G.titleDeckOpen) L.push('tdeck');
+  }
+  /* 전체 공용 오버레이 (drawV117Overlays 가 마지막에 그림) */
+  if (G.updateReward && G.updateReward.active) L.push('upd');
+  if (G.ticketVault) L.push('vault');
+  if (G.profileOpen) L.push('profile');
+  /* DOM 입력 모달 (가장 위) */
+  if (typeof orbDeckInputFocused === 'function' && orbDeckInputFocused()) L.push('deckrename');
+  if (typeof profNickInputFocused === 'function' && profNickInputFocused()) L.push('profnick');
+  return L;
+}
+
+/* 보스전에서 뒤로가기 — 도망가기 확인 창을 띄운다 (전투는 G.fleeAsk 로 일시정지) */
+function utNavBattleBack() {
+  if (G.scene !== 'battle') return;
+  if (G.leaving) { toTitle(); return; }              // 이미 「도망쳤다…」 대사 중이면 바로 타이틀로
+  if (G.phase === 'cutscene') {                       // 등장 컷신 중이면 컷신 건너뛰기 (배틀 유지)
+    try {
+      if (G.bossId === 'awakened_flame') { if (typeof awCutSkip === 'function') awCutSkip(); }
+      else if (typeof vhCutSkip === 'function') vhCutSkip();
+    } catch (e) { }
+    return;
+  }
+  if (G.phase === 'fightresult' || G.phase === 'refuse') return;   // 공격 연출·거부 중 — 뒤로가기만 소비
+  askFlee();
+}
+
+/* 뒤로가기 1번으로 레이어 하나 닫기. true = 닫았다 / false = 아직 못 닫음(그대로 두고 뒤로가기 소비) */
+function utNavCloseToken(token, below) {
+  const st = G.v131 || null;
+  if (token === 'flee') { if (G.fleeAsk) cancelFlee(); return true; }
+  if (token === 'result') { toTitle(); if (G.sound) AU.sfx('cancel'); return true; }
+  if (token === 'orbs') { toTitle(); if (G.sound) AU.sfx('cancel'); return true; }
+  if (token.indexOf('orbtab:') === 0) {
+    const tab = token.slice(7);
+    const tr = UTNAV.tabTrail;
+    if (tr.length && tr[tr.length - 1] === tab) tr.pop();
+    const prev = tr.length ? tr[tr.length - 1] : 'equip';
+    orbSetTab(prev);
+    return true;
+  }
+  if (token === 'detail') { G.orbDetail = null; if (G.sound) AU.sfx('cancel'); return true; }
+  if (token === 'gacha') {
+    if (G.gacha && G.gacha.active) {
+      /* v11.5.1 — 컷신·카드 공개 중에는 뒤로가기로도 건너뛰지 않는다. 전부 공개된 뒤에만 닫힘 */
+      if (G.gacha.t >= gachaAllShownAt(G.gacha.results.length)) {
+        orbGachaClose();
+        if (typeof AU !== 'undefined' && AU.gachaConfirm) AU.gachaConfirm();
+      } else return false;
+    }
+    return true;
+  }
+  if (token === 'inv') { if (st) st.invOpen = false; if (G.sound) AU.sfx('cancel'); return true; }
+  if (token === 'box') {
+    if (st) { st.boxOpen = false; st.boxResult = null; st.boxSel = null; }
+    if (typeof v131SearchClose === 'function') v131SearchClose();
+    if (G.sound) AU.sfx('cancel');
+    return true;
+  }
+  if (token === 'boxresult') { if (st) st.boxResult = null; if (G.sound) AU.sfx('select'); return true; }
+  if (token === 'promote') {
+    const V = G.promoteVfx;
+    if (V && V.active) {
+      if (V.t < (V.closeReadyAt || 0.6)) return false;
+      v1311ClosePromoteVfx(true);
+    }
+    return true;
+  }
+  if (token === 'tdeck') { G.titleDeckOpen = false; if (G.sound) AU.sfx('cancel'); return true; }
+  if (token === 'upd') {
+    if (typeof v117DismissUpdateReward === 'function') v117DismissUpdateReward();
+    else if (G.updateReward) G.updateReward.active = false;
+    return true;
+  }
+  if (token === 'vault') { G.ticketVault = false; if (G.sound) AU.sfx('cancel'); return true; }
+  if (token === 'profile') { G.profileOpen = false; if (G.sound) AU.sfx('cancel'); return true; }
+  if (token === 'deckrename') { if (typeof orbDeckCloseRename === 'function') orbDeckCloseRename(); return true; }
+  if (token === 'profnick') { if (typeof profCloseNick === 'function') profCloseNick(); return true; }
+  return true;
+}
+
+/* 뒤로가기(popstate) — e.state.__utNav 가 남아야 할 레이어 수 */
+function utNavPopState(e) {
+  if (!UTNAV.ready || !UTNAV.enabled) return;
+  let target = 0;
+  if (e && e.state && typeof e.state.__utNav === 'number') target = e.state.__utNav;
+  if (!(target >= 0)) target = 0;
+  UTNAV.hdepth = target;
+  let guard = 0;
+  while (UTNAV.stack.length > target && guard++ < 40) {
+    const n = UTNAV.stack.length;
+    const top = UTNAV.stack[n - 1];
+    const below = n >= 2 ? UTNAV.stack[n - 2] : null;
+    if (top === 'battle') {
+      if (G.scene === 'battle' && G.leaving) { UTNAV.stack.pop(); toTitle(); }
+      else if (G.scene === 'battle') utNavBattleBack();
+      else UTNAV.stack.pop();
+      break;   // 배틀 레이어는 그대로 두고(또는 타이틀로) 뒤로가기 소비
+    }
+    let ok = false;
+    try { ok = utNavCloseToken(top, below); } catch (err) { ok = true; }
+    if (!ok) break;   // 아직 못 닫는 레이어(공개 중인 제작 연출 등) — 그대로 두고 뒤로가기만 소비
+    UTNAV.stack.pop();
+  }
+  utNavSync();
+}
+
+/* 화면 상태와 히스토리 엔트리 수 맞추기 (매 프레임 끝에 호출) */
+function utNavSync() {
+  if (!UTNAV.ready || !UTNAV.enabled) return;
+  const want = utNavLayers();
+  const cur = UTNAV.stack;
+  let same = (want.length === cur.length);
+  if (same) { for (let i = 0; i < want.length; i++) { if (want[i] !== cur[i]) { same = false; break; } } }
+  let k = 0;
+  if (!same) { while (k < want.length && k < cur.length && want[k] === cur[k]) k++; UTNAV.stack = want; }
+  const target = want.length;
+  if (UTNAV.hdepth < target) {
+    for (let i = UTNAV.hdepth; i < target; i++) {
+      try { history.pushState({ __utNav: i + 1, ut: want[i] }, ''); }
+      catch (e) { UTNAV.enabled = false; return; }
+    }
+    UTNAV.hdepth = target;
+  } else if (UTNAV.hdepth > target) {
+    const d = target - UTNAV.hdepth;
+    UTNAV.hdepth = target;
+    try { history.go(d); } catch (e) { }
+  } else if (!same && k < target) {
+    try { history.replaceState({ __utNav: target, ut: want[target - 1] }, ''); } catch (e) { }
+  }
+}
+
+function utNavBoot() {
+  UTNAV.stack = [];
+  UTNAV.hdepth = 0;
+  UTNAV.tabTrail = [];
+  UTNAV.enabled = true;
+  UTNAV.ready = false;
+  try { history.replaceState({ __utNav: 0, ut: 'root' }, ''); } catch (e) { UTNAV.enabled = false; }
+  try { window.addEventListener('popstate', utNavPopState); } catch (e) { }
+  UTNAV.ready = true;
+  utNavSync();
+}
+
+/* 검증용 */
+function utNavDebug() {
+  return {
+    ready: UTNAV.ready, enabled: UTNAV.enabled, stack: UTNAV.stack.slice(), layers: utNavLayers(),
+    tabTrail: UTNAV.tabTrail.slice(),
+    hdepth: UTNAV.hdepth, histLen: (typeof history !== 'undefined') ? history.length : -1,
+    state: (history && history.state) ? { __utNav: history.state.__utNav, ut: history.state.ut } : null
+  };
+}
 
 /* =====================================================================
    SPRITE DATA — 원작 스크린샷(사용자 첨부)에서 픽셀 그리드를 그대로 추출한
@@ -34476,7 +34726,7 @@ function drawFleeOverlay() {
   ctx.strokeStyle = C.yellow;
   ctx.lineWidth = 3;
   ctx.strokeRect(bx + 1.5, y + 85.5, bw - 3, 45);
-  txt('도망친다', x + w / 2, y + 84 + 16, 16, C.yellow, { align: 'center', kfont: true });
+  txt('도망가기', x + w / 2, y + 84 + 16, 16, C.yellow, { align: 'center', kfont: true });
   uiRect('flee_yes', bx, y + 84, bw, 48);
   // 계속 버튼
   ctx.fillStyle = 'rgba(255,255,255,0.05)';
@@ -34484,7 +34734,7 @@ function drawFleeOverlay() {
   ctx.strokeStyle = 'rgba(255,255,255,0.5)';
   ctx.lineWidth = 2;
   ctx.strokeRect(bx + 1, y + 143, bw - 2, 46);
-  txt('계속 싸운다', x + w / 2, y + 142 + 16, 15, '#fff', { align: 'center', kfont: true });
+  txt('계속 싸우기', x + w / 2, y + 142 + 16, 15, '#fff', { align: 'center', kfont: true });
   uiRect('flee_no', bx, y + 142, bw, 48);
 }
 
@@ -51958,7 +52208,8 @@ function titleDeckOverlayGeom() {
 }
 function handleTitleDeckPointer(p) {
   const id = hitUI(p.x, p.y);
-  if (id === 'title_deck_close' || id === 'title_deck_blank' || !id) {
+  /* v13.2.1 — ✕·완료 버튼(또는 뒤로가기)으로만 닫힌다. 빈 공간(바탕) 탭 닫기 제거 */
+  if (id === 'title_deck_close') {
     G.titleDeckOpen = false;
     if (G.sound) AU.sfx('cancel');
     return true;
@@ -59902,7 +60153,9 @@ function updateInputEdges(dt) {
 cvs.addEventListener('pointerdown', (e) => {
   if (typeof orbDeckInputFocused === 'function' && orbDeckInputFocused()) return;   // v11.6 — 덱 이름 입력 모달 중 캔버스 입력 차단
   if (typeof profNickInputFocused === 'function' && profNickInputFocused()) return;   // v11.7 — 닉네임 입력 모달 중 캔버스 입력 차단
-  if (typeof v131SearchFocused === 'function' && v131SearchFocused()) return;   // v13.1 — 선택상자 검색 입력 중 캔버스 입력 차단
+  /* v13.2.1 — 예전엔 선택상자 검색 입력칸이 떠 있기만 해도(even 키보드가 닫혀 있어도) 여기서 return 해서
+     모든 캔버스 탭이 막혔다. 이제는 바깥 탭이면 검색 입력칸만 닫고(키보드 내림) 탭은 그대로 처리한다. */
+  if (typeof v131SearchFocused === 'function' && v131SearchFocused()) v131SearchClose();
   e.preventDefault();
   AU.unlock();
   const p = toLocal(e);
@@ -60512,6 +60765,7 @@ function frame(ts) {
   G.dt = dt;
   try { update(dt); } catch (e) { ERRORS.push('update ' + e); }
   try { draw(); } catch (e) { ERRORS.push('draw ' + e); }
+  try { if (typeof utNavSync === 'function') utNavSync(); } catch (e) { ERRORS.push('nav ' + e); }   // v13.2.1 — 뒤로가기 스택을 화면 상태와 맞춘다
   requestAnimationFrame(frame);
 }
 document.addEventListener('visibilitychange', () => {
@@ -60546,6 +60800,7 @@ buildSprites();
 loadImages();
 if (typeof v117Boot === 'function') v117Boot();   // v11.7 — 프로필 로드 + 업데이트 기념 보상(레어↑ 제작권) 1회 지급
 if (typeof v131Boot === 'function') v131Boot();   // v13.1 — 빨간날 오브 선택상자 5개 자동 지급
+if (typeof utNavBoot === 'function') utNavBoot();   // v13.2.1 — History API 뒤로가기 스택
 G.hoverCard = 0;
 if (document.fonts && document.fonts.load) {
   document.fonts.load('16px Galmuri11').catch(() => { });
@@ -61083,6 +61338,8 @@ if (typeof V131_DEBUG !== 'undefined') {
   window.__ut.v131 = V131_DEBUG;
   for (const k in V131_DEBUG) { if (typeof V131_DEBUG[k] === 'function' && !window.__ut[k]) window.__ut[k] = V131_DEBUG[k]; }
 }
+/* v13.2.1 — 뒤로가기 네비게이션 스택 검증용 훅 */
+if (typeof utNavDebug === 'function') window.__ut.nav = utNavDebug;
 /* v13.1.1 — 승급 가능 표시·승급 VFX 검증용 훅 */
 if (typeof V1311_DEBUG !== 'undefined') {
   window.__ut.v1311 = V1311_DEBUG;
