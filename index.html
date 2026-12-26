@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v13.7.7 · 2026-12-26';
+const BUILD_TAG = 'v13.7.8 · 2026-12-26';
 
 /* ------------------------------------------------------------------
    v13.7 — 난이도 3단: normal(일반) / hardcore(하드코어) / master(마스터)
@@ -15398,7 +15398,7 @@ function v133DrawHiddenBadgeRibbon(cx, cy, h, opts, alpha) {
 
 /* =====================================================================
    v13.3 — 신규 골렘 보스 4종 (전용 구역 「골렘 원정」)
-   ① 별의 골렘  <강타 쳐내기>          — 거의 닿을 때 탭 → 패링 반사 (퍼펙트 = 크리티컬·슬로우·별빛 파편)
+   ① 별의 골렘  <강타 쳐내기>          — 거의 닿을 때 탭 → 패링 반사 (퍼펙트 = 크리티컬·별빛 파편 · v13.7.8부터 슬로우 제거)
    ② 화염의 골렘 <불씨 반사 & 과열 냉각> — 조여드는 과열 링 타이밍에 탭 → 냉각 충격파 반사 · 과열 경고 2연타 = 대폭발 카운터
    ③ 빙결의 골렘 <얼음 결정 파쇄>       — 크리스탈 핵 균열 링 타이밍 탭/연타로 파쇄 + 미끄러지는 얼음 궤적 회피
    ④ 뇌전의 골렘 <전류 역전송 릴레이>   — 좌/중/우 피뢰침 레인 충전 바 타이밍에 해당 레인 탭 → 번개 역전송 (점진적 템포 업)
@@ -15416,7 +15416,7 @@ const V133_GOLEMS = {
     elem: null, accent: '#ffe27a', accent2: '#8f7bff', dark: '#100c2a', mid: '#2a2360',
     tip: '움직이며 별이 닿을 때 패링!  퍼펙트는 크리티컬!',
     guide: ['드래그·방향키/WASD로 하트를 움직이며 싸워라!', '별이 거의 닿을 때 탭 · 패링 버튼 · Space/Z 로 쳐내기!'],
-    hp: { normal: 720, hardcore: 900 },
+    hp: { normal: 480, hardcore: 600 },
     reward: { kind: 'dust', normal: 120, hardcore: 150 },     // v13.7 — 마스터는 하드코어 ×1.5 (180→225)
     track: 'golem_star'
   },
@@ -15425,7 +15425,7 @@ const V133_GOLEMS = {
     elem: 'fire', accent: '#ff9a3a', accent2: '#ff3a1e', dark: '#260b06', mid: '#5a1a0c',
     tip: '공격을 피하며 파란 냉각 코어를 몸으로 주워라!  3개 = 대폭발!',
     guide: ['화염구·불길·용암 파동을 피하면서 파란 냉각 코어를 몸으로 주워라!', '1개마다 냉각탄 · 3개를 모으면 대폭발 냉각으로 보스를 얼려라!'],
-    hp: { normal: 700, hardcore: 900 },
+    hp: { normal: 470, hardcore: 580 },
     reward: { kind: 'frag', fragKey: 'flame', normal: 100, hardcore: 120 },
     track: 'golem_flame'
   },
@@ -15434,7 +15434,7 @@ const V133_GOLEMS = {
     elem: 'ice', accent: '#8fe6ff', accent2: '#3a8ae0', dark: '#061a30', mid: '#10406a',
     tip: '얼음 결정을 몸으로 박아 부수세요!  세트 완파 = 갑옷 붕괴!',
     guide: ['빙하 가시와 눈보라를 피하며 얼음 결정에 몸으로 박아라!', '한 세트를 전부 부수면 빙결 갑옷이 붕괴한다!'],
-    hp: { normal: 720, hardcore: 920 },
+    hp: { normal: 480, hardcore: 620 },
     reward: { kind: 'frag', fragKey: 'ice', normal: 100, hardcore: 120 },
     track: 'golem_ice'
   },
@@ -15443,7 +15443,7 @@ const V133_GOLEMS = {
     elem: 'bolt', accent: '#ffe14d', accent2: '#4a7bff', dark: '#080f2a', mid: '#182a6a',
     tip: '낙뢰 예고선을 피하며 전류 노드 3개를 몸으로 이어라!',
     guide: ['낙뢰 예고선 밖으로 피하면서 빛나는 전류 노드를 몸으로 스쳐라!', '3개를 모두 이으면 고압 역방전이 보스 코어를 강타한다!'],
-    hp: { normal: 750, hardcore: 950 },
+    hp: { normal: 500, hardcore: 630 },
     reward: { kind: 'frag', fragKey: 'bolt', normal: 100, hardcore: 120 },
     track: 'golem_bolt'
   }
@@ -16466,7 +16466,7 @@ function v133GolemStarParry() {
     s.bursts.push({ x: st.tx, y: st.ty, t: 0, perfect: perfect });   // v13.6 — 패링 별빛 십자 버스트 + 별빛 링 충격파
     const dmg = perfect ? s.dmgPerfect : s.dmgGood;
     if (perfect) {
-      g.stats.perfects++; g.slowT = 0.42;
+      g.stats.perfects++; g.slowT = 0;   // v13.7.8 — PERFECT 슬로우 모션 제거(별·리듬 100% 일정 → 후속 타이밍 가능)
       g.flash = 0.35; g.flashCol = '#fff6c8';
       v133gParts(st.tx, st.ty, 26, ['#ffe27a', '#ffffff', '#8f7bff', '#b8e8ff'], 300, 3.2);
       v133gNum('PERFECT!', st.tx, st.ty - 44, '#fff2b0', 1.25);
@@ -17259,12 +17259,25 @@ function v133BoltLaunch(g, idx) {
   const hy = (si) => b.y + 12 + (si + 0.5) * (b.h - 24) / 5;
   const warn = hard ? 0.62 : 0.74, strike = 0.2;
   const mode = idx % 4;
-  const pushV = () => { const si = vslots.splice(rndi(0, vslots.length - 1), 1)[0]; s.atk.push({ kind: 'v', x: vx(si), w: 46, t: 0, warn: warn, strike: strike, phase: 'warn', hit: false }); };
-  const pushH = () => { const si = hslots.splice(rndi(0, hslots.length - 1), 1)[0]; s.atk.push({ kind: 'h', y: hy(si), h: 40, t: 0, warn: warn, strike: strike, phase: 'warn', hit: false }); };
-  if (mode === 0) pushV();
-  else if (mode === 1) pushH();
-  else if (mode === 2) { pushV(); pushV(); }
-  else { pushV(); pushH(); }
+  // v13.7.8 — 매 웨이브 첫 줄은 플레이어의 현재 위치 (s.px, s.py)를 직접 조준한다.
+  //   예전: 고정 레인(6열·5행)에서만 무작위 → 레인 경계선(정중앙 y≈548·x≈195 등)에 서 있으면 영영 안 맞는 무적 자리가 있었다.
+  //   조준은 발사 시점의 위치에만 고정되고 예고(warn) 시간은 그대로라, 예고선을 보고 움직이면 깔끔하게 회피 + 노드 연결 가능.
+  const aimX = clamp(s.px, b.x + 12 + 23, b.x + b.w - 12 - 23);
+  const aimY = clamp(s.py, b.y + 12 + 20, b.y + b.h - 12 - 20);
+  const pushV = (x) => { s.atk.push({ kind: 'v', x: x == null ? vx(vslots.splice(rndi(0, vslots.length - 1), 1)[0]) : x, w: 46, t: 0, warn: warn, strike: strike, phase: 'warn', hit: false }); };
+  const pushH = (y) => { s.atk.push({ kind: 'h', y: y == null ? hy(hslots.splice(rndi(0, hslots.length - 1), 1)[0]) : y, h: 40, t: 0, warn: warn, strike: strike, phase: 'warn', hit: false }); };
+  // 무작위 보조 줄은 조준 줄과 겹치지 않게 44px 이상 떨어진 레인에서 고른다
+  const pushVRand = () => {
+    let cand = vslots.filter(si => Math.abs(vx(si) - aimX) >= 44);
+    if (!cand.length) cand = vslots.slice();
+    const pickSi = cand[rndi(0, cand.length - 1)];
+    vslots.splice(vslots.indexOf(pickSi), 1);
+    pushV(vx(pickSi));
+  };
+  if (mode === 0) pushV(aimX);
+  else if (mode === 1) pushH(aimY);
+  else if (mode === 2) { pushV(aimX); pushVRand(); }
+  else { pushV(aimX); pushH(); }
   v133gSfx('meteor_warn');
   v133gMsg(mode === 0 || mode === 1 ? '낙뢰 예고! 선 밖으로!' : '연속 낙뢰 예고!', 0.7);
 }
@@ -17493,7 +17506,7 @@ function v133GolemUpdate(dt) {
     return;
   }
   if (G.fleeAsk) return;   // 도망 확인 창 동안 일시정지
-  // 슬로우 모션 (별의 골렘 퍼펙트) — 하트 이동은 실제 시간(dt), 별·타이머는 sdt
+  // 슬로우 모션 훅 — v13.7.8부터 별의 골렘 PERFECT는 g.slowT = 0 (슬로우 없음). 하트 이동은 실제 시간(dt), 별·타이머는 sdt
   // v13.7 — 마스터 모드는 패턴 시계 ×1.15 (하트 이동 속도는 그대로)
   const sdt0 = g.slowT > 0 ? dt * 0.35 : dt;
   const sdt = g.master ? sdt0 * V137_MASTER.CLOCK : sdt0;
