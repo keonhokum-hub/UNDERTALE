@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v13.7.1 · 2026-12-26';
+const BUILD_TAG = 'v13.7.2 · 2026-12-26';
 
 /* ------------------------------------------------------------------
    v13.7 — 난이도 3단: normal(일반) / hardcore(하드코어) / master(마스터)
@@ -3626,8 +3626,14 @@ function _sigPoly(g, cx, cy, R, pts, close, fill) {
   if (close) g.closePath();
   if (fill) g.fill(); else g.stroke();
 }
-/* 기본 문양 31종 — 반지름 R 안에 정규화 좌표로 그린다 */
+/* v13.7.2 — 오브 전용 문양(v1372DrawOrbGlyph) 우선 디스패처.
+   전용 문양이 아니면(타이틀 장식·HIDDEN 원소 문양) 기존 기본 문양 31종으로 그린다. */
 function drawOrbSigil(g, cx, cy, R, sig, color) {
+  if (typeof v1372DrawOrbGlyph === 'function' && v1372DrawOrbGlyph(g, cx, cy, R, sig, color)) return;
+  drawOrbSigilBase(g, cx, cy, R, sig, color);
+}
+/* 기본 문양 31종 — 반지름 R 안에 정규화 좌표로 그린다 */
+function drawOrbSigilBase(g, cx, cy, R, sig, color) {
   g.save();
   g.strokeStyle = color; g.fillStyle = color;
   g.lineCap = 'round'; g.lineJoin = 'round';
@@ -3976,7 +3982,7 @@ function drawOrbIconCanvas(g, cx, cy, R, def) {
   // 4b) 문양 + 장식 — 무조건 순수 블랙 (#000000)
   const SIG = '#000000';
   drawOrbSigil(g, cx, cy, R * 0.53, def.sigil, SIG);
-  drawOrbAccent(g, cx, cy, R * 0.53, def.accent, SIG);
+  if (def.accent && def.accent !== 'none') drawOrbAccent(g, cx, cy, R * 0.53, def.accent, SIG);   /* v13.7.2 — 전용 문양 오브는 장식 없이 문양만 */
 
   // 4c) 가장자리 유리 두께 음영 (중심은 밝게 유지)
   const eg = g.createRadialGradient(cx, cy, R * 0.68, cx, cy, orbR);
@@ -11910,11 +11916,23 @@ function orbForgeStatSnapshot(def, lv, fLv) {
     else if (k === 'regen') { M['매 턴 HP'] = '+' + ac.per; M['지속 턴'] = ac.turns + '턴'; }
     else if (k === 'critNext') { M['확정 치명타 배율'] = '×' + Number(ac.mult).toFixed(2); M['공격 횟수'] = ac.attacks + '회'; }
     else if (k === 'haste') { M['이동 속도'] = pct(ac.pct); M['지속 턴'] = ac.turns + '턴'; }
-    else if (k === 'mega_guard') { M['방어력'] = '+' + Math.round(ac.defAdd * 100) + '%'; M['방어막'] = ac.shieldAdd + '회'; }
-    else if (k === 'fullHeal') M['무적 시간'] = Number(ac.invuln).toFixed(2) + '초';
+    else if (k === 'mega_guard') {
+      /* v13.7.2 — 0성(강화 전)에는 ac 에 defAdd/shieldAdd 가 없어 NaN·undefined 가 찍히던 것 수정 */
+      const mg = (typeof orbEnhTriggerInfo === 'function') ? orbEnhTriggerInfo(def, lv) : null;
+      const mgDef = (ac.defAdd != null) ? ac.defAdd : ((mg && mg.defAdd != null) ? mg.defAdd : 0.15);
+      const mgSh = (ac.shieldAdd != null) ? ac.shieldAdd : ((mg && mg.shield != null) ? mg.shield : 2);
+      const mgCh = (ac.charges != null) ? ac.charges : ((mg && mg.charges != null) ? mg.charges : 3);
+      M['방어력'] = '+' + Math.round(mgDef * 100) + '%'; M['방어막'] = mgSh + '회'; M['사용 횟수'] = mgCh + '회';
+    }
+    else if (k === 'fullHeal') {
+      /* v13.7.2 — invuln 이 없는 0성에서 '무적 시간 NaN초' 가 찍히던 것 수정 */
+      if (ac.invuln > 0) M['무적 시간'] = Number(ac.invuln).toFixed(2) + '초';
+      if (ac.shieldBonus > 0) M['추가 보호막'] = ac.shieldBonus + '회';
+    }
   }
   if (tr) {
-    if (def.trigger === 'time_shard') M['부활 HP'] = tr.pctOfMax + '%';
+    /* v13.7.2 — 0성(체력 1 부활)에서는 '부활 HP 0%' 대신 항목을 비워 깔끔한 안내로 넘긴다 */
+    if (def.trigger === 'time_shard') { if (tr.pctOfMax > 0) M['부활 HP'] = tr.pctOfMax + '%'; }
     if (def.trigger === 'rage') { M['격분 방어'] = '+' + Math.round(tr.def * 100) + '%'; M['격분 공격'] = '+' + Math.round(tr.atk * 100) + '%'; }
     if (def.trigger === 'phoenix') M['되살아남 HP'] = Math.round(tr.pct * 100) + '%';
   }
@@ -20004,6 +20022,1500 @@ function v1371AwBotThreat(px, py, ahead) {
   }
   return dmin;
 }
+
+/* =====================================================================
+   v13.7.2 — 오브 154종 전용 고유 문양 (이름 맞춤 · 중복 0)
+   · 기존 31문양 × 5장식 순환 배정을 폐기하고, 150종 오브 각각에
+     이름·속성에서 바로 떠오르는 전용 벡터 문양을 하나씩 제작해 매핑한다.
+   · HIDDEN 4종은 v13.4.3 입체 디자인(v133DrawHiddenOrbIcon)을 그대로 유지.
+   · 문양은 단위 좌표(반지름 1, 중심 0,0)로 그리고 순수 블랙 잉크로 찍는다.
+   ===================================================================== */
+
+/* ---------- 그리기 헬퍼 (단위 좌표) ---------- */
+function _gLn(g, x1, y1, x2, y2) { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
+function _gPl(g, pts, fill) {
+  g.beginPath();
+  for (let i = 0; i < pts.length; i++) { const x = pts[i][0], y = pts[i][1]; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+  g.closePath(); (fill === false) ? g.stroke() : g.fill();
+}
+function _gPo(g, pts) {
+  g.beginPath();
+  for (let i = 0; i < pts.length; i++) { const x = pts[i][0], y = pts[i][1]; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+  g.stroke();
+}
+function _gCi(g, x, y, r, fill) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); (fill === false) ? g.stroke() : g.fill(); }
+function _gEl(g, x, y, rx, ry, rot, fill) { g.beginPath(); g.ellipse(x, y, rx, ry, rot || 0, 0, Math.PI * 2); (fill === false) ? g.stroke() : g.fill(); }
+function _gAr(g, x, y, r, a0, a1, ccw) { g.beginPath(); g.arc(x, y, r, a0, a1, !!ccw); g.stroke(); }
+function _gSt(g, n, ro, ri, rot, fill, x, y) {
+  g.beginPath();
+  for (let i = 0; i < n * 2; i++) {
+    const r = (i % 2) ? ri : ro, a = rot + i * Math.PI / n;
+    const px = (x || 0) + Math.cos(a) * r, py = (y || 0) + Math.sin(a) * r;
+    if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+  }
+  g.closePath(); (fill === false) ? g.stroke() : g.fill();
+}
+function _gSp(g, x, y, s) {   /* 4각 반짝이 별 (채움) */
+  g.beginPath(); g.moveTo(x, y - s);
+  g.quadraticCurveTo(x + s * 0.16, y - s * 0.16, x + s, y);
+  g.quadraticCurveTo(x + s * 0.16, y + s * 0.16, x, y + s);
+  g.quadraticCurveTo(x - s * 0.16, y + s * 0.16, x - s, y);
+  g.quadraticCurveTo(x - s * 0.16, y - s * 0.16, x, y - s);
+  g.closePath(); g.fill();
+}
+function _gRr(g, x, y, w, h, r, fill) {
+  g.beginPath();
+  g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+  g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+  g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y);
+  g.closePath(); (fill === false) ? g.stroke() : g.fill();
+}
+function _gLeaf(g, x, y, len, wid, ang, fill) {
+  g.save(); g.translate(x, y); g.rotate(ang);
+  g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(len * 0.45, -wid, len, 0); g.quadraticCurveTo(len * 0.45, wid, 0, 0); g.closePath();
+  (fill === false) ? g.stroke() : g.fill();
+  g.restore();
+}
+function _gDropPath(g, x, y, s) {
+  g.beginPath(); g.moveTo(x, y - s);
+  g.bezierCurveTo(x + s * 0.16, y - s * 0.45, x + s * 0.58, y - s * 0.02, x + s * 0.52, y + s * 0.30);
+  g.bezierCurveTo(x + s * 0.46, y + s * 0.82, x - s * 0.46, y + s * 0.82, x - s * 0.52, y + s * 0.30);
+  g.bezierCurveTo(x - s * 0.58, y - s * 0.02, x - s * 0.16, y - s * 0.45, x, y - s);
+  g.closePath();
+}
+function _gDrop(g, x, y, s, fill) { _gDropPath(g, x, y, s); (fill === false) ? g.stroke() : g.fill(); }
+function _gFlame(g, x, y, s, style) {
+  g.save(); g.translate(x, y); g.scale(s, s);
+  g.beginPath();
+  if (style === 1) {   /* 두 갈래 불꽃 */
+    g.moveTo(0, 0.72);
+    g.bezierCurveTo(-0.72, 0.62, -0.62, -0.05, -0.28, -0.30);
+    g.bezierCurveTo(-0.36, -0.05, -0.16, -0.12, -0.14, -0.42);
+    g.bezierCurveTo(-0.10, -0.70, -0.26, -0.82, -0.30, -0.98);
+    g.bezierCurveTo(0.06, -0.74, 0.30, -0.52, 0.34, -0.28);
+    g.bezierCurveTo(0.20, -0.38, 0.12, -0.30, 0.14, -0.08);
+    g.bezierCurveTo(0.52, -0.14, 0.66, 0.20, 0.42, 0.52);
+    g.bezierCurveTo(0.22, 0.74, -0.14, 0.78, -0.36, 0.64);
+    g.closePath();
+  } else {             /* 한 갈래 불꽃 */
+    g.moveTo(0.06, 0.86);
+    g.bezierCurveTo(-0.52, 0.82, -0.66, 0.34, -0.50, -0.02);
+    g.bezierCurveTo(-0.40, -0.28, -0.12, -0.44, -0.10, -0.70);
+    g.bezierCurveTo(-0.04, -0.86, 0.14, -0.96, 0.24, -1.0);
+    g.bezierCurveTo(0.22, -0.74, 0.48, -0.56, 0.52, -0.24);
+    g.bezierCurveTo(0.62, 0.02, 0.70, 0.30, 0.50, 0.58);
+    g.bezierCurveTo(0.36, 0.78, 0.20, 0.86, 0.06, 0.86);
+    g.closePath();
+  }
+  g.fill(); g.restore();
+}
+function _gHeart(g, x, y, s, fill) {
+  g.save(); g.translate(x, y); g.scale(s, s);
+  g.beginPath(); g.moveTo(0, 0.92);
+  g.bezierCurveTo(-1.24, 0.12, -0.72, -0.90, 0, -0.34);
+  g.bezierCurveTo(0.72, -0.90, 1.24, 0.12, 0, 0.92);
+  g.closePath(); (fill === false) ? g.stroke() : g.fill();
+  g.restore();
+}
+function _gCrescent(g, x, y, s) {
+  g.save(); g.translate(x, y); g.scale(s, s);
+  g.beginPath(); g.arc(0, 0, 0.9, -Math.PI * 0.68, Math.PI * 0.68, false);
+  g.arc(0.52, 0, 0.72, Math.PI * 0.56, -Math.PI * 0.56, true);
+  g.closePath(); g.fill(); g.restore();
+}
+function _gFeather(g, x, y, len, wid, ang, fill) {
+  g.save(); g.translate(x, y); g.rotate(ang);
+  g.beginPath(); g.moveTo(0, 0);
+  g.bezierCurveTo(len * 0.20, -wid, len * 0.72, -wid * 0.9, len, 0);
+  g.bezierCurveTo(len * 0.70, wid * 0.95, len * 0.22, wid * 0.8, 0, 0);
+  g.closePath(); (fill === false) ? g.stroke() : g.fill();
+  g.save(); g.strokeStyle = 'rgba(255,255,255,0.78)'; g.lineWidth = 0.06;
+  _gLn(g, 0.06, 0, len * 0.90, 0);
+  _gLn(g, len * 0.42, 0, len * 0.56, -wid * 0.42); _gLn(g, len * 0.56, 0, len * 0.68, wid * 0.40);
+  g.restore(); g.restore();
+}
+function _gShield(w, h) {
+  return [[0, -h], [w, -h * 0.68], [w, -h * 0.06], [w * 0.84, h * 0.44], [0, h], [-w * 0.84, h * 0.44], [-w, -h * 0.06], [-w, -h * 0.68]];
+}
+function _gWisp(g, x, y, h, dir, w) {
+  w = w || 0.17;
+  g.beginPath(); g.moveTo(x, y);
+  g.bezierCurveTo(x + dir * w, y - h * 0.30, x - dir * w, y - h * 0.62, x + dir * w * 0.5, y - h);
+  g.stroke();
+}
+function _gScaleShape(g, x, y, s, fill) {
+  g.beginPath(); g.moveTo(x - 0.40 * s, y - 0.36 * s);
+  g.quadraticCurveTo(x - 0.34 * s, y + 0.44 * s, x, y + 0.50 * s);
+  g.quadraticCurveTo(x + 0.34 * s, y + 0.44 * s, x + 0.40 * s, y - 0.36 * s);
+  g.closePath(); (fill === false) ? g.stroke() : g.fill();
+}
+const _GW = 'rgba(255,255,255,0.84)';   /* 검은 잉크 안쪽의 밝은 새김선 */
+
+const V1372_GLYPHS = {
+  /* ======================= 커먼 50종 ======================= */
+  /* 1 조약돌 부적 — 매끈한 타원 조약돌 + 부적 끈 + 십자 새김 */
+  pebble_charm(g) {
+    _gAr(g, 0, -0.66, 0.19, Math.PI * 0.92, Math.PI * 2.08);
+    _gLn(g, -0.12, -0.50, -0.05, -0.30); _gLn(g, 0.12, -0.50, 0.05, -0.30);
+    _gEl(g, 0, 0.22, 0.60, 0.52, -0.10, true);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.085; _gAr(g, 0.02, 0.26, 0.34, Math.PI * 1.05, Math.PI * 1.5); g.restore();
+    _gLn(g, -0.10, 0.22, 0.10, 0.22); _gLn(g, 0, 0.10, 0, 0.36);
+  },
+  /* 2 흙먼지 — 낮게 피어오른 흙먼지 뭉치 + 날리는 티끌 */
+  dust_puff(g) {
+    _gCi(g, -0.42, 0.34, 0.24); _gCi(g, -0.04, 0.24, 0.30); _gCi(g, 0.34, 0.36, 0.22);
+    g.fillRect(-0.42, 0.30, 0.78, 0.26);
+    g.save(); g.fillStyle = _GW; _gCi(g, -0.24, 0.28, 0.06); _gCi(g, 0.14, 0.36, 0.05); g.restore();
+    _gCi(g, -0.56, -0.28, 0.075); _gCi(g, 0.58, -0.24, 0.06); _gCi(g, 0.10, -0.50, 0.085);
+    _gCi(g, -0.22, -0.66, 0.05); _gCi(g, 0.40, -0.62, 0.045); _gCi(g, -0.64, 0.10, 0.05); _gCi(g, 0.68, 0.14, 0.045);
+    g.save(); g.lineWidth = 0.085; g.beginPath(); g.moveTo(-0.24, 0.06); g.quadraticCurveTo(0.02, -0.10, 0.28, 0.04); g.stroke(); g.restore();
+  },
+  /* 3 풀잎의 숨결 — 길게 휘어 오르는 풀잎 두 장 + 바람결 */
+  grass_blade(g) {
+    g.beginPath(); g.moveTo(-0.24, 0.90); g.bezierCurveTo(-0.34, 0.20, -0.06, -0.45, 0.44, -0.92);
+    g.bezierCurveTo(0.12, -0.25, 0.10, 0.25, 0.04, 0.90); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(-0.46, 0.90); g.quadraticCurveTo(-0.68, 0.32, -0.60, -0.10); g.quadraticCurveTo(-0.40, 0.38, -0.30, 0.90); g.closePath(); g.fill();
+    g.save(); g.lineWidth = 0.08; _gAr(g, 0.42, -0.42, 0.20, Math.PI * 0.95, Math.PI * 1.75); _gAr(g, 0.52, -0.06, 0.16, Math.PI * 0.95, Math.PI * 1.70); g.restore();
+  },
+  /* 4 아침 이슬 — 잎 끝에 매달린 이슬방울 */
+  dew_drop(g) {
+    _gLeaf(g, -0.88, -0.30, 1.06, 0.26, -0.22, false);
+    _gDrop(g, 0.08, 0.26, 0.60, true);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.085; _gAr(g, 0.04, 0.34, 0.24, Math.PI * 1.05, Math.PI * 1.5); g.restore();
+    _gCi(g, -0.68, -0.58, 0.06);
+  },
+  /* 5 촛불 심지 — 촛농 흐른 초 + 심지 + 불꽃 */
+  candle_wick(g) {
+    _gRr(g, -0.30, 0.10, 0.60, 0.80, 0.10, false);
+    _gLn(g, -0.30, 0.26, -0.14, 0.34); _gLn(g, 0.30, 0.30, 0.16, 0.40);
+    _gLn(g, 0, 0.10, 0, -0.10);
+    _gFlame(g, 0, -0.40, 0.50, 0);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.06; _gLn(g, -0.14, 0.52, -0.14, 0.76); g.restore();
+  },
+  /* 6 자갈 갑옷 — 방패 테두리 안에 박힌 모난 자갈들 */
+  gravel_armor(g) {
+    _gPl(g, _gShield(0.76, 0.92), false);
+    _gPl(g, [[-0.36, -0.34], [0.04, -0.46], [0.12, -0.08], [-0.22, 0.02]]);
+    _gPl(g, [[0.18, -0.32], [0.46, -0.10], [0.30, 0.18], [0.10, -0.02]]);
+    _gPl(g, [[-0.36, 0.14], [-0.04, 0.16], [0.10, 0.42], [0, 0.62], [-0.30, 0.46]]);
+    _gPl(g, [[0.16, 0.30], [0.40, 0.26], [0.30, 0.50], [0.12, 0.56]]);
+  },
+  /* 7 민들레 솜털 — 줄기 끝 솜털 갓 + 떠가는 씨앗 */
+  dandelion_puff(g) {
+    _gLn(g, 0, 0.90, 0, 0.24);
+    g.save(); g.lineWidth = 0.07;
+    for (let i = 0; i < 9; i++) { const a = -Math.PI + i / 8 * Math.PI; _gLn(g, Math.cos(a) * 0.14, 0.24 + Math.sin(a) * 0.14, Math.cos(a) * 0.60, 0.24 + Math.sin(a) * 0.60); g.beginPath(); g.arc(Math.cos(a) * 0.65, 0.24 + Math.sin(a) * 0.65, 0.05, 0, Math.PI * 2); g.fill(); }
+    g.restore();
+    _gCi(g, 0, 0.24, 0.10);
+    _gLn(g, 0.52, -0.60, 0.68, -0.80);
+    g.save(); g.lineWidth = 0.07; for (let i = -1; i <= 1; i++) _gLn(g, 0.68, -0.80, 0.68 + i * 0.14, -0.94); g.restore();
+  },
+  /* 8 껍질 갑옷 — 거북 등껍질 무늬 갑옷 */
+  shell_armor(g) {
+    g.beginPath(); g.arc(0, 0.34, 0.80, Math.PI, 0); g.closePath(); g.stroke();
+    _gLn(g, -0.86, 0.36, 0.86, 0.36);
+    _gPl(g, [[-0.26, 0.14], [-0.12, -0.14], [0.14, -0.14], [0.28, 0.10], [0.12, 0.34], [-0.14, 0.34]], false);
+    _gPl(g, [[-0.60, 0.34], [-0.58, -0.04], [-0.40, -0.14], [-0.26, 0.14]], false);
+    _gPl(g, [[0.60, 0.34], [0.58, -0.04], [0.40, -0.14], [0.28, 0.10]], false);
+    _gLn(g, -0.10, -0.46, 0.10, -0.46);
+  },
+  /* 9 나뭇잎 방패 — 방패 안의 나뭇잎 */
+  treeleaf_shield(g) {
+    _gPl(g, _gShield(0.84, 0.94), false);
+    _gLeaf(g, 0, 0.56, 0.92, 0.28, -Math.PI / 2, true);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.06; _gLn(g, 0, 0.50, 0, -0.28); _gLn(g, 0, 0.22, 0.16, 0.08); _gLn(g, 0, 0.06, -0.15, -0.08); g.restore();
+  },
+  /* 10 돌멩이 부적 — 모난 각진 돌 + 부적 끈 */
+  stone_charm(g) {
+    _gAr(g, 0, -0.68, 0.18, Math.PI * 0.92, Math.PI * 2.08);
+    _gLn(g, -0.12, -0.52, -0.05, -0.34); _gLn(g, 0.12, -0.52, 0.05, -0.34);
+    _gPl(g, [[-0.46, -0.30], [0.10, -0.42], [0.58, -0.10], [0.50, 0.42], [0.08, 0.74], [-0.44, 0.56], [-0.62, 0.10]], false);
+    _gLn(g, -0.46, -0.30, 0.02, 0.10); _gLn(g, 0.58, -0.10, 0.02, 0.10); _gLn(g, 0.02, 0.10, 0.08, 0.74);
+  },
+  /* 11 밤송이 가시 — 가시 돋친 밤톨 */
+  chestnut_burr(g) {
+    for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; const r0 = 0.50, r1 = 0.86; _gPl(g, [[Math.cos(a - 0.10) * r0, Math.sin(a - 0.10) * r0], [Math.cos(a) * r1, Math.sin(a) * r1], [Math.cos(a + 0.10) * r0, Math.sin(a + 0.10) * r0]]); }
+    _gCi(g, 0, 0, 0.52);
+    g.save(); g.fillStyle = _GW; _gCi(g, -0.18, -0.16, 0.075); _gCi(g, 0.16, 0.14, 0.06); _gCi(g, 0.14, -0.24, 0.045); g.restore();
+    _gLn(g, 0, -0.82, 0.10, -0.98);
+  },
+  /* 12 도토리 열매 — 비늘 갓 + 매끈한 열매 */
+  acorn(g) {
+    _gLn(g, 0, -0.94, 0.05, -0.68);
+    g.beginPath(); g.moveTo(-0.56, -0.30); g.quadraticCurveTo(-0.56, -0.68, 0, -0.68); g.quadraticCurveTo(0.56, -0.68, 0.56, -0.30); g.closePath(); g.stroke();
+    for (let i = -2; i <= 2; i++) _gLn(g, i * 0.20, -0.66, i * 0.20 - 0.08, -0.32);
+    _gLn(g, -0.56, -0.30, 0.56, -0.30);
+    g.beginPath(); g.moveTo(-0.46, -0.24); g.bezierCurveTo(-0.50, 0.28, -0.24, 0.68, 0, 0.86); g.bezierCurveTo(0.24, 0.68, 0.50, 0.28, 0.46, -0.24); g.closePath(); g.stroke();
+    _gLn(g, 0, 0.86, 0, 0.96);
+  },
+  /* 13 솔방울 비늘 — 겹겹 비늘 솔방울 */
+  pinecone(g) {
+    _gEl(g, 0, 0.06, 0.50, 0.82, 0, false);
+    _gLn(g, 0, -0.92, 0.04, -0.74);
+    g.save(); g.lineWidth = 0.085;
+    for (let r = 0; r < 5; r++) { const y = -0.42 + r * 0.28; const w = 0.32 - Math.abs(r - 1.6) * 0.035; g.beginPath(); g.moveTo(-w, y); g.quadraticCurveTo(0, y + 0.22, w, y); g.stroke(); }
+    g.restore();
+  },
+  /* 14 버섯 포자 — 버섯 갓 + 포자 점 */
+  mushroom_spore(g) {
+    g.beginPath(); g.moveTo(-0.62, 0.04); g.quadraticCurveTo(-0.60, -0.62, 0, -0.62); g.quadraticCurveTo(0.60, -0.62, 0.62, 0.04); g.closePath(); g.fill();
+    g.save(); g.fillStyle = _GW; _gCi(g, -0.28, -0.24, 0.09); _gCi(g, 0.10, -0.36, 0.08); _gCi(g, 0.32, -0.10, 0.07); g.restore();
+    _gPl(g, [[-0.17, 0.04], [0.17, 0.04], [0.22, 0.62], [-0.22, 0.62]]);
+    _gLn(g, -0.30, 0.80, 0.30, 0.80);
+    _gCi(g, -0.62, -0.56, 0.06); _gCi(g, 0.60, -0.66, 0.055); _gCi(g, 0.74, -0.28, 0.045);
+  },
+  /* 15 네잎 클로버 — 서로 떨어진 네 장 하트잎 + 줄기 */
+  clover4(g) {
+    for (let i = 0; i < 4; i++) { g.save(); g.rotate(i * Math.PI / 2 + Math.PI / 4); g.translate(0, -0.40); _gHeart(g, 0, -0.04, 0.42, true); g.restore(); }
+    g.save(); g.lineWidth = 0.12; g.beginPath(); g.moveTo(0.02, 0.14); g.quadraticCurveTo(0.10, 0.58, 0.30, 0.90); g.stroke(); g.restore();
+    g.save(); g.fillStyle = _GW; _gCi(g, 0, 0, 0.075); g.restore();
+  },
+  /* 16 잿가루 — 낮게 쌓인 재 무더기 + 피어오르는 연기 + 떠다니는 잿가루 */
+  ash_pile(g) {
+    _gCi(g, -0.32, 0.42, 0.24); _gCi(g, 0.04, 0.28, 0.32); _gCi(g, 0.38, 0.44, 0.22); g.fillRect(-0.34, 0.42, 0.76, 0.24);
+    _gLn(g, -0.90, 0.68, 0.90, 0.68);
+    g.save(); g.fillStyle = _GW; _gCi(g, -0.28, 0.42, 0.07); _gCi(g, 0.10, 0.46, 0.06); _gCi(g, 0.34, 0.50, 0.05); _gCi(g, -0.04, 0.30, 0.05); g.restore();
+    g.save(); g.lineWidth = 0.09; _gWisp(g, -0.18, -0.02, 0.50, 1); _gWisp(g, 0.18, -0.06, 0.42, -1); g.restore();
+    _gCi(g, -0.56, -0.30, 0.06); _gCi(g, 0.56, -0.40, 0.05); _gCi(g, -0.34, -0.62, 0.045);
+  },
+  /* 17 안개 장막 — 겹겹이 흐르는 안개 띠 */
+  mist_curtain(g) {
+    g.save(); g.lineWidth = 0.12;
+    for (let i = 0; i < 4; i++) { const y = -0.54 + i * 0.36, off = (i % 2 ? 0.08 : -0.08); g.beginPath(); g.moveTo(-0.82 + off, y); g.bezierCurveTo(-0.40 + off, y - 0.14, 0.20 + off, y + 0.14, 0.82 + off * 0.4, y); g.stroke(); }
+    g.restore();
+    _gCi(g, -0.62, -0.72, 0.06); _gCi(g, 0.62, -0.68, 0.05);
+  },
+  /* 18 물방울 이슬 — 큰 방울 + 작은 방울 */
+  waterdrop_dew(g) {
+    _gDrop(g, -0.10, 0.16, 0.78, true);
+    _gDrop(g, 0.54, -0.44, 0.34, true);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.085; _gAr(g, -0.14, 0.28, 0.30, Math.PI * 1.05, Math.PI * 1.52); g.restore();
+  },
+  /* 19 모래 갑옷 — 모래 언덕 무늬 방패 + 모래 알갱이 */
+  sand_armor(g) {
+    _gPl(g, _gShield(0.76, 0.92), false);
+    g.save(); g.lineWidth = 0.085;
+    g.beginPath(); g.moveTo(-0.42, -0.24); g.quadraticCurveTo(-0.10, -0.50, 0.42, -0.24); g.stroke();
+    g.beginPath(); g.moveTo(-0.50, 0.10); g.quadraticCurveTo(-0.06, -0.16, 0.50, 0.10); g.stroke();
+    g.beginPath(); g.moveTo(-0.44, 0.42); g.quadraticCurveTo(0, 0.20, 0.44, 0.42); g.stroke();
+    g.restore();
+    _gCi(g, -0.22, -0.48, 0.055); _gCi(g, 0.24, -0.44, 0.05); _gCi(g, 0.02, 0.52, 0.05); _gCi(g, 0.30, 0.28, 0.045);
+  },
+  /* 20 깃털 회피 — 깃털 + 바람 속도선 */
+  feather_dodge(g) {
+    g.save(); g.lineWidth = 0.09; _gLn(g, -0.92, -0.30, -0.56, -0.22); _gLn(g, -0.96, 0.04, -0.60, 0.0); _gLn(g, -0.88, 0.38, -0.58, 0.24); g.restore();
+    _gFeather(g, -0.42, 0.74, 1.10, 0.32, -Math.PI / 4, true);
+    _gLn(g, -0.48, 0.80, -0.66, 0.92);
+  },
+  /* 21 조개껍질 — 부챗살 조개 */
+  seashell_scallop(g) {
+    const cy = 0.62;
+    g.beginPath(); g.moveTo(0, cy); g.arc(0, cy, 1.12, -Math.PI * 0.78, -Math.PI * 0.22); g.closePath(); g.stroke();
+    for (let i = 1; i <= 4; i++) { const a = -Math.PI * 0.78 + i / 5 * Math.PI * 0.56; _gLn(g, 0, cy, Math.cos(a) * 1.00, cy + Math.sin(a) * 1.00); }
+    _gPl(g, [[-0.20, 0.62], [0.20, 0.62], [0.14, 0.86], [-0.14, 0.86]]);
+  },
+  /* 22 산호 가지 — 둥근 끝이 달린 산호 나무 */
+  coral_branch(g) {
+    g.save(); g.lineWidth = 0.14;
+    _gLn(g, 0, 0.90, 0, 0.08);
+    _gLn(g, 0, 0.26, -0.42, -0.16); _gLn(g, -0.42, -0.16, -0.46, -0.60);
+    _gLn(g, 0, 0.02, 0.42, -0.32); _gLn(g, 0.42, -0.32, 0.50, -0.72);
+    _gLn(g, -0.42, -0.16, -0.74, -0.34); _gLn(g, 0.42, -0.32, 0.76, -0.26);
+    g.restore();
+    for (const p of [[-0.46, -0.60], [-0.74, -0.34], [0.50, -0.72], [0.76, -0.26], [0, -0.02]]) _gCi(g, p[0], p[1], 0.10);
+  },
+  /* 23 유리 파편 — 뾰족한 유리 조각 3개 */
+  glass_shard(g) {
+    _gPl(g, [[-0.50, 0.66], [0.02, -0.62], [0.34, 0.42], [0.10, 0.70]]);
+    _gPl(g, [[0.42, -0.54], [0.80, 0.10], [0.38, 0.06]]);
+    _gPl(g, [[-0.84, -0.16], [-0.48, -0.52], [-0.36, -0.10]]);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.075; _gLn(g, -0.24, 0.26, -0.04, -0.28); _gLn(g, 0.50, -0.30, 0.62, -0.06); g.restore();
+  },
+  /* 24 나침반 바늘 — 눈금 원 + 붉게 채운 북쪽 바늘 */
+  compass_needle(g) {
+    _gCi(g, 0, 0, 0.86, false);
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; _gLn(g, Math.cos(a) * 0.68, Math.sin(a) * 0.68, Math.cos(a) * 0.86, Math.sin(a) * 0.86); }
+    _gPl(g, [[0, -0.66], [0.22, -0.06], [-0.22, -0.06]]);
+    _gPl(g, [[0, 0.66], [0.22, 0.06], [-0.22, 0.06]], false);
+    _gCi(g, 0, 0, 0.09);
+  },
+  /* 25 등불의 온기 — 손잡이 등불 + 속 불꽃 + 온기 빛살 */
+  lantern_warm(g) {
+    _gAr(g, 0, -0.74, 0.18, Math.PI, 0);
+    _gLn(g, -0.34, -0.74, 0.34, -0.74);
+    _gRr(g, -0.42, -0.64, 0.84, 1.06, 0.20, false);
+    _gRr(g, -0.52, 0.42, 1.04, 0.16, 0.06, true);
+    _gFlame(g, 0, 0.12, 0.42, 0);
+    g.save(); g.lineWidth = 0.085; _gLn(g, -0.70, -0.40, -0.92, -0.52); _gLn(g, 0.70, -0.40, 0.92, -0.52); _gLn(g, -0.78, 0.02, -0.98, 0.02); _gLn(g, 0.78, 0.02, 0.98, 0.02); g.restore();
+  },
+  /* 26 빗방울 — 기울어진 빗줄기 + 방울 */
+  raindrop_streak(g) {
+    _gDrop(g, 0.18, 0.22, 0.54, true);
+    g.save(); g.lineWidth = 0.11;
+    _gLn(g, -0.62, -0.74, -0.44, -0.28); _gLn(g, 0.54, -0.80, 0.72, -0.34); _gLn(g, -0.28, -0.58, -0.14, -0.18);
+    _gLn(g, -0.78, 0.24, -0.64, 0.60); _gLn(g, 0.62, 0.44, 0.76, 0.78);
+    g.restore();
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.085; _gAr(g, 0.12, 0.30, 0.24, Math.PI * 1.05, Math.PI * 1.5); g.restore();
+  },
+  /* 27 진흙 벽 — 벽돌 벽 위로 흘러내리는 진흙 */
+  mud_wall(g) {
+    _gRr(g, -0.78, -0.14, 1.56, 0.86, 0.06, false);
+    _gLn(g, -0.78, 0.18, 0.78, 0.18);
+    _gLn(g, -0.26, -0.14, -0.26, 0.18); _gLn(g, 0.26, -0.14, 0.26, 0.18);
+    _gLn(g, 0, 0.18, 0, 0.72); _gLn(g, -0.44, 0.18, -0.44, 0.72); _gLn(g, 0.44, 0.18, 0.44, 0.72);
+    g.beginPath(); g.moveTo(-0.84, -0.18); g.quadraticCurveTo(-0.70, -0.72, -0.20, -0.62); g.quadraticCurveTo(0.20, -0.86, 0.62, -0.56); g.quadraticCurveTo(0.90, -0.44, 0.84, -0.18); g.closePath(); g.fill();
+    _gEl(g, -0.42, 0.02, 0.11, 0.22, 0, true); _gEl(g, 0.30, 0.08, 0.13, 0.26, 0, true);
+    _gCi(g, 0.62, 0.26, 0.06);
+  },
+  /* 28 그을음 가루 — 그을음 덩어리 + 떨어지는 검은 가루 */
+  soot_dust(g) {
+    _gEl(g, -0.24, -0.24, 0.42, 0.32, -0.3, true); _gEl(g, 0.26, -0.32, 0.38, 0.28, 0.3, true); _gEl(g, 0, -0.02, 0.46, 0.30, 0, true);
+    _gCi(g, -0.48, 0.42, 0.075); _gCi(g, -0.12, 0.58, 0.06); _gCi(g, 0.26, 0.46, 0.08); _gCi(g, 0.56, 0.62, 0.055); _gCi(g, 0.06, 0.82, 0.05);
+    g.save(); g.lineWidth = 0.08; _gWisp(g, -0.64, 0.16, 0.42, 1); _gWisp(g, 0.64, 0.10, 0.36, -1); g.restore();
+  },
+  /* 29 가시덩굴 — 굵은 가시가 돋친 덩굴 줄기 */
+  thorn_vine(g) {
+    g.save(); g.lineWidth = 0.14;
+    g.beginPath(); g.moveTo(-0.82, 0.84); g.bezierCurveTo(-0.24, 0.56, -0.46, -0.06, 0.08, -0.18); g.bezierCurveTo(0.58, -0.30, 0.48, -0.66, 0.80, -0.84); g.stroke();
+    g.restore();
+    _gPl(g, [[-0.52, 0.54], [-0.88, 0.46], [-0.40, 0.22]]);
+    _gPl(g, [[-0.28, 0.08], [-0.56, -0.30], [0.0, -0.14]]);
+    _gPl(g, [[0.18, -0.16], [0.34, -0.56], [0.58, -0.22]]);
+    _gPl(g, [[0.54, -0.52], [0.88, -0.36], [0.60, -0.76]]);
+    _gPl(g, [[0.50, 0.02], [0.76, 0.22], [0.40, 0.06]]);
+  },
+  /* 30 메아리 울림 — 점에서 퍼지는 동심 메아리 */
+  echo_ripple(g) {
+    _gCi(g, -0.56, 0, 0.15);
+    for (let i = 1; i <= 3; i++) { const r = 0.20 + i * 0.25; g.save(); g.lineWidth = 0.13 - i * 0.014; _gAr(g, -0.56, 0, r, -0.72, 0.72); g.restore(); }
+    g.save(); g.fillStyle = _GW; _gCi(g, 0.56, -0.34, 0.055); _gCi(g, 0.70, 0.30, 0.05); g.restore();
+  },
+  /* 31 자석 조각 — 긴 말굽 자석 + 끌리는 반짝이 */
+  magnet_piece(g) {
+    g.save(); g.lineWidth = 0.25; g.lineCap = 'butt';
+    g.beginPath(); g.arc(0, 0.06, 0.50, Math.PI, 0, true); g.stroke();
+    g.restore();
+    g.fillRect(-0.625, 0.06, 0.25, 0.82); g.fillRect(0.375, 0.06, 0.25, 0.82);
+    g.save(); g.fillStyle = _GW; g.fillRect(-0.625, 0.66, 0.25, 0.08); g.fillRect(0.375, 0.66, 0.25, 0.08); g.restore();
+    _gSp(g, 0.60, -0.56, 0.16); _gSp(g, 0.26, -0.78, 0.10);
+  },
+  /* 32 종이배 — 접힌 돛 종이배 + 물결 */
+  paper_boat(g) {
+    _gPl(g, [[-0.84, 0.24], [0.84, 0.24], [0.46, 0.66], [-0.46, 0.66]], false);
+    _gPl(g, [[0, -0.72], [0.50, 0.22], [-0.50, 0.22]]);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.065; _gLn(g, 0, -0.58, 0, 0.14); g.restore();
+    g.save(); g.lineWidth = 0.09; g.beginPath(); g.moveTo(-0.66, 0.84); g.quadraticCurveTo(-0.48, 0.76, -0.30, 0.84); g.quadraticCurveTo(-0.12, 0.92, 0.06, 0.84); g.quadraticCurveTo(0.24, 0.76, 0.42, 0.84); g.quadraticCurveTo(0.56, 0.90, 0.68, 0.84); g.stroke(); g.restore();
+  },
+  /* 33 연기 자락 — S자로 피어오르는 연기 자락 */
+  smoke_wisp(g) {
+    g.save(); g.lineWidth = 0.17; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-0.36, 0.86); g.bezierCurveTo(-0.72, 0.42, 0.42, 0.24, 0.10, -0.10); g.bezierCurveTo(-0.26, -0.44, 0.56, -0.50, 0.30, -0.86); g.stroke();
+    g.restore();
+    g.save(); g.lineWidth = 0.10; g.beginPath(); g.moveTo(0.28, 0.68); g.bezierCurveTo(0.62, 0.52, 0.60, 0.26, 0.42, 0.16); g.stroke(); g.restore();
+    _gCi(g, -0.05, -0.92, 0.07);
+  },
+  /* 34 촛농 방울 — 녹아내린 촛농 + 밑에 고인 방울 (불꽃 없음) */
+  wax_drip(g) {
+    _gRr(g, -0.32, -0.30, 0.64, 0.86, 0.08, false);
+    _gEl(g, 0, -0.30, 0.32, 0.13, 0, false);
+    _gLn(g, 0, -0.32, 0, -0.52);
+    g.beginPath(); g.moveTo(-0.12, -0.26); g.bezierCurveTo(-0.04, 0.08, -0.20, 0.26, -0.02, 0.44); g.bezierCurveTo(0.14, 0.58, 0.30, 0.44, 0.18, 0.22); g.bezierCurveTo(0.10, 0.04, 0.16, -0.12, 0.10, -0.26); g.closePath(); g.fill();
+    _gEl(g, 0.02, 0.68, 0.46, 0.14, 0, true);
+    _gDrop(g, 0.42, 0.34, 0.15, true);
+  },
+  /* 35 숯덩이 — 금 간 숯 덩어리 */
+  charcoal_chunk(g) {
+    _gPl(g, [[-0.56, -0.42], [0.12, -0.66], [0.62, -0.22], [0.54, 0.44], [0.02, 0.72], [-0.56, 0.42], [-0.70, -0.06]]);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.08;
+    _gLn(g, -0.42, -0.10, -0.10, 0.06); _gLn(g, -0.10, 0.06, 0.06, 0.42); _gLn(g, -0.10, 0.06, 0.34, -0.06);
+    g.restore();
+  },
+  /* 36 털실 뭉치 — 실이 감긴 공 + 풀린 실끝 */
+  yarn_ball(g) {
+    _gCi(g, 0, 0.02, 0.68, false);
+    g.save(); g.lineWidth = 0.085;
+    g.beginPath(); g.moveTo(-0.50, -0.44); g.quadraticCurveTo(0.04, -0.90, 0.54, -0.38); g.stroke();
+    g.beginPath(); g.moveTo(-0.62, 0.20); g.quadraticCurveTo(0.04, -0.30, 0.64, 0.26); g.stroke();
+    g.beginPath(); g.moveTo(-0.36, 0.56); g.quadraticCurveTo(0.10, 0.26, 0.48, 0.52); g.stroke();
+    g.restore();
+    g.save(); g.lineWidth = 0.10; g.beginPath(); g.moveTo(0.56, 0.40); g.bezierCurveTo(0.86, 0.50, 0.66, 0.84, 0.92, 0.92); g.stroke(); g.restore();
+  },
+  /* 37 솔잎 바늘 — V자로 뻗은 두 솔잎 + 묶은 띠 */
+  pineneedle(g) {
+    g.save(); g.lineWidth = 0.115;
+    _gLn(g, -0.08, 0.80, -0.58, -0.86); _gLn(g, 0.08, 0.80, 0.54, -0.88);
+    g.restore();
+    g.save(); g.lineWidth = 0.10; _gLn(g, -0.18, 0.58, 0.16, 0.64); _gLn(g, -0.14, 0.72, 0.16, 0.78); g.restore();
+    _gLn(g, 0, 0.80, 0.02, 0.94);
+  },
+  /* 38 찻잎 향기 — 길게 뻗은 찻잎 + 피어오르는 향기 */
+  tealeaf_aroma(g) {
+    _gLeaf(g, -0.74, 0.66, 1.20, 0.28, -0.82, true);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.06; _gLn(g, -0.66, 0.58, 0.02, -0.12); g.restore();
+    g.save(); g.lineWidth = 0.09; _gWisp(g, 0.42, -0.08, 0.52, 1); _gWisp(g, 0.68, 0.10, 0.44, -1); g.restore();
+    _gCi(g, 0.24, -0.60, 0.06); _gCi(g, 0.54, -0.64, 0.05);
+  },
+  /* 39 먹빛 잉크 — 벼루 먹물 웅덩이 + 먹 붓 자국 */
+  inkstone(g) {
+    _gEl(g, 0, 0.30, 0.86, 0.44, 0, false);
+    _gEl(g, 0.06, 0.32, 0.52, 0.22, 0, true);
+    g.save(); g.lineWidth = 0.11; g.beginPath(); g.moveTo(-0.22, 0.14); g.bezierCurveTo(-0.50, -0.40, 0.34, -0.44, 0.24, -0.72); g.stroke(); g.restore();
+    _gDrop(g, -0.40, -0.60, 0.20, true);
+    _gCi(g, 0.52, -0.22, 0.06);
+  },
+  /* 40 달빛 가루 — 초승달 + 반짝이 가루 */
+  moonbeam_dust(g) {
+    _gCrescent(g, -0.12, -0.06, 0.74);
+    _gSp(g, 0.50, -0.46, 0.22); _gSp(g, 0.64, 0.16, 0.14); _gSp(g, 0.22, 0.62, 0.12);
+    _gCi(g, -0.06, 0.58, 0.06); _gCi(g, 0.40, -0.12, 0.05);
+  },
+  /* 41 햇살 조각 — 모서리 해 + 부채꼴 햇살 */
+  sunbeam_shard(g) {
+    _gCi(g, -0.36, 0.38, 0.40);
+    g.save(); g.lineWidth = 0.13;
+    for (let i = 0; i < 5; i++) { const a = -i * Math.PI * 0.18; _gLn(g, -0.36 + Math.cos(a) * 0.56, 0.38 + Math.sin(a) * 0.56, -0.36 + Math.cos(a) * 0.94, 0.38 + Math.sin(a) * 0.94); }
+    g.restore();
+    _gSp(g, 0.58, -0.56, 0.16);
+  },
+  /* 42 노을빛 — 지평선에 걸친 반 해 + 반사 물결 */
+  sunset_glow(g) {
+    _gLn(g, -0.88, 0.30, 0.88, 0.30);
+    _gLn(g, -0.68, 0.52, 0.68, 0.52); _gLn(g, -0.46, 0.72, 0.46, 0.72);
+    g.beginPath(); g.arc(0, 0.30, 0.52, Math.PI, 0); g.closePath(); g.fill();
+    g.save(); g.lineWidth = 0.085; _gAr(g, 0, 0.30, 0.72, Math.PI * 1.12, Math.PI * 1.88);
+    for (const a of [-Math.PI * 0.72, -Math.PI * 0.62, -Math.PI * 0.5, -Math.PI * 0.38, -Math.PI * 0.28]) _gLn(g, Math.cos(a) * 0.82, 0.30 + Math.sin(a) * 0.82, Math.cos(a) * 0.96, 0.30 + Math.sin(a) * 0.96);
+    g.restore();
+  },
+  /* 43 반딧불 빛 — 날개 달린 반딧불 + 빛 점 궤적 */
+  firefly_light(g) {
+    _gEl(g, 0.06, 0.16, 0.34, 0.42, 0.3, true);
+    _gCi(g, -0.28, -0.28, 0.15);
+    _gEl(g, 0.36, -0.34, 0.34, 0.15, -0.7, false); _gEl(g, -0.06, -0.52, 0.30, 0.13, -1.1, false);
+    _gLn(g, -0.36, -0.38, -0.58, -0.64); _gLn(g, -0.24, -0.42, -0.36, -0.76);
+    g.save(); g.fillStyle = _GW; _gEl(g, 0.10, 0.22, 0.14, 0.24, 0.3, true); g.restore();
+    _gCi(g, -0.60, 0.54, 0.08); _gCi(g, -0.42, 0.78, 0.055); _gCi(g, 0.66, 0.62, 0.06);
+  },
+  /* 44 풀씨의 생명 — 싹 트는 씨앗 */
+  seed_sprout(g) {
+    _gEl(g, 0, 0.62, 0.30, 0.20, 0, true);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.06; _gLn(g, -0.12, 0.62, 0.12, 0.62); g.restore();
+    g.save(); g.lineWidth = 0.12; g.beginPath(); g.moveTo(0, 0.46); g.quadraticCurveTo(-0.06, 0.12, 0, -0.08); g.stroke(); g.restore();
+    _gLeaf(g, 0, -0.06, 0.52, 0.20, -0.72, true);
+    _gLeaf(g, 0, -0.06, 0.52, 0.20, -Math.PI + 0.72, true);
+    _gLn(g, -0.10, 0.80, -0.20, 0.92); _gLn(g, 0.10, 0.80, 0.20, 0.92);
+  },
+  /* 45 구름 조각 — 솜구름 + 속 소용돌이 */
+  cloud_piece(g) {
+    _gCi(g, -0.36, 0.12, 0.30); _gCi(g, 0.02, -0.12, 0.38); _gCi(g, 0.42, 0.12, 0.28);
+    g.fillRect(-0.36, 0.10, 0.78, 0.32);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.075; _gAr(g, 0.02, -0.10, 0.20, Math.PI * 0.9, Math.PI * 1.9); _gAr(g, -0.30, 0.16, 0.12, Math.PI * 1.0, Math.PI * 1.7); g.restore();
+  },
+  /* 46 바람개비 바람 — 막대에 달린 네 잎 바람개비 */
+  pinwheel(g) {
+    g.save(); g.lineWidth = 0.11; _gLn(g, 0.06, 0.18, -0.42, 0.92); g.restore();
+    for (let i = 0; i < 4; i++) { g.save(); g.rotate(i * Math.PI / 2); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -0.78); g.quadraticCurveTo(0.46, -0.56, 0.30, -0.16); g.closePath(); (i % 2) ? g.stroke() : g.fill(); g.restore(); }
+    _gCi(g, 0, 0, 0.10);
+    g.save(); g.lineWidth = 0.085; _gAr(g, 0.50, -0.50, 0.20, Math.PI * 0.25, Math.PI * 1.25); g.restore();
+  },
+  /* 47 작은 비늘 — 옥상 기와처럼 겹겹이 포개진 물고기 비늘 */
+  fish_scale(g) {
+    _gScaleShape(g, -0.30, -0.34, 0.92, false);
+    _gScaleShape(g, 0.30, -0.34, 0.92, false);
+    _gScaleShape(g, 0.0, 0.30, 0.94, true);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.06;
+    _gAr(g, 0.0, 0.36, 0.22, Math.PI * 0.15, Math.PI * 0.85); _gAr(g, -0.30, -0.28, 0.20, Math.PI * 0.15, Math.PI * 0.85); _gAr(g, 0.30, -0.28, 0.20, Math.PI * 0.15, Math.PI * 0.85);
+    g.restore();
+  },
+  /* 48 풍경 소리 — 처마 풍경 + 바람종이 + 울림 */
+  wind_chime(g) {
+    _gLn(g, 0, -0.92, 0, -0.72);
+    g.beginPath(); g.moveTo(-0.50, -0.34); g.quadraticCurveTo(-0.50, -0.72, 0, -0.72); g.quadraticCurveTo(0.50, -0.72, 0.50, -0.34); g.closePath(); g.fill();
+    _gLn(g, -0.58, -0.34, 0.58, -0.34);
+    _gLn(g, 0, -0.30, 0, 0.08); _gCi(g, 0, 0.17, 0.10);
+    _gRr(g, -0.19, 0.34, 0.38, 0.50, 0.04, false);
+    _gLn(g, -0.10, 0.50, 0.10, 0.50); _gLn(g, -0.10, 0.64, 0.10, 0.64);
+    g.save(); g.lineWidth = 0.085; _gAr(g, 0.60, -0.50, 0.16, -0.5, 0.5); _gAr(g, 0.60, -0.50, 0.30, -0.5, 0.5); _gAr(g, -0.60, -0.50, 0.16, Math.PI - 0.5, Math.PI + 0.5); g.restore();
+  },
+  /* 49 행운부적 — 별 박힌 오마모리 주머니 + 끈 */
+  lucky_charm(g) {
+    _gAr(g, 0, -0.74, 0.16, Math.PI * 0.9, Math.PI * 2.1);
+    _gRr(g, -0.46, -0.46, 0.92, 1.32, 0.16, false);
+    _gLn(g, -0.46, -0.22, 0.46, -0.22);
+    _gSt(g, 5, 0.27, 0.115, -Math.PI / 2, true, 0, 0.32);
+    _gCi(g, 0, -0.46, 0.07);
+  },
+  /* 50 수호 부적 — 팔각 이중 결계 고리 + 작은 방패 문장 */
+  guard_charm(g) {
+    const oct = (r) => { const p = []; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; p.push([Math.cos(a) * r, Math.sin(a) * r]); } return p; };
+    _gPl(g, oct(0.88), false); _gPl(g, oct(0.68), false);
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 8; _gLn(g, Math.cos(a) * 0.72, Math.sin(a) * 0.72, Math.cos(a) * 0.86, Math.sin(a) * 0.86); }
+    _gPl(g, _gShield(0.30, 0.36).map(p => [p[0], p[1] + 0.02]));
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.055; _gLn(g, 0, -0.22, 0, 0.28); _gLn(g, -0.12, -0.08, 0.12, -0.08); g.restore();
+  },
+
+  /* ======================= 레어 30종 ======================= */
+  /* 51 푸른이끼 — 돌 위에 낀 이끼 숲 + 이슬 */
+  blue_moss(g) {
+    g.beginPath(); g.moveTo(-0.80, 0.54); g.quadraticCurveTo(-0.50, 0.20, 0, 0.26); g.quadraticCurveTo(0.50, 0.20, 0.80, 0.54); g.closePath(); g.fill();
+    for (const p of [[-0.50, 0.02, 0.20], [-0.18, -0.24, 0.24], [0.16, -0.10, 0.22], [0.50, 0.06, 0.18], [0.02, 0.18, 0.17]]) _gCi(g, p[0], p[1], p[2]);
+    g.save(); g.fillStyle = _GW; _gCi(g, -0.34, -0.32, 0.055); _gCi(g, 0.14, -0.22, 0.055); _gCi(g, 0.50, 0.02, 0.045); g.restore();
+    _gLn(g, -0.34, 0.66, 0.34, 0.66);
+  },
+  /* 52 별빛 가루 — 크고 작은 반짝이는 별무리 가루 */
+  stardust(g) {
+    _gSp(g, -0.10, -0.10, 0.52); _gSp(g, 0.52, -0.52, 0.25); _gSp(g, 0.62, 0.34, 0.18); _gSp(g, -0.54, 0.46, 0.20); _gSp(g, -0.62, -0.44, 0.13);
+    _gCi(g, 0.14, 0.66, 0.07); _gCi(g, -0.30, -0.68, 0.06); _gCi(g, 0.40, 0.04, 0.05);
+  },
+  /* 53 서리의 숨결 — 눈결정 깃털처럼 뻗은 서리 + 숨결 */
+  frost_breath(g) {
+    g.save(); g.lineWidth = 0.10;
+    _gLn(g, -0.70, 0.72, 0.66, -0.68);
+    for (let i = 1; i <= 4; i++) { const t = i / 5; const px = -0.70 + t * 1.36, py = 0.72 - t * 1.40; const s = 0.40 - i * 0.055; _gLn(g, px, py, px - s * 0.75, py - s * 0.55); _gLn(g, px, py, px + s * 0.55, py + s * 0.75); }
+    g.restore();
+    _gPl(g, [[0.66, -0.68], [0.80, -0.84], [0.72, -0.94], [0.58, -0.80]]);
+    g.save(); g.lineWidth = 0.085; _gWisp(g, 0.62, 0.70, 0.44, -1); g.restore();
+    _gCi(g, 0.82, 0.86, 0.05);
+  },
+  /* 54 번개 줄기 — 옆으로 갈라진 번개 줄기 */
+  lightning_fork(g) {
+    _gPl(g, [[0.18, -0.94], [-0.54, 0.06], [-0.06, 0.06], [-0.24, 0.94], [0.56, -0.14], [0.06, -0.14], [0.42, -0.94]]);
+    _gPl(g, [[-0.36, 0.02], [-0.78, -0.34], [-0.62, 0.10]]);
+    _gCi(g, 0.62, 0.48, 0.06); _gCi(g, -0.44, -0.62, 0.055);
+  },
+  /* 55 붉은 불꽃 — 두 갈래로 타오르는 큰 불꽃 + 불티 */
+  blaze_flame(g) {
+    _gFlame(g, 0, 0.10, 0.86, 1);
+    _gCi(g, 0.66, -0.62, 0.07); _gCi(g, -0.62, -0.56, 0.06); _gCi(g, 0.56, 0.66, 0.05);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.07; _gAr(g, -0.02, 0.22, 0.26, Math.PI * 0.2, Math.PI * 0.8); g.restore();
+  },
+  /* 56 바람의 깃 — 바람결을 가르는 깃털 */
+  wind_feather(g) {
+    g.save(); g.lineWidth = 0.095;
+    g.beginPath(); g.moveTo(-0.90, -0.52); g.bezierCurveTo(-0.30, -0.68, 0.0, -0.32, 0.86, -0.46); g.stroke();
+    g.beginPath(); g.moveTo(-0.86, 0.44); g.bezierCurveTo(-0.20, 0.32, 0.20, 0.62, 0.90, 0.44); g.stroke();
+    g.restore();
+    _gFeather(g, -0.26, 0.46, 0.92, 0.30, -Math.PI / 3.4, true);
+  },
+  /* 57 대지의 맥박 — 산맥 위를 가로지르는 심박 선 */
+  earth_pulse(g) {
+    _gPl(g, [[-0.88, 0.56], [-0.44, -0.16], [-0.16, 0.18], [0.16, -0.42], [0.58, 0.30], [0.88, 0.56]], false);
+    _gLn(g, -0.88, 0.66, 0.88, 0.66);
+    g.save(); g.lineWidth = 0.11; g.strokeStyle = '#000000';
+    _gPo(g, [[-0.86, 0.30], [-0.36, 0.30], [-0.22, 0.02], [-0.06, 0.60], [0.12, 0.16], [0.26, 0.30], [0.84, 0.30]]);
+    g.restore();
+    _gCi(g, -0.44, -0.20, 0.05); _gCi(g, 0.16, -0.44, 0.05);
+  },
+  /* 58 푸른 물결 — 세 겹으로 치는 물결 */
+  water_waves(g) {
+    g.save(); g.lineWidth = 0.125;
+    for (let k = 0; k < 3; k++) { const y = -0.44 + k * 0.44; g.beginPath(); g.moveTo(-0.86, y); g.bezierCurveTo(-0.56, y - 0.26, -0.32, y + 0.26, 0, y); g.bezierCurveTo(0.30, y - 0.26, 0.56, y + 0.26, 0.86, y); g.stroke(); }
+    g.restore();
+  },
+  /* 59 그림자 장막 — 두 눈이 빛나는 망토 그림자 */
+  shadow_shroud(g) {
+    g.beginPath(); g.moveTo(0, -0.86);
+    g.bezierCurveTo(-0.62, -0.80, -0.72, -0.20, -0.62, 0.14);
+    g.quadraticCurveTo(-0.80, 0.44, -0.72, 0.80); g.quadraticCurveTo(-0.44, 0.66, -0.24, 0.86);
+    g.quadraticCurveTo(0, 0.70, 0.24, 0.86); g.quadraticCurveTo(0.44, 0.66, 0.72, 0.80);
+    g.quadraticCurveTo(0.80, 0.44, 0.62, 0.14);
+    g.bezierCurveTo(0.72, -0.20, 0.62, -0.80, 0, -0.86);
+    g.closePath(); g.fill();
+    g.save(); g.fillStyle = _GW;
+    g.beginPath(); g.ellipse(-0.20, -0.30, 0.13, 0.05, 0.25, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(0.20, -0.30, 0.13, 0.05, -0.25, 0, Math.PI * 2); g.fill();
+    g.restore();
+  },
+  /* 60 빛의 가호 — 십자 광휘 + 고리 + 대각 빛살 */
+  light_grace(g) {
+    _gPl(g, [[0, -0.92], [0.16, -0.16], [0.92, 0], [0.16, 0.16], [0, 0.92], [-0.16, 0.16], [-0.92, 0], [-0.16, -0.16]]);
+    for (const a of [Math.PI / 4, 3 * Math.PI / 4, 5 * Math.PI / 4, 7 * Math.PI / 4]) _gLn(g, Math.cos(a) * 0.42, Math.sin(a) * 0.42, Math.cos(a) * 0.68, Math.sin(a) * 0.68);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.075; _gCi(g, 0, 0, 0.21, false); g.restore();
+  },
+  /* 61 강철의 결 — 원근감 있는 강철 주괴 + 반짝임 */
+  iron_ingot(g) {
+    _gPl(g, [[-0.68, 0.14], [-0.38, -0.34], [0.58, -0.34], [0.44, 0.14]], false);
+    _gPl(g, [[-0.68, 0.14], [0.44, 0.14], [0.54, 0.56], [-0.62, 0.56]], false);
+    _gPl(g, [[0.44, 0.14], [0.58, -0.34], [0.74, 0.02], [0.54, 0.56]]);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.07; _gLn(g, -0.42, -0.14, 0.20, -0.14); _gLn(g, -0.44, 0.34, -0.06, 0.34); g.restore();
+    _gSp(g, 0.70, -0.50, 0.17); _gSp(g, -0.58, -0.58, 0.11);
+  },
+  /* 62 결정의 핵 — 기운 뾰족 수정 군집 + 빛나는 핵 */
+  crystal_core(g) {
+    _gPl(g, [[-0.58, 0.62], [-0.70, 0.02], [-0.44, -0.42], [-0.22, 0.02], [-0.26, 0.62]]);
+    _gPl(g, [[0.30, 0.62], [0.34, 0.02], [0.58, -0.46], [0.78, 0.04], [0.68, 0.62]], false);
+    _gPl(g, [[0.02, -0.94], [0.26, -0.42], [0.18, 0.62], [-0.16, 0.62], [-0.26, -0.42]], false);
+    _gLn(g, 0.02, -0.94, 0.02, 0.62); _gLn(g, 0.58, -0.46, 0.52, 0.30);
+    _gCi(g, 0.02, 0.10, 0.12);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.065; _gAr(g, 0.02, 0.10, 0.19, Math.PI * 0.9, Math.PI * 1.6); g.restore();
+    _gSp(g, -0.40, 0.30, 0.10);
+  },
+  /* 63 붉은 불씨 — 균열로 빛나는 숯덩이 + 작은 불씨 */
+  ember_coal(g) {
+    g.beginPath(); g.moveTo(-0.60, 0.42); g.quadraticCurveTo(-0.72, -0.02, -0.30, -0.22); g.quadraticCurveTo(0.14, -0.42, 0.52, -0.14); g.quadraticCurveTo(0.76, 0.14, 0.54, 0.46); g.quadraticCurveTo(0, 0.70, -0.60, 0.42); g.closePath(); g.fill();
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.075; _gLn(g, -0.36, 0.22, -0.10, 0.12); _gLn(g, -0.10, 0.12, 0.02, 0.40); _gLn(g, -0.10, 0.12, 0.28, 0.08); g.restore();
+    _gFlame(g, 0.05, -0.46, 0.36, 0);
+    _gCi(g, -0.56, -0.54, 0.06); _gCi(g, 0.56, -0.50, 0.055);
+  },
+  /* 64 얼음꽃 — 다이아몬드 꽃잎 여섯 장 얼음꽃 */
+  ice_flower(g) {
+    for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * Math.PI / 3); g.beginPath(); g.moveTo(0, -0.18); g.lineTo(0.20, -0.52); g.lineTo(0, -0.92); g.lineTo(-0.20, -0.52); g.closePath(); g.fill(); g.restore(); }
+    _gCi(g, 0, 0, 0.22);
+    g.save(); g.fillStyle = _GW; _gCi(g, 0, 0, 0.10); g.restore();
+  },
+  /* 65 폭풍우 핵 — 먹구름 + 번개 + 빗줄기 */
+  storm_core(g) {
+    _gCi(g, -0.36, -0.36, 0.30); _gCi(g, 0.02, -0.52, 0.36); _gCi(g, 0.42, -0.32, 0.28); g.fillRect(-0.38, -0.44, 0.82, 0.30);
+    _gPl(g, [[0.10, -0.24], [-0.30, 0.26], [0.0, 0.26], [-0.14, 0.82], [0.34, 0.14], [-0.02, 0.14], [0.24, -0.24]]);
+    g.save(); g.lineWidth = 0.10; _gLn(g, -0.62, 0.10, -0.50, 0.54); _gLn(g, -0.74, 0.56, -0.66, 0.82); _gLn(g, 0.60, 0.16, 0.72, 0.60); _gLn(g, 0.50, 0.62, 0.58, 0.86); g.restore();
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.075; _gAr(g, 0.02, -0.46, 0.16, 0, Math.PI * 1.4); g.restore();
+  },
+  /* 66 달의 숨결 — 크레이터 있는 보름달 + 숨결 소용돌이 */
+  moon_breath(g) {
+    _gCi(g, -0.16, -0.10, 0.62);
+    g.save(); g.fillStyle = _GW; _gCi(g, -0.34, -0.30, 0.11); _gCi(g, -0.02, 0.16, 0.08); _gCi(g, -0.40, 0.16, 0.06); g.restore();
+    g.save(); g.lineWidth = 0.10;
+    g.beginPath(); g.moveTo(0.42, 0.36); g.bezierCurveTo(0.70, 0.30, 0.66, 0.66, 0.92, 0.62); g.stroke();
+    g.beginPath(); g.moveTo(0.52, -0.34); g.bezierCurveTo(0.76, -0.42, 0.72, -0.08, 0.94, -0.10); g.stroke();
+    g.restore();
+  },
+  /* 67 태양의 불꽃 — 불꽃 혀 모양 광선이 달린 해 */
+  sun_flame(g) {
+    _gCi(g, 0, 0, 0.40);
+    for (let i = 0; i < 8; i++) { g.save(); g.rotate(i * Math.PI * 2 / 8); g.beginPath(); g.moveTo(-0.13, -0.46); g.quadraticCurveTo(-0.10, -0.82, 0.06, -0.96); g.quadraticCurveTo(0.05, -0.68, 0.13, -0.46); g.closePath(); g.fill(); g.restore(); }
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.075; _gCi(g, 0, 0, 0.20, false); g.restore();
+  },
+  /* 68 나무의 생명 — 둥근 수관의 작은 나무 */
+  wood_tree(g) {
+    _gPl(g, [[-0.16, 0.86], [-0.10, 0.16], [0.10, 0.16], [0.16, 0.86]]);
+    _gCi(g, 0, -0.24, 0.56);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.075; _gAr(g, 0, -0.24, 0.30, Math.PI * 0.18, Math.PI * 0.82); _gLn(g, -0.26, -0.44, -0.10, -0.30); _gLn(g, 0.26, -0.44, 0.10, -0.30); g.restore();
+    _gLn(g, -0.44, 0.88, 0.44, 0.88);
+    _gLn(g, -0.16, 0.86, -0.34, 0.94); _gLn(g, 0.16, 0.86, 0.34, 0.94);
+  },
+  /* 69 독니 — 날카로운 송곳니 + 독방울 */
+  venom_fang(g) {
+    g.beginPath(); g.moveTo(-0.34, -0.86); g.bezierCurveTo(-0.08, -0.30, 0.10, 0.10, 0.02, 0.48); g.bezierCurveTo(-0.10, 0.24, -0.36, 0.0, -0.62, -0.46); g.bezierCurveTo(-0.56, -0.66, -0.46, -0.80, -0.34, -0.86); g.closePath(); g.fill();
+    _gDrop(g, 0.06, 0.70, 0.22, true);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.065; _gLn(g, -0.44, -0.52, -0.30, -0.72); g.restore();
+    _gCi(g, 0.56, -0.52, 0.06); _gCi(g, 0.68, -0.18, 0.05);
+  },
+  /* 70 철갑판 — 못 박힌 철판 + 안쪽 판 */
+  armor_plate(g) {
+    _gRr(g, -0.68, -0.62, 1.36, 1.24, 0.20, false);
+    _gRr(g, -0.50, -0.44, 1.0, 0.88, 0.12, false);
+    for (const p of [[-0.56, -0.50], [0.56, -0.50], [-0.56, 0.50], [0.56, 0.50]]) _gCi(g, p[0], p[1], 0.085);
+    g.save(); g.lineWidth = 0.085; _gLn(g, -0.26, -0.08, 0.04, -0.26); _gLn(g, -0.10, 0.12, 0.20, -0.04); g.restore();
+  },
+  /* 71 은빛 가루 — 흐르는 은가루 띠 + 반짝이 */
+  silver_dust(g) {
+    g.save(); g.lineWidth = 0.14;
+    g.beginPath(); g.moveTo(-0.82, 0.44); g.bezierCurveTo(-0.40, 0.10, 0.10, 0.50, 0.44, 0.08); g.bezierCurveTo(0.66, -0.18, 0.40, -0.56, 0.70, -0.72); g.stroke();
+    g.restore();
+    _gSp(g, -0.48, -0.46, 0.22); _gSp(g, 0.28, -0.20, 0.15);
+    _gCi(g, -0.72, -0.16, 0.07); _gCi(g, 0.04, 0.74, 0.06); _gCi(g, -0.26, 0.62, 0.05); _gCi(g, 0.74, 0.42, 0.055);
+  },
+  /* 72 황금빛 — 별 박힌 금화 + 반짝임 */
+  gold_coin(g) {
+    _gCi(g, 0, 0.06, 0.68, false);
+    _gCi(g, 0, 0.06, 0.50, false);
+    _gSt(g, 5, 0.30, 0.13, -Math.PI / 2, true, 0, 0.08);
+    g.save(); g.lineWidth = 0.10; _gLn(g, 0.52, -0.50, 0.74, -0.72); _gLn(g, 0.68, -0.30, 0.92, -0.40); _gLn(g, 0.30, -0.64, 0.34, -0.90); g.restore();
+  },
+  /* 73 고대 룬 — 룬 문자를 새긴 돌판 */
+  ancient_rune(g) {
+    _gRr(g, -0.58, -0.84, 1.16, 1.68, 0.22, true);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.13;
+    _gLn(g, -0.14, -0.52, -0.14, 0.52); _gLn(g, -0.14, -0.50, 0.26, -0.22); _gLn(g, 0.26, -0.22, -0.14, 0.06); _gLn(g, -0.14, 0.06, 0.28, 0.48);
+    g.restore();
+    g.save(); g.fillStyle = 'rgba(0,0,0,0.45)'; _gCi(g, 0.42, -0.60, 0.055); _gCi(g, -0.40, 0.64, 0.055); g.restore();
+  },
+  /* 74 혼돈의 돌 — 뾰족뾰족 깨진 혼돈의 돌 + 균열 */
+  chaos_stone(g) {
+    _gPl(g, [[0, -0.92], [0.24, -0.46], [0.70, -0.60], [0.52, -0.12], [0.92, 0.14], [0.44, 0.28], [0.50, 0.76], [0.08, 0.50], [-0.14, 0.92], [-0.30, 0.44], [-0.78, 0.58], [-0.54, 0.10], [-0.92, -0.18], [-0.42, -0.34], [-0.50, -0.82], [-0.08, -0.48]], false);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.08;
+    _gPo(g, [[-0.18, -0.46], [-0.04, -0.10], [-0.20, 0.12], [0.04, 0.50]]);
+    g.restore();
+    _gCi(g, 0.30, 0.06, 0.06); _gCi(g, -0.36, 0.26, 0.05);
+  },
+  /* 75 용의 비늘 — 능선 달린 용 비늘 */
+  dragon_scale(g) {
+    g.beginPath(); g.moveTo(0, -0.90); g.bezierCurveTo(0.62, -0.56, 0.76, 0.16, 0, 0.92); g.bezierCurveTo(-0.76, 0.16, -0.62, -0.56, 0, -0.90); g.closePath(); g.fill();
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.085;
+    _gAr(g, 0, -0.22, 0.38, Math.PI * 0.16, Math.PI * 0.84);
+    _gAr(g, 0, -0.02, 0.44, Math.PI * 0.16, Math.PI * 0.84);
+    _gAr(g, 0, 0.20, 0.38, Math.PI * 0.16, Math.PI * 0.84);
+    g.restore();
+    _gPl(g, [[-0.34, -0.58], [-0.62, -0.80], [-0.46, -0.44]]);
+    _gPl(g, [[0.34, -0.58], [0.62, -0.80], [0.46, -0.44]]);
+  },
+  /* 76 성운의 가루 — 소용돌이 성운 + 별가루 */
+  nebula_dust(g) {
+    g.save(); g.lineWidth = 0.13;
+    g.beginPath();
+    for (let i = 0; i <= 44; i++) { const k = i / 44, a = k * Math.PI * 3.3, r = 0.10 + k * 0.78; const px = Math.cos(a) * r, py = Math.sin(a) * r * 0.80; if (i === 0) g.moveTo(px, py); else g.lineTo(px, py); }
+    g.stroke(); g.restore();
+    _gCi(g, 0, 0, 0.12);
+    _gSp(g, -0.58, -0.46, 0.17); _gSp(g, 0.60, 0.40, 0.15);
+    _gCi(g, 0.62, -0.50, 0.06); _gCi(g, -0.52, 0.46, 0.055);
+  },
+  /* 77 수호의 성역 — 돔 결계가 감싼 성소 */
+  sanctuary_ward(g) {
+    g.beginPath(); g.arc(0, 0.30, 0.82, Math.PI, 0); g.stroke();
+    _gLn(g, -0.82, 0.30, -0.82, 0.52); _gLn(g, 0.82, 0.30, 0.82, 0.52);
+    _gLn(g, -0.90, 0.52, 0.90, 0.52);
+    _gPl(g, [[-0.16, 0.52], [-0.16, -0.10], [0, -0.34], [0.16, -0.10], [0.16, 0.52]]);
+    _gLn(g, -0.44, 0.32, -0.44, 0.52); _gLn(g, 0.44, 0.32, 0.44, 0.52);
+    _gSp(g, 0, -0.66, 0.18);
+    g.save(); g.lineWidth = 0.075; _gAr(g, 0, 0.30, 0.62, Math.PI * 1.15, Math.PI * 1.85); g.restore();
+  },
+  /* 78 재생의 샘 — 소용돌이 샘물 + 솟는 물방울 */
+  regen_spring(g) {
+    _gEl(g, 0, 0.52, 0.80, 0.26, 0, false);
+    _gEl(g, 0, 0.52, 0.52, 0.15, 0, false);
+    g.save(); g.lineWidth = 0.11; g.beginPath(); g.moveTo(-0.28, 0.44); g.bezierCurveTo(-0.56, -0.10, 0.44, -0.10, 0.14, -0.54); g.stroke(); g.restore();
+    _gDrop(g, -0.06, -0.62, 0.24, true);
+    _gDrop(g, 0.50, -0.38, 0.17, true); _gDrop(g, -0.52, -0.34, 0.15, true);
+  },
+  /* 79 치명의 각인 — 조준선 십자 + 중심 별 */
+  crit_mark(g) {
+    _gCi(g, 0, 0, 0.76, false);
+    _gCi(g, 0, 0, 0.20);
+    for (const a of [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2]) _gLn(g, Math.cos(a) * 0.50, Math.sin(a) * 0.50, Math.cos(a) * 0.94, Math.sin(a) * 0.94);
+    for (const a of [Math.PI / 4, 3 * Math.PI / 4, 5 * Math.PI / 4, 7 * Math.PI / 4]) _gLn(g, Math.cos(a) * 0.60, Math.sin(a) * 0.60, Math.cos(a) * 0.78, Math.sin(a) * 0.78);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.07; _gLn(g, -0.12, 0, 0.12, 0); _gLn(g, 0, -0.12, 0, 0.12); g.restore();
+  },
+  /* 80 행운의 별 — 꼬리를 끄는 별 + 반짝이 */
+  fortune_star(g) {
+    _gSt(g, 5, 0.56, 0.24, -Math.PI / 2, true, 0.16, -0.22);
+    g.save(); g.lineWidth = 0.115;
+    g.beginPath(); g.moveTo(-0.14, 0.18); g.bezierCurveTo(-0.50, 0.34, -0.32, 0.76, -0.82, 0.84); g.stroke();
+    g.beginPath(); g.moveTo(-0.34, 0.08); g.bezierCurveTo(-0.66, 0.24, -0.64, -0.14, -0.90, -0.14); g.stroke();
+    g.restore();
+    _gSp(g, 0.64, -0.66, 0.14);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.06; _gAr(g, 0.16, -0.22, 0.22, Math.PI * 0.1, Math.PI * 0.5); g.restore();
+  },
+
+  /* ======================= 에픽 20종 ======================= */
+  /* 81 시간 감속의 모래시계 — 모래시계 + 느려진 회전 화살표 */
+  hourglass(g) {
+    _gPl(g, [[-0.46, -0.72], [0.46, -0.72], [0.06, 0], [0.46, 0.72], [-0.46, 0.72], [-0.06, 0]], false);
+    _gLn(g, -0.66, -0.86, 0.66, -0.86); _gLn(g, -0.66, 0.86, 0.66, 0.86);
+    _gPl(g, [[-0.26, -0.60], [0.26, -0.60], [0.02, -0.24]]);
+    _gPl(g, [[-0.30, 0.72], [0.30, 0.72], [0, 0.40]]);
+    g.save(); g.lineWidth = 0.085; _gAr(g, -0.68, 0.0, 0.14, Math.PI * 0.35, Math.PI * 1.65); _gAr(g, 0.68, 0.0, 0.14, -Math.PI * 0.65, Math.PI * 0.65); g.restore();
+  },
+  /* 82 수호자의 방패 — 별 문장 장식 방패 */
+  aegis_shield(g) {
+    _gPl(g, _gShield(0.78, 0.94));
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.075; _gPl(g, _gShield(0.58, 0.72), false); g.restore();
+    g.save(); g.fillStyle = _GW; _gSt(g, 5, 0.26, 0.11, -Math.PI / 2, true, 0, -0.04); g.restore();
+  },
+  /* 83 정화의 성수 — 물약 플라스크 + 성수 방울 */
+  holy_water(g) {
+    _gCi(g, 0, 0.24, 0.54, false);
+    _gRr(g, -0.16, -0.66, 0.32, 0.44, 0.06, false);
+    _gPl(g, [[-0.20, -0.84], [0.20, -0.84], [0.16, -0.66], [-0.16, -0.66]]);
+    g.save(); g.fillStyle = _GW; _gDrop(g, 0, 0.30, 0.36, true); g.restore();
+    _gLn(g, 0.60, 0.44, 0.60, 0.72); _gLn(g, 0.46, 0.58, 0.74, 0.58);
+    _gSp(g, -0.58, -0.30, 0.14);
+  },
+  /* 84 생명의 샘 — 잎이 달린 분수 샘 */
+  life_spring_epic(g) {
+    g.beginPath(); g.moveTo(-0.72, 0.52); g.quadraticCurveTo(0, 0.86, 0.72, 0.52); g.quadraticCurveTo(0, 0.70, -0.72, 0.52); g.closePath(); g.fill();
+    g.save(); g.lineWidth = 0.11;
+    g.beginPath(); g.moveTo(0, 0.48); g.quadraticCurveTo(0, 0.04, 0, -0.08); g.stroke();
+    g.beginPath(); g.moveTo(0, 0.18); g.bezierCurveTo(-0.20, -0.30, -0.68, -0.16, -0.74, 0.14); g.stroke();
+    g.beginPath(); g.moveTo(0, 0.18); g.bezierCurveTo(0.20, -0.30, 0.68, -0.16, 0.74, 0.14); g.stroke();
+    g.restore();
+    _gLeaf(g, 0, -0.10, 0.44, 0.16, -Math.PI / 3, true); _gLeaf(g, 0, -0.10, 0.44, 0.16, -Math.PI + Math.PI / 3, true);
+    _gDrop(g, -0.78, 0.38, 0.16, true); _gDrop(g, 0.78, 0.38, 0.16, true);
+  },
+  /* 85 철벽의 갑옷 — 어깨판 달린 흉갑 */
+  chest_armor(g) {
+    _gPl(g, [[-0.56, -0.44], [-0.18, -0.62], [0.18, -0.62], [0.56, -0.44], [0.66, 0.10], [0.44, 0.80], [-0.44, 0.80], [-0.66, 0.10]], false);
+    _gEl(g, -0.60, -0.46, 0.24, 0.15, -0.5, false); _gEl(g, 0.60, -0.46, 0.24, 0.15, 0.5, false);
+    _gAr(g, 0, -0.60, 0.20, 0, Math.PI);
+    _gLn(g, 0, -0.40, 0, 0.78);
+    _gPl(g, [[0, 0.02], [0.20, 0.24], [0, 0.46], [-0.20, 0.24]]);
+    _gLn(g, -0.46, 0.50, 0.46, 0.50);
+  },
+  /* 86 전사의 깃발 — 창대에 걸린 군기 */
+  war_banner(g) {
+    _gLn(g, -0.46, -0.80, -0.46, 0.90);
+    _gPl(g, [[-0.46, -0.80], [-0.34, -0.92], [-0.46, -0.98], [-0.58, -0.92]]);
+    g.beginPath(); g.moveTo(-0.46, -0.76); g.quadraticCurveTo(-0.06, -0.60, 0.30, -0.76); g.quadraticCurveTo(0.62, -0.88, 0.82, -0.60); g.lineTo(0.66, -0.28); g.lineTo(0.82, 0.02); g.quadraticCurveTo(0.42, -0.16, 0.10, -0.04); g.quadraticCurveTo(-0.20, 0.06, -0.46, -0.10); g.closePath(); g.fill();
+    g.save(); g.fillStyle = _GW; _gSt(g, 5, 0.17, 0.075, -Math.PI / 2, true, 0.10, -0.40); g.restore();
+  },
+  /* 87 정결의 불꽃 — 고리 안에서 정화되는 불꽃 */
+  pure_flame(g) {
+    g.save(); g.lineWidth = 0.10; _gCi(g, 0, 0.04, 0.84, false); g.restore();
+    _gFlame(g, 0, 0.18, 0.66, 0);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.075; _gAr(g, 0, 0.02, 0.26, Math.PI * 0.15, Math.PI * 0.85); g.restore();
+    _gSp(g, -0.72, -0.72, 0.14); _gSp(g, 0.72, -0.72, 0.14);
+  },
+  /* 88 그림자 발걸음 — 그림자를 끄는 발자국 */
+  shadow_step(g) {
+    _gEl(g, 0.10, -0.18, 0.29, 0.42, 0.12, true);
+    _gEl(g, 0.16, 0.60, 0.21, 0.20, 0, true);
+    g.save(); g.lineWidth = 0.10; _gLn(g, -0.54, -0.46, -0.86, -0.62); _gLn(g, -0.58, -0.08, -0.92, -0.12); _gLn(g, -0.54, 0.36, -0.86, 0.44); g.restore();
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.065; _gAr(g, 0.10, -0.18, 0.17, Math.PI * 0.15, Math.PI * 0.85); g.restore();
+  },
+  /* 89 심판의 창 — 날개 달린 창 */
+  judgment_spear(g) {
+    _gLn(g, 0, -0.34, 0, 0.92);
+    _gPl(g, [[0, -0.94], [0.20, -0.54], [0, -0.30], [-0.20, -0.54]]);
+    _gPl(g, [[-0.62, -0.24], [-0.14, -0.08], [-0.62, 0.12], [-0.40, -0.06]]);
+    _gPl(g, [[0.62, -0.24], [0.14, -0.08], [0.62, 0.12], [0.40, -0.06]]);
+    _gSp(g, -0.62, 0.52, 0.13); _gSp(g, 0.62, 0.52, 0.13);
+  },
+  /* 90 재생의 나뭇가지 — 잎과 봉오리가 돋아나는 가지 */
+  regen_branch(g) {
+    g.save(); g.lineWidth = 0.12; g.beginPath(); g.moveTo(-0.74, 0.84); g.quadraticCurveTo(-0.12, 0.34, 0.58, -0.60); g.stroke(); g.restore();
+    _gLeaf(g, -0.36, 0.48, 0.52, 0.20, -1.02, true);
+    _gLeaf(g, 0.00, 0.20, 0.54, 0.20, -0.34, true);
+    _gLeaf(g, 0.22, -0.04, 0.46, 0.18, -1.52, true);
+    _gLeaf(g, 0.46, -0.44, 0.46, 0.17, -0.80, true);
+    _gCi(g, 0.68, -0.78, 0.10);
+  },
+  /* 91 치명의 눈 — 세로 동공 + 속눈썹 */
+  crit_eye(g) {
+    g.beginPath(); g.moveTo(-0.88, 0); g.quadraticCurveTo(0, -0.62, 0.88, 0); g.quadraticCurveTo(0, 0.62, -0.88, 0); g.closePath(); g.stroke();
+    _gCi(g, 0, 0, 0.30, false);
+    g.save(); g.beginPath(); g.ellipse(0, 0, 0.10, 0.28, 0, 0, Math.PI * 2); g.fill(); g.restore();
+    _gLn(g, -0.50, -0.56, -0.34, -0.78); _gLn(g, 0, -0.62, 0, -0.88); _gLn(g, 0.50, -0.56, 0.34, -0.78);
+  },
+  /* 92 반격의 거울 — 되튀는 화살표가 비친 손거울 */
+  counter_mirror(g) {
+    _gCi(g, -0.10, -0.02, 0.72, false);
+    _gCi(g, -0.10, -0.02, 0.54, false);
+    g.save(); g.lineWidth = 0.12; _gLn(g, 0.38, 0.46, 0.76, 0.84); g.restore();
+    _gCi(g, 0.80, 0.88, 0.08);
+    g.save(); g.lineWidth = 0.095; _gLn(g, -0.46, -0.10, 0.18, -0.06); g.restore();
+    _gPl(g, [[0.18, -0.22], [0.42, -0.06], [0.18, 0.10]]);
+    g.save(); g.lineWidth = 0.07; _gAr(g, -0.10, -0.02, 0.34, Math.PI * 1.1, Math.PI * 1.45); g.restore();
+  },
+  /* 93 대지의 가호 — 산과 새싹이 든 대지 방패 */
+  earth_grace(g) {
+    _gPl(g, _gShield(0.80, 0.94), false);
+    _gPl(g, [[-0.48, 0.46], [-0.12, -0.08], [0.08, 0.18], [0.26, -0.22], [0.50, 0.46]], false);
+    _gLn(g, 0, -0.50, 0, -0.64);
+    _gLeaf(g, 0, -0.62, 0.26, 0.09, -0.8, true); _gLeaf(g, 0, -0.62, 0.26, 0.09, -Math.PI + 0.8, true);
+    g.save(); g.lineWidth = 0.075; _gAr(g, 0, -0.16, 0.24, Math.PI * 1.15, Math.PI * 1.85); g.restore();
+  },
+  /* 94 질풍의 장화 — 날개 달린 장화 + 속도선 */
+  gale_boots(g) {
+    g.beginPath(); g.moveTo(-0.34, -0.72); g.lineTo(0.02, -0.72); g.lineTo(0.06, 0.10); g.lineTo(0.52, 0.30); g.quadraticCurveTo(0.72, 0.42, 0.62, 0.62); g.lineTo(-0.34, 0.62); g.closePath(); g.fill();
+    _gLeaf(g, -0.30, -0.46, 0.44, 0.13, Math.PI + 0.5, true); _gLeaf(g, -0.32, -0.26, 0.40, 0.12, Math.PI + 0.22, true);
+    g.save(); g.lineWidth = 0.095; _gLn(g, -0.86, 0.30, -0.48, 0.30); _gLn(g, -0.92, 0.52, -0.52, 0.52); _gLn(g, -0.78, -0.06, -0.50, -0.06); g.restore();
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.07; _gLn(g, -0.28, 0.50, 0.56, 0.50); g.restore();
+  },
+  /* 95 흡수의 성배 — 빨아들이는 소용돌이가 도는 성배 */
+  siphon_chalice(g) {
+    _gPl(g, [[-0.60, -0.46], [0.60, -0.46], [0.42, 0.08], [0, 0.32], [-0.42, 0.08]], false);
+    _gLn(g, 0, 0.32, 0, 0.72); _gLn(g, -0.36, 0.82, 0.36, 0.82);
+    g.save(); g.fillStyle = _GW; g.beginPath(); g.moveTo(-0.46, -0.34); g.quadraticCurveTo(-0.20, -0.54, 0, -0.34); g.quadraticCurveTo(0.20, -0.14, 0.46, -0.34); g.lineTo(0.30, -0.10); g.quadraticCurveTo(0, 0.02, -0.30, -0.10); g.closePath(); g.fill(); g.restore();
+    _gDrop(g, 0, -0.72, 0.22, true);
+    g.save(); g.lineWidth = 0.085; _gAr(g, 0, -0.62, 0.44, Math.PI * 1.10, Math.PI * 1.42); _gAr(g, 0, -0.62, 0.44, Math.PI * 1.58, Math.PI * 1.90); g.restore();
+  },
+  /* 96 폭주의 심장 — 벼락 심박과 뾰족 분출이 터지는 심장 */
+  frenzy_heart(g) {
+    _gPl(g, [[-0.48, -0.56], [-0.36, -0.92], [-0.16, -0.62]]);
+    _gPl(g, [[-0.04, -0.64], [-0.02, -1.0], [0.16, -0.64]]);
+    _gPl(g, [[0.34, -0.56], [0.52, -0.90], [0.54, -0.54]]);
+    _gHeart(g, 0, 0.18, 0.62, true);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.08; _gPo(g, [[-0.30, 0.16], [-0.10, -0.02], [0.02, 0.14], [0.16, -0.06], [0.30, 0.14]]); g.restore();
+  },
+  /* 97 봉인의 사슬 — 열쇠 구멍 고리 + 사방 사슬 고리 */
+  seal_chain(g) {
+    _gEl(g, -0.62, -0.60, 0.26, 0.15, -Math.PI / 4, false);
+    _gEl(g, 0.62, -0.60, 0.26, 0.15, Math.PI / 4, false);
+    _gEl(g, -0.62, 0.60, 0.26, 0.15, Math.PI / 4, false);
+    _gEl(g, 0.62, 0.60, 0.26, 0.15, -Math.PI / 4, false);
+    _gCi(g, 0, 0, 0.36, false);
+    _gCi(g, 0, -0.08, 0.10); _gPl(g, [[-0.06, -0.02], [0.06, -0.02], [0.10, 0.20], [-0.10, 0.20]]);
+  },
+  /* 98 불사조의 잔불 — 날개 활짝 편 불사조 + 잔불 불티 */
+  phoenix_ember(g) {
+    for (const dir of [-1, 1]) {
+      g.save(); g.scale(dir, 1);
+      g.beginPath();
+      g.moveTo(0.10, -0.08);
+      g.bezierCurveTo(0.34, -0.44, 0.70, -0.54, 0.96, -0.34);
+      g.bezierCurveTo(0.84, -0.30, 0.74, -0.22, 0.68, -0.10);
+      g.bezierCurveTo(0.80, -0.08, 0.88, -0.02, 0.92, 0.08);
+      g.bezierCurveTo(0.76, 0.04, 0.62, 0.08, 0.52, 0.18);
+      g.bezierCurveTo(0.62, 0.28, 0.58, 0.38, 0.50, 0.44);
+      g.bezierCurveTo(0.38, 0.36, 0.20, 0.26, 0.10, 0.20);
+      g.closePath(); g.fill(); g.restore();
+    }
+    _gEl(g, 0, 0.10, 0.15, 0.34, 0, true);
+    _gCi(g, 0, -0.36, 0.14);
+    _gPl(g, [[0.06, -0.46], [0.32, -0.38], [0.06, -0.30]]);
+    _gPl(g, [[-0.06, -0.48], [-0.18, -0.84], [0.02, -0.62], [0.10, -0.88], [0.14, -0.50]]);
+    _gPl(g, [[-0.04, 0.38], [-0.30, 0.88], [0.02, 0.62], [0.30, 0.88], [0.06, 0.38]]);
+    _gSp(g, 0.62, -0.70, 0.11); _gSp(g, -0.66, -0.62, 0.10); _gCi(g, 0.52, 0.70, 0.055); _gCi(g, -0.52, 0.72, 0.05);
+  },
+  /* 99 균형의 저울 — 기둥과 두 접시가 달린 저울 */
+  balance_scale(g) {
+    _gLn(g, 0, -0.66, 0, 0.72);
+    _gLn(g, -0.74, -0.46, 0.74, -0.46);
+    _gLn(g, 0, 0.72, -0.30, 0.86); _gLn(g, 0, 0.72, 0.30, 0.86);
+    _gCi(g, 0, -0.78, 0.09);
+    for (const sx of [-0.70, 0.70]) {
+      _gLn(g, sx, -0.46, sx - 0.26, 0.10); _gLn(g, sx, -0.46, sx + 0.26, 0.10);
+      g.beginPath(); g.arc(sx, 0.10, 0.28, 0, Math.PI); g.closePath(); g.fill();
+    }
+  },
+  /* 100 황혼의 종 — 종 뒤로 지는 해 + 별 */
+  dusk_bell(g) {
+    g.save(); g.lineWidth = 0.085; _gAr(g, 0, 0.72, 0.62, Math.PI * 1.12, Math.PI * 1.88); g.restore();
+    g.beginPath(); g.arc(0, 0.72, 0.42, Math.PI, 0); g.closePath(); g.fill();
+    _gLn(g, -0.84, 0.72, 0.84, 0.72);
+    _gLn(g, -0.60, 0.88, 0.60, 0.88);
+    g.beginPath(); g.moveTo(-0.44, 0.52); g.quadraticCurveTo(-0.42, -0.46, 0, -0.60); g.quadraticCurveTo(0.42, -0.46, 0.44, 0.52); g.closePath(); g.stroke();
+    _gLn(g, -0.54, 0.52, 0.54, 0.52);
+    _gCi(g, 0, -0.70, 0.08);
+    _gSp(g, 0.66, -0.56, 0.13); _gSp(g, -0.68, -0.40, 0.10);
+  },
+
+  /* ======================= 레전더리 50종 ======================= */
+  /* 101 시간의 조각 — 균열 간 시계판 + 떨어져 나온 조각 */
+  time_shard(g) {
+    _gCi(g, -0.06, 0, 0.78, false);
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI * 2 / 12; _gLn(g, -0.06 + Math.cos(a) * 0.64, Math.sin(a) * 0.64, -0.06 + Math.cos(a) * 0.76, Math.sin(a) * 0.76); }
+    _gLn(g, -0.06, 0, -0.06, -0.50); _gLn(g, -0.06, 0, 0.30, 0.22);
+    _gCi(g, -0.06, 0, 0.085);
+    g.save(); g.lineWidth = 0.10; _gPo(g, [[0.30, -0.88], [0.20, -0.40], [0.44, -0.16], [0.28, 0.16], [0.50, 0.44], [0.36, 0.86]]); g.restore();
+    _gPl(g, [[0.72, -0.52], [0.94, -0.10], [0.68, -0.14]]);
+    _gSp(g, -0.70, -0.62, 0.12);
+  },
+  /* 102 격분 — 불꽃 눈썹이 치켜올라간 격앙된 눈 */
+  rage_eye(g) {
+    g.beginPath(); g.moveTo(-0.84, 0.06); g.quadraticCurveTo(-0.20, -0.52, 0.86, -0.18); g.quadraticCurveTo(0.20, 0.44, -0.84, 0.06); g.closePath(); g.stroke();
+    _gCi(g, 0.02, -0.04, 0.26, false);
+    g.save(); g.beginPath(); g.ellipse(0.02, -0.04, 0.11, 0.24, 0.15, 0, Math.PI * 2); g.fill(); g.restore();
+    g.save(); g.lineWidth = 0.13; _gLn(g, -0.86, -0.36, -0.14, -0.58); _gLn(g, 0.86, -0.50, 0.16, -0.64); g.restore();
+    _gFlame(g, -0.34, -0.72, 0.24, 1); _gFlame(g, 0.16, -0.78, 0.28, 1); _gFlame(g, 0.58, -0.68, 0.22, 1);
+    _gLn(g, -0.56, 0.42, -0.34, 0.54); _gLn(g, 0.40, 0.34, 0.62, 0.40);
+  },
+  /* 103 메가 가드 — 십자 보스가 박힌 요새 대방패 */
+  mega_guard_shield(g) {
+    _gPl(g, _gShield(0.86, 0.94));
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.08; _gPl(g, _gShield(0.64, 0.70), false); g.restore();
+    g.save(); g.fillStyle = _GW;
+    _gPl(g, [[-0.08, -0.50], [0.08, -0.50], [0.08, -0.10], [0.44, -0.10], [0.44, 0.06], [0.08, 0.06], [0.08, 0.56], [-0.08, 0.56], [-0.08, 0.06], [-0.44, 0.06], [-0.44, -0.10], [-0.08, -0.10]]);
+    _gCi(g, -0.52, -0.50, 0.075); _gCi(g, 0.52, -0.50, 0.075);
+    g.restore();
+  },
+  /* 104 크로노 리와인드 — 되감기 회전 화살표가 감싼 시계 */
+  chrono_rewind(g) {
+    g.save(); g.lineWidth = 0.135; _gAr(g, 0, 0, 0.84, -Math.PI * 0.30, Math.PI * 0.86, true); g.restore();
+    _gPl(g, [[-0.72, -0.52], [-0.44, -0.50], [-0.64, -0.24]]);
+    _gCi(g, 0, 0, 0.52, false);
+    _gLn(g, 0, 0, 0, -0.36); _gLn(g, 0, 0, 0.26, 0.14);
+    _gCi(g, 0, 0, 0.07);
+    for (const a of [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2]) _gLn(g, Math.cos(a) * 0.40, Math.sin(a) * 0.40, Math.cos(a) * 0.48, Math.sin(a) * 0.48);
+  },
+  /* 105 불사조의 깃털 — 끝이 불꽃으로 타오르는 깃털 */
+  phoenix_feather(g) {
+    _gFlame(g, 0.36, -0.40, 0.34, 0);
+    _gFeather(g, -0.50, 0.78, 1.16, 0.34, -Math.PI / 4, true);
+    _gSp(g, -0.56, -0.44, 0.15); _gCi(g, 0.70, 0.30, 0.06); _gCi(g, 0.76, -0.02, 0.05);
+  },
+  /* 106 용염의 심장 — 불꽃 심장 + 용 날개 뿔 */
+  dragonheart_flame(g) {
+    for (const d of [-1, 1]) { g.save(); g.scale(d, 1); _gPl(g, [[0.48, -0.20], [0.92, -0.52], [0.74, -0.10], [0.88, 0.16], [0.58, 0.16]]); g.restore(); }
+    _gPl(g, [[-0.20, -0.58], [-0.36, -0.94], [-0.06, -0.64]]);
+    _gPl(g, [[0.20, -0.58], [0.36, -0.94], [0.06, -0.64]]);
+    _gHeart(g, 0, 0.16, 0.60, true);
+    g.save(); g.fillStyle = _GW; _gFlame(g, 0, 0.22, 0.32, 0); g.restore();
+  },
+  /* 107 공허의 거울 — 소용돌이 공허가 담긴 타원 거울 */
+  void_mirror(g) {
+    _gEl(g, 0, -0.10, 0.62, 0.78, 0, false);
+    _gEl(g, 0, -0.10, 0.44, 0.58, 0, false);
+    _gLn(g, 0, 0.68, 0, 0.86); _gLn(g, -0.34, 0.90, 0.34, 0.90);
+    g.save(); g.lineWidth = 0.09;
+    g.beginPath();
+    for (let i = 0; i <= 28; i++) { const k = i / 28, a = k * Math.PI * 2.6, r = 0.05 + k * 0.34; const px = Math.cos(a) * r, py = -0.10 + Math.sin(a) * r * 1.15; if (i === 0) g.moveTo(px, py); else g.lineTo(px, py); }
+    g.stroke(); g.restore();
+    _gCi(g, 0, -0.10, 0.07);
+    _gSp(g, -0.64, -0.68, 0.12); _gSp(g, 0.66, -0.58, 0.10);
+  },
+  /* 108 절대 영도 — 다이아몬드 끝의 완벽한 눈송이 결정 */
+  absolute_zero(g) {
+    for (let i = 0; i < 6; i++) {
+      g.save(); g.rotate(i * Math.PI / 3);
+      _gLn(g, 0, -0.16, 0, -0.80);
+      _gPl(g, [[0, -0.86], [0.10, -0.68], [0, -0.52], [-0.10, -0.68]]);
+      _gLn(g, 0, -0.44, 0.18, -0.58); _gLn(g, 0, -0.44, -0.18, -0.58);
+      _gLn(g, 0, -0.28, 0.14, -0.38); _gLn(g, 0, -0.28, -0.14, -0.38);
+      g.restore();
+    }
+    _gPl(g, [[0, -0.22], [0.19, -0.11], [0.19, 0.11], [0, 0.22], [-0.19, 0.11], [-0.19, -0.11]]);
+    g.save(); g.fillStyle = _GW; _gCi(g, 0, 0, 0.075); g.restore();
+  },
+  /* 109 태양의 성배 — 해가 떠오른 성배 */
+  sun_chalice(g) {
+    _gCi(g, 0, -0.54, 0.21);
+    for (let i = 0; i < 7; i++) { const a = Math.PI + i * Math.PI / 6; _gLn(g, Math.cos(a) * 0.28, -0.54 + Math.sin(a) * 0.28, Math.cos(a) * 0.40, -0.54 + Math.sin(a) * 0.40); }
+    _gPl(g, [[-0.64, -0.20], [0.64, -0.20], [0.42, 0.22], [0, 0.44], [-0.42, 0.22]]);
+    _gLn(g, 0, 0.44, 0, 0.76); _gLn(g, -0.36, 0.84, 0.36, 0.84);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.07; _gAr(g, 0, 0.0, 0.28, Math.PI * 0.15, Math.PI * 0.6); g.restore();
+  },
+  /* 110 별빛 심판 — 별무리 사이로 내리꽂히는 심판의 검 */
+  star_judge(g) {
+    _gSt(g, 5, 0.52, 0.20, -Math.PI / 2, false, 0, -0.40);
+    _gPl(g, [[0, -0.38], [0.17, -0.08], [0.17, 0.50], [0, 0.88], [-0.17, 0.50], [-0.17, -0.08]]);
+    _gLn(g, -0.52, -0.38, 0.52, -0.38); _gLn(g, 0, -0.38, 0, -0.64); _gCi(g, 0, -0.70, 0.09);
+    _gSp(g, -0.64, 0.10, 0.16); _gSp(g, 0.64, 0.10, 0.16); _gSp(g, -0.56, 0.62, 0.12); _gSp(g, 0.56, 0.62, 0.12);
+  },
+  /* 111 번개의 왕관 — 보석 박힌 왕관 + 솟은 벼락 짜개 */
+  thunder_crown(g) {
+    _gPl(g, [[-0.78, 0.44], [-0.86, -0.24], [-0.42, 0.06], [0, -0.46], [0.42, 0.06], [0.86, -0.24], [0.78, 0.44]]);
+    _gLn(g, -0.80, 0.66, 0.80, 0.66);
+    g.save(); g.fillStyle = _GW; _gCi(g, -0.40, 0.28, 0.10); _gCi(g, 0, 0.28, 0.10); _gCi(g, 0.40, 0.28, 0.10); g.restore();
+    _gPl(g, [[0.04, -0.52], [-0.16, -0.70], [0.02, -0.70], [-0.08, -0.96], [0.20, -0.64], [0.02, -0.64], [0.14, -0.52]]);
+    _gSp(g, -0.62, -0.58, 0.11); _gSp(g, 0.64, -0.54, 0.11);
+  },
+  /* 112 황금 방패 — 해 문장이 빛나는 황금 방패 */
+  gold_shield(g) {
+    _gPl(g, _gShield(0.80, 0.94));
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.08; _gPl(g, _gShield(0.60, 0.70), false); g.restore();
+    g.save(); g.fillStyle = _GW; _gCi(g, 0, -0.04, 0.16);
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI * 2 / 8; _gLn(g, Math.cos(a) * 0.24, -0.04 + Math.sin(a) * 0.24, Math.cos(a) * 0.38, -0.04 + Math.sin(a) * 0.38); }
+    g.restore();
+    _gLn(g, 0.64, -0.80, 0.86, -0.92); _gLn(g, 0.84, -0.58, 0.96, -0.66);
+  },
+  /* 113 영혼 결속 — 겹쳐 묶인 두 심장 + 결속 고리 */
+  soul_bond(g) {
+    _gHeart(g, -0.26, -0.06, 0.44, true);
+    _gHeart(g, 0.26, 0.10, 0.44, false);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.075; _gCi(g, 0.0, 0.02, 0.20, false); _gSp(g, 0, -0.68, 0.17); g.restore();
+  },
+  /* 114 심연의 눈동자 — 동심 고리 + 아래로 흐르는 심연 */
+  abyss_eye(g) {
+    g.beginPath(); g.moveTo(-0.90, 0); g.quadraticCurveTo(0, -0.66, 0.90, 0); g.quadraticCurveTo(0, 0.66, -0.90, 0); g.closePath(); g.stroke();
+    _gCi(g, 0, 0, 0.38, false); _gCi(g, 0, 0, 0.24);
+    g.save(); g.fillStyle = _GW; _gCi(g, 0, 0, 0.09); g.restore();
+    _gDrop(g, -0.42, 0.62, 0.19, true); _gDrop(g, 0.10, 0.72, 0.23, true); _gDrop(g, 0.52, 0.56, 0.15, true);
+  },
+  /* 115 천공의 날개 — 하늘을 가르는 한 쌍의 깃날개 */
+  sky_wing(g) {
+    for (const d of [-1, 1]) {
+      g.save(); g.scale(d, 1);
+      g.beginPath();
+      g.moveTo(0.06, -0.12);
+      g.bezierCurveTo(0.30, -0.62, 0.72, -0.70, 0.96, -0.44);
+      g.bezierCurveTo(0.82, -0.44, 0.74, -0.36, 0.66, -0.26);
+      g.bezierCurveTo(0.78, -0.22, 0.84, -0.10, 0.80, 0.02);
+      g.bezierCurveTo(0.66, -0.04, 0.56, 0.0, 0.48, 0.12);
+      g.bezierCurveTo(0.56, 0.18, 0.54, 0.28, 0.44, 0.36);
+      g.bezierCurveTo(0.32, 0.26, 0.16, 0.18, 0.06, 0.16);
+      g.closePath(); g.fill();
+      g.save(); g.strokeStyle = _GW; g.lineWidth = 0.06;
+      _gLn(g, 0.14, 0.02, 0.56, -0.24); _gLn(g, 0.16, 0.10, 0.64, -0.02); _gLn(g, 0.18, 0.16, 0.46, 0.20);
+      g.restore(); g.restore();
+    }
+    _gCi(g, 0, 0.22, 0.13);
+    _gSp(g, 0, -0.52, 0.16);
+  },
+  /* 116 혜성의 핵 — 불꼬리를 끄는 혜성 핵 */
+  comet_core(g) {
+    _gPl(g, [[0.30, -0.58], [-0.90, 0.08], [-0.58, 0.14], [0.14, -0.22]]);
+    _gPl(g, [[0.40, -0.24], [-0.62, 0.66], [-0.28, 0.58], [0.36, -0.06]]);
+    _gPl(g, [[0.54, -0.34], [-0.16, 0.88], [0.08, 0.70], [0.56, 0.02]]);
+    _gCi(g, 0.38, -0.34, 0.32);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.075; _gAr(g, 0.38, -0.34, 0.19, Math.PI * 1.05, Math.PI * 1.6); g.restore();
+    _gSp(g, -0.30, -0.62, 0.12); _gSp(g, 0.78, 0.28, 0.10);
+  },
+  /* 117 성운의 왕관 — 은하 소용돌이와 별이 흐르는 왕관 */
+  nebula_crown(g) {
+    _gPl(g, [[-0.78, 0.50], [-0.86, -0.20], [-0.44, 0.10], [0, -0.44], [0.44, 0.10], [0.86, -0.20], [0.78, 0.50]], false);
+    _gLn(g, -0.80, 0.72, 0.80, 0.72);
+    g.save(); g.lineWidth = 0.085; _gAr(g, 0, 0.26, 0.28, 0, Math.PI * 1.5); g.restore();
+    _gCi(g, 0, 0.26, 0.07);
+    _gSp(g, -0.58, -0.62, 0.15); _gSp(g, 0.58, -0.62, 0.15); _gSp(g, 0, -0.80, 0.18);
+  },
+  /* 118 빙하의 심장 — 물결 위 얼음산에 새겨진 심장 */
+  glacier_heart(g) {
+    _gPl(g, [[-0.86, 0.42], [-0.48, -0.22], [-0.22, 0.08], [0.06, -0.68], [0.36, 0.0], [0.54, -0.26], [0.88, 0.42]]);
+    g.save(); g.lineWidth = 0.10;
+    g.beginPath(); g.moveTo(-0.86, 0.52); g.quadraticCurveTo(-0.62, 0.40, -0.40, 0.52); g.quadraticCurveTo(-0.18, 0.64, 0.04, 0.52); g.quadraticCurveTo(0.26, 0.40, 0.48, 0.52); g.quadraticCurveTo(0.68, 0.64, 0.88, 0.52); g.stroke();
+    g.restore();
+    g.save(); g.lineWidth = 0.085; g.strokeStyle = _GW; _gAr(g, 0, 0.56, 0.30, Math.PI * 0.15, Math.PI * 0.85); g.restore();
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.085; _gHeart(g, 0, -0.02, 0.22, false); g.restore();
+    _gSp(g, -0.66, -0.62, 0.12); _gSp(g, 0.66, -0.60, 0.11);
+  },
+  /* 119 폭풍의 눈 — 세 팔 태풍 소용돌이 + 맑은 눈 */
+  storm_eye(g) {
+    g.save(); g.lineWidth = 0.125;
+    for (let k = 0; k < 3; k++) {
+      g.save(); g.rotate(k * Math.PI * 2 / 3);
+      g.beginPath(); g.moveTo(0.20, -0.06); g.bezierCurveTo(0.40, -0.50, 0.08, -0.82, -0.34, -0.70); g.bezierCurveTo(-0.70, -0.58, -0.82, -0.22, -0.62, 0.02); g.stroke();
+      g.restore();
+    }
+    g.restore();
+    _gCi(g, 0, 0, 0.24, false); _gCi(g, 0, 0, 0.09);
+  },
+  /* 120 대지의 심장 — 바위 결 심장 + 뿌리 + 새싹 */
+  earth_heart(g) {
+    _gHeart(g, 0, -0.06, 0.70, true);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.075;
+    _gLn(g, -0.30, -0.30, -0.06, -0.06); _gLn(g, 0.24, -0.30, 0.06, -0.04); _gLn(g, -0.06, -0.06, 0.0, 0.40); _gLn(g, -0.06, -0.06, -0.34, 0.10);
+    g.restore();
+    _gLeaf(g, 0, -0.60, 0.28, 0.09, -Math.PI / 2, true);
+    g.save(); g.lineWidth = 0.11; _gLn(g, 0, 0.56, -0.30, 0.86); _gLn(g, 0, 0.56, 0.26, 0.88); _gLn(g, 0, 0.50, 0.02, 0.92); g.restore();
+  },
+  /* 121 불꽃의 왕관 — 불꽃 혀가 솟은 왕관 */
+  flame_crown(g) {
+    _gFlame(g, -0.46, 0.22, 0.54, 0); _gFlame(g, 0, 0.18, 0.72, 1); _gFlame(g, 0.46, 0.22, 0.54, 0);
+    _gRr(g, -0.74, 0.36, 1.48, 0.30, 0.08, true);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.065; _gRr(g, -0.74, 0.36, 1.48, 0.30, 0.08, false); _gCi(g, -0.36, 0.51, 0.075); _gCi(g, 0, 0.51, 0.075); _gCi(g, 0.36, 0.51, 0.075); g.restore();
+  },
+  /* 122 달빛의 은신 — 초승달을 감싸 흐르는 베일 */
+  moonveil(g) {
+    _gCrescent(g, -0.10, -0.12, 0.84);
+    g.save(); g.lineWidth = 0.11;
+    g.beginPath(); g.moveTo(-0.88, -0.26); g.bezierCurveTo(-0.30, 0.10, 0.30, 0.14, 0.88, 0.26); g.stroke();
+    g.beginPath(); g.moveTo(-0.78, 0.26); g.bezierCurveTo(-0.24, 0.56, 0.24, 0.60, 0.72, 0.76); g.stroke();
+    g.restore();
+    _gSp(g, 0.56, -0.62, 0.16); _gSp(g, 0.74, -0.16, 0.10);
+  },
+  /* 123 혈석의 성배 — 피방울과 혈석이 박힌 잔 */
+  blood_chalice(g) {
+    _gPl(g, [[-0.58, -0.42], [0.58, -0.42], [0.40, 0.10], [0, 0.34], [-0.40, 0.10]], false);
+    _gLn(g, 0, 0.34, 0, 0.74); _gLn(g, -0.38, 0.84, 0.38, 0.84);
+    _gDrop(g, 0, -0.70, 0.30, true);
+    g.save(); g.fillStyle = _GW; _gPl(g, [[0, -0.02], [0.14, 0.14], [0, 0.30], [-0.14, 0.14]]); g.restore();
+    _gCi(g, -0.40, -0.30, 0.07); _gCi(g, 0.46, -0.28, 0.06);
+  },
+  /* 124 용왕의 비늘 — 왕관 문장이 박힌 거대 용 비늘 */
+  dragonking_scale(g) {
+    g.beginPath(); g.moveTo(0, -0.90); g.bezierCurveTo(0.68, -0.54, 0.80, 0.20, 0, 0.94); g.bezierCurveTo(-0.80, 0.20, -0.68, -0.54, 0, -0.90); g.closePath(); g.fill();
+    g.save(); g.fillStyle = _GW;
+    _gPl(g, [[-0.26, -0.30], [-0.30, -0.62], [-0.12, -0.44], [0, -0.68], [0.12, -0.44], [0.30, -0.62], [0.26, -0.30]]);
+    _gAr(g, 0, 0.0, 0.30, Math.PI * 0.15, Math.PI * 0.85);
+    _gAr(g, 0, 0.22, 0.28, Math.PI * 0.15, Math.PI * 0.85);
+    g.restore();
+    _gPl(g, [[-0.56, -0.44], [-0.88, -0.56], [-0.64, -0.24]]); _gPl(g, [[0.56, -0.44], [0.88, -0.56], [0.64, -0.24]]);
+  },
+  /* 125 수정의 심장 — 면이 갈린 크리스털 심장 */
+  crystal_heart(g) {
+    _gHeart(g, 0, 0.0, 0.72, true);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.08;
+    _gLn(g, 0, -0.50, 0, 0.64); _gLn(g, -0.62, -0.14, 0, -0.50); _gLn(g, 0.62, -0.14, 0, -0.50);
+    _gLn(g, -0.52, 0.20, 0, 0.02); _gLn(g, 0.52, 0.20, 0, 0.02);
+    g.restore();
+    _gSp(g, -0.58, -0.58, 0.15); _gSp(g, 0.62, 0.40, 0.12);
+  },
+  /* 126 유성의 조각 — 불붙은 유성 암석 + 속도 불티 */
+  meteor_shard(g) {
+    _gPl(g, [[-0.10, -0.34], [-0.92, 0.04], [-0.62, 0.14], [-0.82, 0.52], [-0.30, 0.34], [-0.34, 0.70], [-0.02, 0.28]]);
+    _gPl(g, [[0.06, -0.44], [0.62, -0.52], [0.86, -0.06], [0.56, 0.40], [0.0, 0.34], [-0.16, -0.06]]);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.07; _gLn(g, 0.34, -0.30, 0.46, -0.02); _gLn(g, 0.46, -0.02, 0.30, 0.22); g.restore();
+    _gCi(g, 0.62, 0.64, 0.06); _gCi(g, 0.84, 0.42, 0.045);
+  },
+  /* 127 시간의 모래시계 — 날개 달린 모래시계 */
+  time_sandglass(g) {
+    for (const d of [-1, 1]) { g.save(); g.scale(d, 1); _gLeaf(g, 0.46, -0.10, 0.48, 0.14, -0.5, true); _gLeaf(g, 0.46, 0.10, 0.42, 0.12, -0.12, true); _gLeaf(g, 0.44, -0.28, 0.40, 0.11, -0.9, true); g.restore(); }
+    _gPl(g, [[-0.36, -0.66], [0.36, -0.66], [0.05, 0], [0.36, 0.66], [-0.36, 0.66], [-0.05, 0]], false);
+    _gLn(g, -0.54, -0.78, 0.54, -0.78); _gLn(g, -0.54, 0.78, 0.54, 0.78);
+    _gPl(g, [[-0.20, -0.54], [0.20, -0.54], [0.01, -0.22]]);
+    _gPl(g, [[-0.24, 0.66], [0.24, 0.66], [0, 0.36]]);
+  },
+  /* 128 유령의 망토 — 떠도는 유령 + 너덜너덜 망토 끝 */
+  ghost_cape(g) {
+    g.beginPath(); g.moveTo(0, -0.90);
+    g.quadraticCurveTo(-0.64, -0.86, -0.70, -0.10);
+    g.quadraticCurveTo(-0.96, 0.26, -0.82, 0.70); g.quadraticCurveTo(-0.58, 0.52, -0.40, 0.76);
+    g.quadraticCurveTo(-0.20, 0.94, 0, 0.72); g.quadraticCurveTo(0.20, 0.94, 0.40, 0.76);
+    g.quadraticCurveTo(0.58, 0.52, 0.82, 0.70); g.quadraticCurveTo(0.96, 0.26, 0.70, -0.10);
+    g.quadraticCurveTo(0.64, -0.86, 0, -0.90);
+    g.closePath(); g.fill();
+    g.save(); g.fillStyle = _GW; _gCi(g, -0.22, -0.34, 0.11); _gCi(g, 0.22, -0.34, 0.11); g.restore();
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.07; _gAr(g, 0, -0.28, 0.36, Math.PI * 1.1, Math.PI * 1.9); g.restore();
+    _gCi(g, -0.78, 0.90, 0.06); _gCi(g, 0.80, 0.86, 0.05);
+  },
+  /* 129 심판의 성검 — 성광 고리에 꿰인 성검 */
+  holy_sword(g) {
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.075; _gCi(g, 0, -0.34, 0.36, false); g.restore();
+    _gPl(g, [[0, -0.94], [0.18, -0.56], [0.18, 0.26], [-0.18, 0.26], [-0.18, -0.56]]);
+    _gPl(g, [[-0.56, 0.26], [-0.10, 0.26], [-0.10, 0.42], [-0.56, 0.42], [-0.66, 0.34]]);
+    _gPl(g, [[0.56, 0.26], [0.10, 0.26], [0.10, 0.42], [0.56, 0.42], [0.66, 0.34]]);
+    _gLn(g, 0, 0.42, 0, 0.78); _gCi(g, 0, 0.88, 0.12);
+    for (const a of [-2.5, -0.64, 0.64, 2.5]) _gLn(g, Math.cos(a) * 0.50, -0.32 + Math.sin(a) * 0.30, Math.cos(a) * 0.74, -0.32 + Math.sin(a) * 0.44);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.06; _gLn(g, 0, -0.70, 0, 0.16); _gLn(g, -0.10, -0.40, 0.10, -0.40); g.restore();
+  },
+  /* 130 생명의 나무 — 열매 맺힌 거대한 생명수 */
+  life_tree(g) {
+    _gPl(g, [[-0.24, 0.86], [-0.14, 0.18], [0.14, 0.18], [0.24, 0.86]]);
+    _gLn(g, -0.20, 0.84, -0.52, 0.94); _gLn(g, 0.20, 0.84, 0.52, 0.94);
+    g.save(); g.lineWidth = 0.11; _gLn(g, -0.10, 0.26, -0.40, 0.0); _gLn(g, 0.10, 0.26, 0.40, 0.0); g.restore();
+    _gCi(g, 0, -0.34, 0.54); _gCi(g, -0.40, -0.08, 0.30); _gCi(g, 0.40, -0.08, 0.30);
+    g.save(); g.fillStyle = _GW; _gCi(g, -0.26, -0.40, 0.09); _gCi(g, 0.14, -0.54, 0.085); _gCi(g, 0.34, -0.18, 0.08); _gCi(g, -0.02, -0.14, 0.075); g.restore();
+    _gSp(g, 0.68, -0.66, 0.14);
+  },
+  /* 131 태초의 불씨 — 불씨를 감싸 받치는 고리 + 작은 불꽃 */
+  first_flame(g) {
+    g.save(); g.lineWidth = 0.12; _gAr(g, 0, 0.06, 0.80, Math.PI * 0.08, Math.PI * 0.92); g.restore();
+    _gFlame(g, 0, 0.34, 0.62, 0);
+    _gSp(g, -0.62, -0.50, 0.15); _gSp(g, 0.64, -0.44, 0.13);
+    _gCi(g, 0, -0.74, 0.065);
+  },
+  /* 132 별의 방울 — 별이 들어앉은 방울 + 작은 방울들 */
+  star_drop(g) {
+    _gDrop(g, 0, 0.10, 0.86, false);
+    _gSt(g, 5, 0.34, 0.145, -Math.PI / 2, true, 0, 0.24);
+    _gDrop(g, 0.62, -0.50, 0.22, true); _gDrop(g, -0.64, -0.34, 0.16, true);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.07; _gAr(g, -0.26, 0.32, 0.22, Math.PI * 1.0, Math.PI * 1.4); g.restore();
+  },
+  /* 133 운명의 실 — 실패 + 바늘 + 이어지는 운명의 실 */
+  fate_thread(g) {
+    _gRr(g, -0.36, -0.64, 0.72, 0.24, 0.07, true);
+    _gRr(g, -0.36, 0.38, 0.72, 0.24, 0.07, true);
+    _gLn(g, -0.24, -0.40, -0.24, 0.38); _gLn(g, 0.24, -0.40, 0.24, 0.38);
+    g.save(); g.lineWidth = 0.085; _gLn(g, -0.24, -0.20, 0.24, -0.12); _gLn(g, -0.24, 0.0, 0.24, 0.06); _gLn(g, -0.24, 0.20, 0.24, 0.24); g.restore();
+    g.save(); g.lineWidth = 0.095; g.beginPath(); g.moveTo(0.26, -0.06); g.bezierCurveTo(0.56, -0.02, 0.48, -0.44, 0.70, -0.42); g.stroke(); g.restore();
+    g.save(); g.lineWidth = 0.10; _gLn(g, 0.62, -0.44, 0.92, -0.84); g.restore();
+    _gCi(g, 0.58, -0.38, 0.075);
+    _gLn(g, -0.48, -0.82, -0.16, -0.82);
+  },
+  /* 134 여명의 종 — 솟아오르는 햇살을 뒤에 두른 종 */
+  dawn_bell(g) {
+    for (let i = -3; i <= 3; i++) { const a = -Math.PI / 2 + i * 0.28; _gLn(g, Math.cos(a) * 0.44, -0.12 + Math.sin(a) * 0.44, Math.cos(a) * 0.74, -0.12 + Math.sin(a) * 0.74); }
+    _gLn(g, -0.86, 0.62, 0.86, 0.62);
+    g.beginPath(); g.moveTo(-0.46, 0.52); g.quadraticCurveTo(-0.44, -0.46, 0, -0.62); g.quadraticCurveTo(0.44, -0.46, 0.46, 0.52); g.closePath(); g.fill();
+    _gLn(g, -0.56, 0.52, 0.56, 0.52);
+    _gCi(g, 0, 0.70, 0.12);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.07; _gAr(g, 0, 0.52, 0.30, Math.PI * 1.15, Math.PI * 1.45); g.restore();
+  },
+  /* 135 황혼의 거울 — 반 해가 비친 타원 거울 */
+  dusk_mirror(g) {
+    _gEl(g, 0, -0.12, 0.64, 0.80, 0, false);
+    _gLn(g, 0, 0.68, 0, 0.86); _gLn(g, -0.34, 0.90, 0.34, 0.90);
+    _gLn(g, -0.42, 0.08, 0.42, 0.08);
+    g.save(); g.fillStyle = _GW; g.beginPath(); g.arc(0, 0.08, 0.26, Math.PI, 0); g.closePath(); g.fill(); g.restore();
+    _gAr(g, 0, 0.08, 0.38, Math.PI * 1.12, Math.PI * 1.88);
+    _gLn(g, -0.50, -0.40, -0.34, -0.30); _gLn(g, 0.50, -0.40, 0.34, -0.30); _gLn(g, 0, -0.62, 0, -0.46);
+    _gSp(g, 0.34, -0.26, 0.10); _gSp(g, -0.36, -0.18, 0.08);
+  },
+  /* 136 왕가의 인장 — 물결 테두리 밀랍 인장 + 왕관 문장 */
+  royal_seal(g) {
+    g.beginPath();
+    for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2; const r = 0.80 + 0.06 * Math.cos(a * 12); const px = Math.cos(a) * r, py = Math.sin(a) * r; if (i === 0) g.moveTo(px, py); else g.lineTo(px, py); }
+    g.closePath(); g.fill();
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.08; _gCi(g, 0, 0, 0.60, false); g.restore();
+    g.save(); g.fillStyle = _GW;
+    _gPl(g, [[-0.32, 0.22], [-0.36, -0.16], [-0.14, 0.06], [0, -0.28], [0.14, 0.06], [0.36, -0.16], [0.32, 0.22]]);
+    g.fillRect(-0.32, 0.28, 0.64, 0.09);
+    g.restore();
+  },
+  /* 137 용맹의 문장 — 갈매기 휘장 방패 + 엇갈린 검 */
+  valor_crest(g) {
+    g.save(); g.lineWidth = 0.09; _gLn(g, -0.86, -0.58, -0.46, -0.24); _gLn(g, 0.86, -0.58, 0.46, -0.24); g.restore();
+    _gPl(g, [[-0.92, -0.56], [-0.72, -0.86], [-0.64, -0.60]]); _gPl(g, [[0.92, -0.56], [0.72, -0.86], [0.64, -0.60]]);
+    _gPl(g, _gShield(0.68, 0.82));
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.12; _gPo(g, [[-0.34, -0.04], [0, 0.28], [0.34, -0.04]]); g.restore();
+    _gSp(g, 0, 0.52, 0.12);
+  },
+  /* 138 수호자의 맹세 — 불꽃 문장과 서약 리본이 감긴 방패 */
+  guardian_oath(g) {
+    _gPl(g, _gShield(0.76, 0.92), false);
+    g.save(); g.fillStyle = _GW; _gFlame(g, 0, -0.06, 0.40, 0); g.restore();
+    g.beginPath(); g.moveTo(-0.80, 0.42); g.quadraticCurveTo(0, 0.60, 0.80, 0.42); g.lineTo(0.72, 0.64); g.quadraticCurveTo(0, 0.82, -0.72, 0.64); g.closePath(); g.fill();
+    _gPl(g, [[-0.72, 0.64], [-0.86, 0.92], [-0.56, 0.80]]); _gPl(g, [[0.72, 0.64], [0.86, 0.92], [0.56, 0.80]]);
+    g.save(); g.fillStyle = _GW; _gSt(g, 5, 0.12, 0.05, -Math.PI / 2, true, 0, 0.54); g.restore();
+  },
+  /* 139 폭염의 핵 — 폭발 광선이 터지는 작열 핵 */
+  blast_core(g) {
+    for (let i = 0; i < 12; i++) { g.save(); g.rotate(i * Math.PI * 2 / 12); const l = i % 2 ? 0.72 : 0.96; _gPl(g, [[-0.12, -0.44], [0, -l], [0.12, -0.44]]); g.restore(); }
+    _gCi(g, 0, 0, 0.40);
+    g.save(); g.fillStyle = _GW; _gFlame(g, 0, 0.06, 0.30, 0); g.restore();
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.065; _gCi(g, 0, 0, 0.26, false); g.restore();
+  },
+  /* 140 서리의 왕관 — 얼음 결정 뾰족뿔 왕관 + 눈꽃 보석 */
+  frost_crown(g) {
+    _gPl(g, [[-0.78, 0.46], [-0.84, -0.10], [-0.50, 0.10], [-0.40, -0.62], [-0.12, 0.06], [0, -0.86], [0.12, 0.06], [0.40, -0.62], [0.50, 0.10], [0.84, -0.10], [0.78, 0.46]]);
+    _gLn(g, -0.80, 0.68, 0.80, 0.68);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.075;
+    for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; _gLn(g, -Math.cos(a) * 0.20, 0.28 - Math.sin(a) * 0.20, Math.cos(a) * 0.20, 0.28 + Math.sin(a) * 0.20); }
+    g.restore();
+    _gSp(g, -0.62, -0.44, 0.12); _gSp(g, 0.66, -0.38, 0.11);
+  },
+  /* 141 어둠의 성배 — 박쥐 날개 손잡이가 달린 넓은 잔 + 어둠의 손길 */
+  dark_chalice(g) {
+    g.save(); g.lineWidth = 0.11; _gWisp(g, -0.26, -0.26, 0.58, 1); _gWisp(g, 0.24, -0.26, 0.50, -1); g.restore();
+    _gCi(g, 0, -0.68, 0.09);
+    _gPl(g, [[-0.82, -0.24], [-0.58, -0.04], [0.58, -0.04], [0.82, -0.24], [0.46, 0.22], [0, 0.42], [-0.46, 0.22]]);
+    _gLn(g, 0, 0.42, 0, 0.76); _gLn(g, -0.38, 0.84, 0.38, 0.84);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.07; _gAr(g, 0, 0.04, 0.24, Math.PI * 0.22, Math.PI * 0.72); _gCi(g, -0.62, -0.14, 0.05); _gCi(g, 0.62, -0.14, 0.05); g.restore();
+  },
+  /* 142 빛의 성검 — 대각 빛살을 뿜는 성검 */
+  light_sword(g) {
+    for (const a of [-2.5, -0.65, 0.65, 2.5]) { g.save(); g.lineWidth = 0.10; _gLn(g, Math.cos(a) * 0.34, -0.10 + Math.sin(a) * 0.34, Math.cos(a) * 0.88, -0.10 + Math.sin(a) * 0.88); g.restore(); }
+    _gPl(g, [[0, -0.94], [0.17, -0.56], [0.17, 0.26], [-0.17, 0.26], [-0.17, -0.56]]);
+    _gLn(g, -0.46, 0.30, 0.46, 0.30); _gLn(g, 0, 0.30, 0, 0.76); _gCi(g, 0, 0.86, 0.11);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.065; _gLn(g, 0, -0.74, 0, 0.18); g.restore();
+  },
+  /* 143 바람의 인장 — 세 바람 소용돌이가 새겨진 봉인 고리 */
+  wind_seal(g) {
+    _gCi(g, 0, 0, 0.88, false); _gCi(g, 0, 0, 0.70, false);
+    for (let i = 0; i < 3; i++) { g.save(); g.rotate(i * Math.PI * 2 / 3); g.beginPath(); g.moveTo(0, -0.10); g.bezierCurveTo(0.12, -0.56, 0.56, -0.44, 0.46, -0.04); g.bezierCurveTo(0.40, 0.22, 0.10, 0.20, 0, -0.10); g.closePath(); g.fill(); g.restore(); }
+    _gCi(g, 0, 0, 0.10);
+  },
+  /* 144 강철의 심장 — 테두리 심장 안에 톱니바퀴가 도는 기계 심장 */
+  steel_heart(g) {
+    _gHeart(g, 0, 0.0, 0.68, false);
+    for (let i = 0; i < 8; i++) { g.save(); g.translate(0, 0.06); g.rotate(i * Math.PI / 4); g.fillRect(-0.06, -0.36, 0.12, 0.16); g.restore(); }
+    _gCi(g, 0, 0.06, 0.26);
+    g.save(); g.fillStyle = _GW; _gCi(g, 0, 0.06, 0.11); g.restore();
+    g.save(); g.fillStyle = '#000000'; _gCi(g, 0, 0.06, 0.05); g.restore();
+    _gCi(g, -0.50, -0.42, 0.07); _gCi(g, 0.50, -0.42, 0.07);
+    _gSp(g, 0, -0.78, 0.15);
+  },
+  /* 145 별무리의 눈 — 별들이 모여 이룬 눈 + 큰 별 동공 */
+  starcluster_eye(g) {
+    g.beginPath(); g.moveTo(-0.90, 0); g.quadraticCurveTo(0, -0.62, 0.90, 0); g.quadraticCurveTo(0, 0.62, -0.90, 0); g.closePath(); g.stroke();
+    _gSt(g, 5, 0.30, 0.13, -Math.PI / 2, true, 0, 0);
+    _gSp(g, -0.50, -0.06, 0.14); _gSp(g, 0.50, -0.06, 0.14); _gSp(g, -0.22, -0.26, 0.09); _gSp(g, 0.24, -0.26, 0.09); _gSp(g, 0, 0.36, 0.10);
+    _gSp(g, -0.66, -0.48, 0.12); _gSp(g, 0.68, -0.44, 0.12);
+  },
+  /* 146 영겁의 시계 — 무한대 손이 도는 영원의 시계 */
+  eternal_clock(g) {
+    _gCi(g, 0, 0, 0.88, false);
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI * 2 / 12; const big = i % 3 === 0; _gLn(g, Math.cos(a) * (big ? 0.70 : 0.78), Math.sin(a) * (big ? 0.70 : 0.78), Math.cos(a) * 0.86, Math.sin(a) * 0.86); }
+    g.save(); g.lineWidth = 0.10;
+    g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-0.20, -0.36, -0.52, -0.16, -0.36, 0.08); g.bezierCurveTo(-0.20, 0.32, 0.20, 0.32, 0.36, 0.08); g.bezierCurveTo(0.52, -0.16, 0.20, -0.36, 0, 0); g.stroke();
+    g.restore();
+    _gSp(g, 0, -0.54, 0.10); _gSp(g, 0, 0.54, 0.10);
+  },
+  /* 147 종말의 인장 — 끊어진 고리 + 아래로 꽂히는 종말의 인장 */
+  final_seal(g) {
+    g.save(); g.lineWidth = 0.13;
+    _gAr(g, 0, 0, 0.84, -Math.PI * 0.92, -Math.PI * 0.12); _gAr(g, 0, 0, 0.84, Math.PI * 0.08, Math.PI * 0.88);
+    g.restore();
+    _gPl(g, [[0, -0.56], [0.24, -0.14], [0, 0.74], [-0.24, -0.14]]);
+    _gLn(g, -0.32, -0.46, -0.60, -0.68); _gLn(g, 0.34, -0.44, 0.62, -0.66); _gLn(g, -0.10, 0.54, -0.40, 0.80); _gLn(g, 0.16, 0.46, 0.46, 0.74);
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.06; _gLn(g, 0, -0.34, 0, 0.42); g.restore();
+    _gCi(g, 0, -0.76, 0.09);
+  },
+  /* 148 창세의 빛 — 고리와 16빛살이 퍼지는 창세의 광휘 */
+  genesis_light(g) {
+    for (let i = 0; i < 16; i++) { const a = i * Math.PI * 2 / 16; const l = i % 2 ? 0.70 : 0.94; _gLn(g, Math.cos(a) * 0.42, Math.sin(a) * 0.42, Math.cos(a) * l, Math.sin(a) * l); }
+    g.save(); g.strokeStyle = _GW; g.lineWidth = 0.075; _gCi(g, 0, 0, 0.30, false); _gCi(g, 0, 0, 0.44, false); g.restore();
+    _gPl(g, [[0, -0.24], [0.20, 0], [0, 0.24], [-0.20, 0]]);
+    _gSp(g, -0.66, -0.66, 0.14); _gSp(g, 0.66, -0.66, 0.14); _gSp(g, -0.68, 0.64, 0.12); _gSp(g, 0.68, 0.64, 0.12);
+  },
+  /* 149 태양의 심장 — 심장이 박힌 태양 */
+  sun_heart(g) {
+    for (let i = 0; i < 12; i++) { g.save(); g.rotate(i * Math.PI * 2 / 12); _gPl(g, [[-0.11, -0.60], [0, -0.94], [0.11, -0.60]]); g.restore(); }
+    _gCi(g, 0, 0, 0.60);
+    g.save(); g.fillStyle = _GW; _gHeart(g, 0, 0.02, 0.26, true); g.restore();
+  },
+  /* 150 달의 성배 — 초승달이 떠오른 성배 */
+  moon_chalice(g) {
+    _gCrescent(g, -0.06, -0.52, 0.46);
+    _gSp(g, 0.42, -0.62, 0.14); _gSp(g, -0.46, -0.46, 0.09);
+    _gPl(g, [[-0.60, -0.06], [0.60, -0.06], [0.40, 0.30], [0, 0.50], [-0.40, 0.30]]);
+    _gLn(g, 0, 0.50, 0, 0.78); _gLn(g, -0.34, 0.86, 0.34, 0.86);
+    g.save(); g.fillStyle = _GW; _gSt(g, 5, 0.15, 0.065, -Math.PI / 2, true, 0, 0.20); g.restore();
+  }
+};
+
+/* 오브 ID → 전용 문양 키 */
+const V1372_ORB_GLYPH = {
+  /* common 50 */
+  com_pebble: 'pebble_charm', com_dust: 'dust_puff', com_grassleaf: 'grass_blade', com_dew: 'dew_drop', com_candle: 'candle_wick',
+  com_gravel: 'gravel_armor', com_dandelion: 'dandelion_puff', com_shell: 'shell_armor', com_treeleaf: 'treeleaf_shield', com_stone: 'stone_charm',
+  com_chestnut: 'chestnut_burr', com_acorn: 'acorn', com_pinecone: 'pinecone', com_mushroom: 'mushroom_spore', com_clover: 'clover4',
+  com_ash: 'ash_pile', com_mist: 'mist_curtain', com_waterdrop: 'waterdrop_dew', com_sand: 'sand_armor', com_feather: 'feather_dodge',
+  com_seashell: 'seashell_scallop', com_coral: 'coral_branch', com_glass: 'glass_shard', com_compass: 'compass_needle', com_lantern: 'lantern_warm',
+  com_raindrop: 'raindrop_streak', com_mud: 'mud_wall', com_soot: 'soot_dust', com_thorn: 'thorn_vine', com_echo: 'echo_ripple',
+  com_magnet: 'magnet_piece', com_paperboat: 'paper_boat', com_smoke: 'smoke_wisp', com_wax: 'wax_drip', com_charcoal: 'charcoal_chunk',
+  com_yarn: 'yarn_ball', com_pineneedle: 'pineneedle', com_tealeaf: 'tealeaf_aroma', com_inkstone: 'inkstone', com_moonbeam: 'moonbeam_dust',
+  com_sunbeam: 'sunbeam_shard', com_sunset: 'sunset_glow', com_firefly: 'firefly_light', com_seed: 'seed_sprout', com_cloud: 'cloud_piece',
+  com_pinwheel: 'pinwheel', com_scale: 'fish_scale', com_chime: 'wind_chime', com_lucky: 'lucky_charm', com_guardcharm: 'guard_charm',
+  /* rare 30 */
+  rar_bluemoss: 'blue_moss', rar_stardust: 'stardust', rar_frost: 'frost_breath', rar_lightning: 'lightning_fork', rar_blaze: 'blaze_flame',
+  rar_wind: 'wind_feather', rar_earth: 'earth_pulse', rar_water: 'water_waves', rar_shadow: 'shadow_shroud', rar_light: 'light_grace',
+  rar_iron: 'iron_ingot', rar_crystal: 'crystal_core', rar_ember: 'ember_coal', rar_iceflower: 'ice_flower', rar_storm: 'storm_core',
+  rar_moon: 'moon_breath', rar_sun: 'sun_flame', rar_wood: 'wood_tree', rar_fang: 'venom_fang', rar_plate: 'armor_plate',
+  rar_silver: 'silver_dust', rar_gold: 'gold_coin', rar_rune: 'ancient_rune', rar_chaos: 'chaos_stone', rar_dragonscale: 'dragon_scale',
+  rar_nebula: 'nebula_dust', rar_ward: 'sanctuary_ward', rar_regen: 'regen_spring', rar_crit: 'crit_mark', rar_fortune: 'fortune_star',
+  /* epic 20 */
+  ep_hourglass: 'hourglass', ep_aegis: 'aegis_shield', ep_water: 'holy_water', ep_spring: 'life_spring_epic', ep_armor: 'chest_armor',
+  ep_banner: 'war_banner', ep_flame: 'pure_flame', ep_step: 'shadow_step', ep_spear: 'judgment_spear', ep_branch: 'regen_branch',
+  ep_eye: 'crit_eye', ep_mirror: 'counter_mirror', ep_earth: 'earth_grace', ep_boots: 'gale_boots', ep_chalice: 'siphon_chalice',
+  ep_heart: 'frenzy_heart', ep_chain: 'seal_chain', ep_ember: 'phoenix_ember', ep_scale: 'balance_scale', ep_bell: 'dusk_bell',
+  /* legendary 50 */
+  leg_time_shard: 'time_shard', leg_rage: 'rage_eye', leg_mega_guard: 'mega_guard_shield', leg_chrono: 'chrono_rewind', leg_phoenix: 'phoenix_feather',
+  leg_dragonheart: 'dragonheart_flame', leg_voidmirror: 'void_mirror', leg_zero: 'absolute_zero', leg_sunchalice: 'sun_chalice', leg_starjudge: 'star_judge',
+  leg_thunder: 'thunder_crown', leg_goldshield: 'gold_shield', leg_soulbond: 'soul_bond', leg_abysseye: 'abyss_eye', leg_skywing: 'sky_wing',
+  leg_comet: 'comet_core', leg_nebula: 'nebula_crown', leg_glacier: 'glacier_heart', leg_stormeye: 'storm_eye', leg_earthheart: 'earth_heart',
+  leg_flamecrown: 'flame_crown', leg_moonveil: 'moonveil', leg_bloodchalice: 'blood_chalice', leg_dragonscale: 'dragonking_scale', leg_crystalheart: 'crystal_heart',
+  leg_meteor: 'meteor_shard', leg_sandglass: 'time_sandglass', leg_ghostcape: 'ghost_cape', leg_holysword: 'holy_sword', leg_lifetree: 'life_tree',
+  leg_firstflame: 'first_flame', leg_stardrop: 'star_drop', leg_fatewire: 'fate_thread', leg_dawnbell: 'dawn_bell', leg_duskmirror: 'dusk_mirror',
+  leg_royalseal: 'royal_seal', leg_valormark: 'valor_crest', leg_guardianoath: 'guardian_oath', leg_blastcore: 'blast_core', leg_frostcrown: 'frost_crown',
+  leg_darkchalice: 'dark_chalice', leg_lightsword: 'light_sword', leg_windseal: 'wind_seal', leg_steelheart: 'steel_heart', leg_starcluster: 'starcluster_eye',
+  leg_eternalclock: 'eternal_clock', leg_finalseal: 'final_seal', leg_genesislight: 'genesis_light', leg_sunheart: 'sun_heart', leg_moonchalice: 'moon_chalice'
+};
+
+/* 12c 의 drawOrbSigil 이 먼저 호출하는 디스패처 — 전용 문양이면 여기서 그리고 true */
+const V1372_GLYPH_STATS = { custom: 0, miss: 0 };
+function v1372DrawOrbGlyph(g, cx, cy, R, sig, color) {
+  if (typeof sig !== 'string') return false;
+  const key = (sig.indexOf('u_') === 0) ? sig.slice(2) : sig;
+  const fn = V1372_GLYPHS[key];
+  if (!fn) { if (sig.indexOf('u_') === 0) V1372_GLYPH_STATS.miss++; return false; }
+  V1372_GLYPH_STATS.custom++;
+  g.save();
+  g.translate(cx, cy); g.scale(R, R);
+  g.strokeStyle = color; g.fillStyle = color;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  g.lineWidth = 0.115;
+  fn(g);
+  g.restore();
+  return true;
+}
+
+/* 전체 오브에 전용 문양 배정 — HIDDEN 4종은 기존 입체 디자인 유지 */
+(function v1372AssignOrbGlyphs() {
+  if (typeof ORB_LIST === 'undefined') return;
+  for (const o of ORB_LIST) {
+    if (o.rarity === 'hidden') {
+      o.glyphKey = 'hidden_' + ((o.hid && o.hid.elem) || 'star');
+      continue;
+    }
+    const key = V1372_ORB_GLYPH[o.id];
+    if (!key || !V1372_GLYPHS[key]) { console.warn('[v13.7.2] 전용 문양 미매핑:', o.id); continue; }
+    o.glyphKey = key;
+    o.sigil = 'u_' + key;
+    o.accent = 'none';
+  }
+})();
+
+/* 검증용 훅 */
+const V1372_DEBUG = {
+  orbs() {
+    return ORB_LIST.map(o => ({
+      id: o.id, name: o.name, rarity: o.rarity, iconKey: o.glyphKey || null,
+      sigil: o.sigil, accent: o.accent, mapped: (o.rarity === 'hidden') ? true : !!V1372_GLYPHS[o.glyphKey]
+    }));
+  },
+  keys() { return Object.keys(V1372_GLYPHS); },
+  has(key) { return !!V1372_GLYPHS[key]; },
+  stats() { return { custom: V1372_GLYPH_STATS.custom, miss: V1372_GLYPH_STATS.miss }; },
+  pixels(id, size) {
+    const def = ORB_BY_ID[id]; if (!def) return null;
+    const s = size || 64;
+    const c = document.createElement('canvas'); c.width = s; c.height = s;
+    const g = c.getContext('2d');
+    drawOrbIconCanvas(g, s / 2, s / 2, s / 2 * 0.82, def);
+    return Array.from(g.getImageData(0, 0, s, s).data);
+  }
+};
 
 /* =====================================================================
    SPRITE DATA — 원작 스크린샷(사용자 첨부)에서 픽셀 그리드를 그대로 추출한
@@ -60318,15 +61830,25 @@ function drawTitle() {
   drawToggleHalf('practice', after + 46, '연습 모드', G.practice ? 'HP 2배' : 'OFF', G.practice, 1);
   if (typeof drawV137MasterToast === 'function') drawV137MasterToast();   // v13.7 — 마스터 모드 선택 안내 토스트
 
-  txt('카드를 탭하면 바로 시작합니다', TCX, after + 86, 10.6, 'rgba(255,255,255,0.62)', { align: 'center', kfont: true });
-  txt('이동 : 방향키 / 드래그     확인 : Z     취소 : X', TCX, after + 101, 8.8, 'rgba(255,255,255,0.42)', { align: 'center', kfont: true });
+  /* v13.7.2 — 마스터 안내 카드(y 754~810)와 조작법 안내가 겹치지 않게,
+     마스터 모드에서는 힌트 두 줄을 토글 바로 아래로 올려 카드 위 여백을 확보한다 */
+  const masCardOn = (typeof isMaster === 'function' && isMaster() && typeof drawV137MasterToast === 'function');
+  if (masCardOn) {
+    txt('카드를 탭하면 바로 시작합니다', TCX, after + 82, 9.6, 'rgba(255,255,255,0.62)', { align: 'center', kfont: true });
+    txt('이동 : 방향키 / 드래그     확인 : Z     취소 : X', TCX, after + 95, 8.0, 'rgba(255,255,255,0.42)', { align: 'center', kfont: true });
+  } else {
+    txt('카드를 탭하면 바로 시작합니다', TCX, after + 86, 10.6, 'rgba(255,255,255,0.62)', { align: 'center', kfont: true });
+    txt('이동 : 방향키 / 드래그     확인 : Z     취소 : X', TCX, after + 101, 8.8, 'rgba(255,255,255,0.42)', { align: 'center', kfont: true });
+  }
 
-  // 하단 장식 (문구와 겹치지 않게 좌우 구석으로 내림)
-  ctx.globalAlpha = 0.24;
-  blit(SPR.spider, 12, 766, 0.72);
-  blit(SPR.spider, W - 36, 772, 0.62);
-  blit(SPR.chara, W - 48, 760, 0.4);
-  ctx.globalAlpha = 1;
+  // 하단 장식 (문구와 겹치지 않게 좌우 구석으로 내림 · 마스터 카드가 있으면 카드 위에 겹치지 않게 숨김)
+  if (!masCardOn) {
+    ctx.globalAlpha = 0.24;
+    blit(SPR.spider, 12, 766, 0.72);
+    blit(SPR.spider, W - 36, 772, 0.62);
+    blit(SPR.chara, W - 48, 760, 0.4);
+    ctx.globalAlpha = 1;
+  }
 
   txt('FAN  MADE  ·  UNDERTALE  BY  TOBY  FOX', TCX, 818, 8, 'rgba(255,255,255,0.28)', { align: 'center' });
   txt(BUILD_TAG, W - 8, 832, 8, 'rgba(255,255,255,0.22)', { align: 'right' });
@@ -72870,8 +74392,8 @@ function drawV137MasterToast() {
     else { a = Math.min(1, k / 0.14) * Math.min(1, Math.max(0, (mt.dur - k) / 0.4)); if (k > mt.dur) G.masterToast = null; }
   }
   if (a <= 0.01) return;
-  const bw = Math.min(W - 24, 360), bh = 58, bx = (W - bw) / 2;
-  const by = 744 - (mt ? (1 - Math.min(1, Math.max(0, G.t - mt.at) / 0.16)) * 10 : 0);   // 푸터(이동 안내 아래) 자리 — 카드 가리지 않음
+  const bw = Math.min(W - 24, 360), bh = 56, bx = (W - bw) / 2;
+  const by = 754 - (mt ? (1 - Math.min(1, Math.max(0, G.t - mt.at) / 0.16)) * 10 : 0);   // v13.7.2 — 조작법 안내(728~749) 아래 · FAN MADE(818) 위 여백 확보
   const pul = 0.5 + 0.5 * Math.sin(G.t * 3.6);
   ctx.save();
   ctx.globalAlpha = a;
@@ -72881,9 +74403,9 @@ function drawV137MasterToast() {
   ctx.fillStyle = g; ctx.fill();
   ctx.strokeStyle = 'rgba(255,209,102,' + (0.78 + 0.22 * pul).toFixed(2) + ')'; ctx.lineWidth = 1.8; ctx.stroke();
   v137Star4Glow(bx + 22, by + bh / 2, 8.6, G.t * 1.2);
-  txt('MASTER MODE — 마스터 모드', bx + 40, by + 6, 9.4, '#ffe9b0', { kfont: true, shadow: true });
-  txt('전용 추가 탄막 · 패턴 ×' + V137_MASTER.CLOCK.toFixed(2) + ' · 피격 ×' + V137_MASTER.DMG_MUL.toFixed(2) + ' · 가루 ×' + V137_MASTER.DUST_MUL.toFixed(2), bx + 40, by + 21, 8.0, '#ffd6a8', { kfont: true });
-  txt('보스 HP 동일 · 경험치 ×' + V137_MASTER.XP_MUL.toFixed(2) + ' · 레어↑ +' + V137_MASTER.TICKET_EACH + ' · 첫 클리어 +가루' + V137_MASTER.FIRST_DUST + '/에픽↑ +' + V137_MASTER.FIRST_EPIC, bx + 40, by + 37, 7.2, 'rgba(255,232,206,0.86)', { kfont: true });
+  txt('MASTER MODE — 마스터 모드', bx + 40, by + 5, 9.4, '#ffe9b0', { kfont: true, shadow: true });
+  txt('전용 추가 탄막 · 패턴 ×' + V137_MASTER.CLOCK.toFixed(2) + ' · 피격 ×' + V137_MASTER.DMG_MUL.toFixed(2) + ' · 가루 ×' + V137_MASTER.DUST_MUL.toFixed(2), bx + 40, by + 19, 8.0, '#ffd6a8', { kfont: true });
+  txt('보스 HP 동일 · 경험치 ×' + V137_MASTER.XP_MUL.toFixed(2) + ' · 레어↑ +' + V137_MASTER.TICKET_EACH + ' · 첫 클리어 +가루' + V137_MASTER.FIRST_DUST + '/에픽↑ +' + V137_MASTER.FIRST_EPIC, bx + 40, by + 33, 7.2, 'rgba(255,232,206,0.86)', { kfont: true });
   ctx.restore();
 }
 
@@ -74593,6 +76115,8 @@ if (typeof V1311_DEBUG !== 'undefined') {
   window.__ut.v1311 = V1311_DEBUG;
   for (const k in V1311_DEBUG) { if (typeof V1311_DEBUG[k] === 'function' && !window.__ut[k]) window.__ut[k] = V1311_DEBUG[k]; }
 }
+/* v13.7.2 — 오브 154종 전용 문양 검증용 훅 */
+if (typeof V1372_DEBUG !== 'undefined') window.__ut.v1372 = V1372_DEBUG;
 /* v13.7.1 — 강화 +10 MAX VFX · 마스터 여진 탄막 검증용 훅 */
 if (typeof V1371_DEBUG !== 'undefined') window.__ut.v1371 = V1371_DEBUG;
 if (typeof V1371_MASTER_DEBUG !== 'undefined') window.__ut.v1371m = V1371_MASTER_DEBUG;
