@@ -1,7 +1,7 @@
 {
   "name": "UNDERTALE",
   "short_name": "UNDERTALE",
-  "description": "언더테일 보스전 — 샌즈·머펫·파피루스·아스리엘·오메가 플라위·찐 각성 샌즈·차라 7보스 턴제 탄막 배틀",
+  "description": "언더테일 보스전 — 24보스 + 4골렘, 154종 오브와 마스터 모드까지 즐기는 턴제 탄막 배틀",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
