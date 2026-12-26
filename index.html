@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v13.7.5 · 2026-12-26';
+const BUILD_TAG = 'v13.7.6 · 2026-12-26';
 
 /* ------------------------------------------------------------------
    v13.7 — 난이도 3단: normal(일반) / hardcore(하드코어) / master(마스터)
@@ -16302,10 +16302,18 @@ function v133StarBtnHit(g, p) {
   const B = v133StarBtnGeom(g);
   return Math.hypot(p.x - B.cx, p.y - B.cy) <= B.r + 6;
 }
+/* v13.7.6 — 패링 접근 거리 판정: 시간이 맞아도 별이 검 사거리 안(하트 중심 기준 ≤ 64px)에 있어야 쳐낸다.
+   근거: 270° 스윙 검 사거리 = 손 16px + 검날 28px×1.45 ≈ 57px + 별 반지름(≈13px)을 감싸는 64px.
+   (시간이 맞아도 반대편·100px 이상 멀리 있으면 절대 성공하지 않는다) */
+const V1376_STAR_PARRY_MAX_R = 64;
+function v133StarCurDist(st, sx, sy) {
+  const k = clamp(st.t / st.trav, 0, 1);
+  return Math.hypot(lerp(st.ox, st.tx, k) - sx, lerp(st.oy, st.ty, k) - sy);
+}
 function v133StarInWindow() {
   const g = G.golem; if (!g || g.id !== 'gstar' || !g.s) return false;
-  const wGood = g.hard ? 0.165 : 0.2;
-  for (const st of g.s.stars) if (st.state === 'fly' && Math.abs(st.trav - st.t) <= wGood) return true;
+  const wGood = g.hard ? 0.165 : 0.2, s = g.s;
+  for (const st of s.stars) if (st.state === 'fly' && Math.abs(st.trav - st.t) <= wGood && v133StarCurDist(st, s.px, s.py) <= V1376_STAR_PARRY_MAX_R) return true;
   return false;
 }
 function v133UpdateGolemStar(dt, rdt) {
@@ -16363,15 +16371,18 @@ function v133GolemStarParry() {
   const g = G.golem; if (!g || g.id !== 'gstar') return;
   const s = g.s; if (g.phase !== 'play') return;
   if (s.whiffT > 0) return;
-  let best = null, bestAbs = 1e9;
+  const wPerfect = g.hard ? 0.075 : 0.09, wGood = g.hard ? 0.165 : 0.2;
+  let best = null, bestAbs = 1e9, inTimeFar = false;
   for (const st of s.stars) {
     if (st.state !== 'fly') continue;
     const dtm = st.trav - st.t;   // >0 이면 아직 도착 전
     const ab = Math.abs(dtm);
+    if (ab > wGood) continue;     // 시간 창 밖
+    inTimeFar = true;             // v13.7.6 — 시간은 맞는데 아직 검 사거리 밖일 수 있다
+    if (v133StarCurDist(st, s.px, s.py) > V1376_STAR_PARRY_MAX_R) continue;   // 별이 멀면 후보 제외
     if (ab < bestAbs) { bestAbs = ab; best = { st: st, dtm: dtm }; }
   }
-  const wPerfect = g.hard ? 0.075 : 0.09, wGood = g.hard ? 0.165 : 0.2;
-  if (best && bestAbs <= wGood) {
+  if (best) {
     const st = best.st;
     const perfect = bestAbs <= wPerfect;
     st.state = perfect ? 'perfect' : 'good'; st.hitT = 0;
@@ -16395,9 +16406,10 @@ function v133GolemStarParry() {
     }
     if (g.combo >= 2) v133gNum(g.combo + ' COMBO', W / 2, 520, '#b8e8ff', 0.95);
   } else {
-    // 너무 이름 — 헛탕 (짧은 경직)
+    // 시간이 안 맞거나(너무 이름) · 시간은 맞아도 별이 검 사거리 밖 — 헛탕 (짧은 경직)
     s.whiffT = 0.26; g.stats.whiffs++;
-    v133gMsg('너무 빨라! 별이 아직 멀어', 0.7);
+    if (inTimeFar) v133gMsg('별이 너무 멀어! 가까이서 쳐내', 0.7);
+    else v133gMsg('너무 빨라! 별이 아직 멀어', 0.7);
     v133gSfx('miss');
   }
 }
@@ -17440,9 +17452,10 @@ function v133GolemPointerDown(e, p) {
   if (g.id === 'gstar') {
     // 별도 패링 버튼 — 누르는 즉시 패링 (다른 손가락으로 드래그 중이어도 발동)
     if (v133StarBtnHit(g, p)) { v133GolemStarParry(); s.pressT = 1; return; }
-    // 상자 영역(아래 조작 스트립 포함) — 드래그로 이동 / 짧은 탭은 패링
+    // 상자 영역(아래 조작 스트립 포함) + v13.7.6 화면 맨 아래 빈 공간(버튼 제외) — 드래그로 이동 / 짧은 탭은 패링
     const inArena = p.x >= b.x - 16 && p.x <= b.x + b.w + 16 && p.y >= b.y - 12 && p.y <= 764;
-    if (inArena) {
+    const inBottom = p.y > 764 && p.y <= H + 20 && !hitUI(p.x, p.y);   // 패링 버튼·도망 버튼 등은 위에서 먼저 처리됨
+    if (inArena || inBottom) {
       if (g.dragPid == null) {
         g.dragPid = e.pointerId;
         s.drag = { sx: p.x, sy: p.y, hx: s.tx, hy: s.ty, moved: false, fired: false };
@@ -17457,7 +17470,9 @@ function v133GolemPointerDown(e, p) {
   }
   // 화염 · 빙결 · 뇌전 — 박스 드래그 이동 (탭 = 그 자리로 이동). 패링/타이밍 판정 없음.
   const inBoxArea = p.x >= b.x - 6 && p.x <= b.x + b.w + 6 && p.y >= b.y - 6 && p.y <= b.y + b.h + 6;
-  if (inBoxArea && g.dragPid == null) {
+  // v13.7.6 — 박스 아래 ~ 화면 맨 아래의 빈 공간(버튼 제외)에서 시작한 드래그도 상대 이동으로 허용
+  const inBottomArea = p.y > b.y + b.h + 6 && p.y <= H + 20 && !hitUI(p.x, p.y);
+  if ((inBoxArea || inBottomArea) && g.dragPid == null) {
     g.dragPid = e.pointerId;
     s.drag = { sx: p.x, sy: p.y, hx: s.tx, hy: s.ty, moved: false };
   }
@@ -76360,7 +76375,7 @@ const IN = {
   boxId: null, boxActive: false, boxX: 0, boxY: 0, boxLane: null,
   boxSX: 0, boxSY: 0, boxFlickT: 0,
   boxDragSX: 0, boxDragSY: 0, boxSoulX: 0, boxSoulY: 0, boxDX: 0, boxDY: 0,
-  boxMoved: false, boxTap: null,
+  boxMoved: false, boxTap: null, boxOutside: false,
   titlePress: null
 };
 G.hoverCard = 0;
@@ -76371,7 +76386,7 @@ function resetInput() {
   IN.laneDir = 0; IN.laneRepeat = 0;
   IN.padUpLatch = false; IN.padDownLatch = false;
   IN.boxLane = null; IN.boxFlickT = 0;
-  IN.boxActive = false; IN.boxId = null; IN.boxMoved = false; IN.boxTap = null;
+  IN.boxActive = false; IN.boxId = null; IN.boxMoved = false; IN.boxTap = null; IN.boxOutside = false;
   IN.zbId = null; IN.heldZ = false;
   IN.armDelay = 0.22;
 }
@@ -76597,6 +76612,11 @@ cvs.addEventListener('pointerdown', (e) => {
         IN.shootTap = true; IN.heldZ = true; IN.zbId = e.pointerId;
       }
       if (G.phase === 'enemy' && insideBox(p, 6)) { startBoxTouch(e.pointerId, p); return; }
+      // v13.7.6 — 화면 하단 빈 공간(박스 아래 ~ 화면 맨 아래, 클릭 가능한 버튼 제외)에서 시작한 드래그도 상대 이동으로 허용
+      if (G.phase === 'enemy' && G.soul.mode !== 'yellow' && !hitUI(p.x, p.y)
+          && p.y > G.box.y + G.box.h + 6 && p.y <= H + 20) {
+        startBoxTouch(e.pointerId, p, true); return;
+      }
       return;
     }
     const id = hitUI(p.x, p.y);
@@ -76714,8 +76734,9 @@ cvs.addEventListener('wheel', (e) => {
    · 보라 하트(거미줄): 가로는 드래그, 세로로 끌면 가까운 줄에 스냅
    · 파란 하트: 가로는 드래그, 위로 튕기면 점프 (중력은 그대로)
    · 톡 치면: 그 자리로 (보라는 그 줄로) — 예전과 같은 편한 동작 */
-function startBoxTouch(id, p) {
+function startBoxTouch(id, p, fromBottom) {
   IN.boxId = id; IN.boxActive = true; IN.boxMoved = false;
+  IN.boxOutside = !!fromBottom;   // v13.7.6 — 박스 밖(화면 하단 빈 공간)에서 시작한 드래그: 짧은 탭 이동 없음
   IN.boxX = p.x; IN.boxY = p.y;
   IN.boxSX = p.x; IN.boxSY = p.y;          // 튕김(플릭) 기준점
   IN.boxDragSX = p.x; IN.boxDragSY = p.y;  // 드래그 시작점
@@ -76780,7 +76801,7 @@ function endPointer(e) {
   if (e.pointerId === IN.padId) { IN.padId = null; IN.padActive = false; IN.padX = 0; IN.padY = 0; IN.padUpLatch = false; IN.padDownLatch = false; }
   if (e.pointerId === IN.boxId) {
     // 움직이지 않은 짧은 탭 — 짚은 자리로 이동 (보라 하트는 그 줄로)
-    if (IN.boxActive && !IN.boxMoved && G.scene === 'battle' && G.phase === 'enemy') {
+    if (IN.boxActive && !IN.boxMoved && G.scene === 'battle' && G.phase === 'enemy' && !IN.boxOutside) {
       const s = G.soul;
       if (s.mode === 'purple') {
         const n = nearestLane(IN.boxY);
@@ -76795,7 +76816,7 @@ function endPointer(e) {
       G.soul.vx = 0;
       if (G.soul.mode !== 'blue') G.soul.vy = 0;
     }
-    IN.boxId = null; IN.boxActive = false; IN.boxMoved = false; IN.boxLane = null;
+    IN.boxId = null; IN.boxActive = false; IN.boxMoved = false; IN.boxLane = null; IN.boxOutside = false;
   }
   if (e.pointerId === IN.zbId) { IN.zbId = null; IN.heldZ = false; }
   if (e.pointerType !== 'mouse') IN.heldZ = false;
@@ -76804,7 +76825,7 @@ window.addEventListener('pointerup', endPointer);
 window.addEventListener('pointercancel', endPointer);
 window.addEventListener('blur', () => {
   IN.padActive = false; IN.padX = 0; IN.padY = 0; IN.heldZ = false; IN.keys = {};
-  IN.boxActive = false; IN.boxId = null; IN.boxMoved = false; IN.boxTap = null;
+  IN.boxActive = false; IN.boxId = null; IN.boxMoved = false; IN.boxTap = null; IN.boxOutside = false;
 });
 
 /* ---------------------------------------------- 검증용 자동 회피(디버그 전용) */
