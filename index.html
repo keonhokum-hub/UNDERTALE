@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v13.7.4 · 2026-12-26';
+const BUILD_TAG = 'v13.7.5 · 2026-12-26';
 
 /* ------------------------------------------------------------------
    v13.7 — 난이도 3단: normal(일반) / hardcore(하드코어) / master(마스터)
@@ -75841,6 +75841,10 @@ function v133DrawGolemShots(g, t, colA, colB) {
    ② 패링 입력(버튼·화면 탭·Space/Z)마다 좌→우/우→좌 번갈아 스윙 + 제자리 검기 궤적
    ③ 패링 성공(GOOD/PERFECT) 시 강화 이펙트 — 크로스 슬래시 히트플래시 · 마이크로 셰이크 ·
       삼중 충격파 링 · 12방향 성좌 레이 · 별빛 파편 버스트
+   v13.7.5 — 검 휘두르기 270도 확대 (연출만):
+      · 스윙 호를 대기 자세에서 시작해 시계/반시계로 270도(1.5π) 크게 쓸고, 남은 90도 빈틈으로 복귀
+      · 스윙 중 팔 뻗음(손을 하트 중심에서 16px 바깥으로) + 검 확대(최대 ×1.45)
+      · 초승달 검기 궤적도 같은 270도 큰 호(중심 반지름 38)를 따라가고 양끝이 날카롭게 테이퍼링
    · 구현 방식: 기존 함수를 '래퍼(재할당)'로 감싸 원본 로직은 1바이트도 건드리지 않는다.
        - v133GolemStarParry  : 원본 호출 전후의 stats 만 읽어 '성공/퍼펙트' 여부만 관찰
        - v133UpdateGolemStar : 원본 호출 뒤 연출 타이머만 실시간(rdt)으로 전진
@@ -75857,6 +75861,15 @@ const V1374_SW = {
   TRAIL_DUR: 0.27,        // 제자리 검기 궤적 페이드아웃
   HIT_DUR: 0.56,          // 패링 성공 이펙트
   HIT_HOLD: 0.05          // 히트스톱(연출 전용 정지 프레임)
+};
+
+/* v13.7.5 — 270도 큰 스윙 (연출 전용 수치, 판정·타이밍 무관) */
+const V1375_SW = {
+  ARC: 1.5 * Math.PI,     // 스윙 호 = 270도
+  R_HAND: 16,             // 스윙 중 손(검 축)을 하트 중심에서 바깥으로 밀어내는 '팔 뻗음' 거리
+  SC_MAX: 1.45,           // 스윙 중 검 확대 배율
+  R_MID: 38,              // 초승달 검기 궤적 중심 반지름 (v13.7.4 = 23)
+  N_SEG: 32               // 270도 호 분할 수
 };
 
 function v1374StarFxInit(s) {
@@ -75888,10 +75901,10 @@ function v1374StarSwordSwing(g, success, perfect) {
   const s = g.s; v1374StarFxInit(s);
   const dir = s.swDirNext || 1;
   s.swDirNext = dir > 0 ? -1 : 1;
-  const ax = s.px + 7, ay = s.py + 6;   // 손 위치(하트 오른쪽 아래 가장자리)
+  const cx0 = s.px, cy0 = s.py;   // 회전 중심 = 하트 중심 (270도 큰 호)
 
-  s.swSwing = { t: 0, dur: V1374_SW.SWING_DUR, dir: dir, ax: ax, ay: ay, perfect: !!perfect, success: !!success };
-  s.swTrails.push({ t: 0, dur: V1374_SW.TRAIL_DUR, dir: dir, ax: ax, ay: ay, perfect: !!perfect });
+  s.swSwing = { t: 0, dur: V1374_SW.SWING_DUR, dir: dir, hx: cx0, hy: cy0, perfect: !!perfect, success: !!success };
+  s.swTrails.push({ t: 0, dur: V1374_SW.TRAIL_DUR, dir: dir, hx: cx0, hy: cy0, perfect: !!perfect });
   if (s.swTrails.length > 5) s.swTrails.shift();
 
   if (!success) return;
@@ -75953,51 +75966,53 @@ v133DrawGolemStarArena = function (t) {
   v1374DrawStarSwordFx(g, t);
 };
 
-/* ---------------------------------------------------------- 스윙 각도 계산 */
-function v1374SwingAngle(sw, time) {
+/* ---------------------------------------------------------- 스윙 각도 계산 (270도 큰 호) */
+function v1374SwingArc(dir) {
   const idle = V1374_SW.IDLE_ANG;
-  const a0 = idle - 1.30, a1 = idle + 1.18;
-  const A = sw.dir > 0 ? a0 : a1;   // dir=+1: 왼쪽 위 → 오른쪽 (시계방향)
-  const B = sw.dir > 0 ? a1 : a0;
+  // dir=+1: 대기 자세에서 시계방향(왼→오)으로 270도, dir=-1: 반시계방향(오→왼)으로 270도
+  return dir > 0 ? { A: idle, B: idle + V1375_SW.ARC } : { A: idle, B: idle - V1375_SW.ARC };
+}
+function v1374SwingAngle(sw, time) {
+  const arc = v1374SwingArc(sw.dir);
   const q = clamp(time / sw.dur, 0, 1);
   if (q < 0.66) {
-    const k = q / 0.66, e = 1 - Math.pow(1 - k, 3);   // 빠르게 휘두름
-    return lerp(A, B, e);
+    const k = q / 0.66, e = 1 - Math.pow(1 - k, 3);   // 빠르게 270도 쓸고 지나감
+    return lerp(arc.A, arc.B, e);
   }
   const k2 = (q - 0.66) / 0.34, e2 = k2 * k2 * (3 - 2 * k2);
-  return lerp(B, idle + sw.dir * 0.08, e2);           // 자연스럽게 대기 자세로 복귀
+  return lerp(arc.B, V1374_SW.IDLE_ANG, e2);          // 남은 90도 빈틈으로 대기 자세 복귀
 }
 
 /* ---------------------------------------------------------- 초승달 검기 궤적 (제자리, 날아가지 않음) */
-function v1374CrescentPath(ax, ay, A, B, Rmid, maxW, uMax) {
-  const N = 18;
+/* 양끝은 뾰족하게(테이퍼링), 바깥날은 볼록·안쪽은 오목한 초승달 단면 */
+function v1374CrescentPath(cx, cy, A, B, Rmid, maxW, uMax, outK) {
+  const N = V1375_SW.N_SEG;
   const uEnd = clamp(uMax == null ? 1 : uMax, 0, 1);
   if (uEnd <= 0.01) return false;
+  const oK = outK == null ? 0.5 : outK;
+  const wAt = function (u) {
+    return Math.pow(Math.max(0, Math.sin(Math.PI * clamp(u / uEnd, 0, 1))), 1.05) * maxW;
+  };
   ctx.beginPath();
   for (let i = 0; i <= N; i++) {
     const u = uEnd * i / N;
     const a = lerp(A, B, u);
-    const w = Math.sin(Math.PI * clamp(u, 0, 1)) ;
-    const ww = Math.pow(Math.max(0, w), 0.55) * maxW;
-    const r = Rmid + ww * 0.5;
-    const x = ax + Math.cos(a) * r, y = ay + Math.sin(a) * r;
+    const r = Rmid + wAt(u) * oK;
+    const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
     if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   }
   for (let i = N; i >= 0; i--) {
     const u = uEnd * i / N;
     const a = lerp(A, B, u);
-    const w = Math.sin(Math.PI * clamp(u, 0, 1));
-    const ww = Math.pow(Math.max(0, w), 0.55) * maxW;
-    const r = Rmid - ww * 0.5;
-    ctx.lineTo(ax + Math.cos(a) * r, ay + Math.sin(a) * r);
+    const r = Rmid - wAt(u) * (1 - oK);
+    ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
   }
   ctx.closePath();
   return true;
 }
 function v1374DrawSlashTrail(tr) {
-  const idle = V1374_SW.IDLE_ANG;
-  const a0 = idle - 1.30, a1 = idle + 1.18;
-  const A = tr.dir > 0 ? a0 : a1, B = tr.dir > 0 ? a1 : a0;
+  const arc = v1374SwingArc(tr.dir);
+  const A = arc.A, B = arc.B, cx = tr.hx, cy = tr.hy;
   // 스윙이 진행되는 동안 궤적이 앞으로 자라고, 스윙이 끝나면 제자리에 머문 채 사라진다
   const swT = Math.min(tr.t, V1374_SW.SWING_DUR);
   const q = clamp(swT / V1374_SW.SWING_DUR, 0, 1);
@@ -76010,41 +76025,41 @@ function v1374DrawSlashTrail(tr) {
   alpha = Math.pow(alpha, 1.25);
   if (alpha <= 0.01 || uMax <= 0.01) return;
 
+  const RM = V1375_SW.R_MID;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   // 1) 연보라/황금 외곽 후광
-  if (v1374CrescentPath(tr.ax, tr.ay, A, B, 23, 17, uMax)) {
+  if (v1374CrescentPath(cx, cy, A, B, RM, 34, uMax, 0.52)) {
     ctx.fillStyle = (tr.perfect ? 'rgba(186,158,255,' : 'rgba(255,214,110,') + (0.30 * alpha).toFixed(3) + ')';
     ctx.fill();
   }
   // 2) 황금 몸통
-  if (v1374CrescentPath(tr.ax, tr.ay, A, B, 23, 11.5, uMax)) {
+  if (v1374CrescentPath(cx, cy, A, B, RM + 0.5, 24, uMax, 0.54)) {
     ctx.fillStyle = 'rgba(255,224,130,' + (0.62 * alpha).toFixed(3) + ')';
     ctx.fill();
   }
-  // 3) 백색 코어
-  if (v1374CrescentPath(tr.ax, tr.ay, A, B, 23.5, 5.2, uMax)) {
+  // 3) 백색 코어 (날 바깥쪽을 따라 더 밝게)
+  if (v1374CrescentPath(cx, cy, A, B, RM + 3.5, 11, uMax, 0.58)) {
     ctx.fillStyle = 'rgba(255,253,240,' + (0.95 * alpha).toFixed(3) + ')';
     ctx.fill();
   }
   // 4) 궤적 위 별가루
-  const aEnd = lerp(A, B, uMax);
-  for (let i = 0; i < 6; i++) {
-    const u = ((i * 0.173 + tr.t * 1.4) % 1) * uMax;
+  const nS = 11;
+  for (let i = 0; i < nS; i++) {
+    const u = ((i / nS + tr.t * 0.9) % 1) * uMax;
     const a = lerp(A, B, u);
-    const r = 23 + Math.sin(i * 2.3) * 4;
-    const px = tr.ax + Math.cos(a) * r, py = tr.ay + Math.sin(a) * r;
+    const r = RM + Math.sin(i * 2.3) * 9;
+    const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
     const tw = 0.5 + 0.5 * Math.sin(tr.t * 40 + i * 1.9);
     ctx.fillStyle = (i % 2 && tr.perfect ? 'rgba(200,180,255,' : 'rgba(255,246,200,') + ((0.35 + 0.55 * tw) * alpha).toFixed(3) + ')';
-    ctx.beginPath(); ctx.arc(px, py, 1.4 + 1.2 * tw, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(px, py, 1.5 + 1.4 * tw, 0, TAU); ctx.fill();
   }
   // 5) PERFECT 스윙은 보라 테두리 한 겹 더
-  if (tr.perfect && v1374CrescentPath(tr.ax, tr.ay, A, B, 23, 21, uMax)) {
+  if (tr.perfect && v1374CrescentPath(cx, cy, A, B, RM, 39, uMax, 0.5)) {
     ctx.strokeStyle = 'rgba(170,140,255,' + (0.55 * alpha).toFixed(3) + ')';
-    ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.lineWidth = 2.0; ctx.stroke();
   }
   ctx.restore();
-  void aEnd;
 }
 
 /* ---------------------------------------------------------- 별빛 검 (대기 + 스윙) */
@@ -76288,8 +76303,12 @@ function v1374DrawParryHit(h) {
 function v1374DrawStarSwordFx(g, t) {
   const s = g.s; v1374StarFxInit(s);
 
-  /* 1) 제자리 검기 궤적 (하트·별 뒤, 검 아래) */
-  for (const tr of s.swTrails) v1374DrawSlashTrail(tr);
+  /* 1) 제자리 검기 궤적 (하트·별 뒤, 검 아래) — 아레나 밖(HP바·도움말·패링 버튼)을 덮지 않게 클립 */
+  if (s.swTrails.length) {
+    ctx.save(); v1373gClipBox(g.box);
+    for (const tr of s.swTrails) v1374DrawSlashTrail(tr);
+    ctx.restore();
+  }
 
   /* 2) 별빛 검 (대기 호흡 + 스윙) */
   {
@@ -76297,18 +76316,29 @@ function v1374DrawStarSwordFx(g, t) {
     let ang, bx = 0, by = 0, sc = 1, glow = 0, ax = s.px + 7, ay = s.py + 6;
     if (sw) {
       ang = v1374SwingAngle(sw, sw.t);
-      ax = sw.ax; ay = sw.ay;
       const q = clamp(sw.t / sw.dur, 0, 1);
       glow = Math.pow(Math.sin(Math.PI * Math.min(1, q / 0.85)), 0.7);
-      sc = 1 + 0.06 * glow;
+      // v13.7.5 팔 뻗음: 스윙 중 손(검 축)을 하트 중심에서 바깥으로 밀어내고, 복귀 때 원래 손자리로
+      let ext;
+      if (q < 0.66) { const k = clamp(q / 0.16, 0, 1); ext = k * k * (3 - 2 * k); }
+      else { const k = clamp((q - 0.66) / 0.34, 0, 1); ext = 1 - k * k * (3 - 2 * k); }
+      const hc = (sw.hx != null) ? sw.hx : s.px, hd = (sw.hy != null) ? sw.hy : s.py;
+      const reach = V1375_SW.R_HAND * ext;
+      ax = lerp(hc + 7, hc + Math.cos(ang) * reach, ext);
+      ay = lerp(hd + 6, hd + Math.sin(ang) * reach, ext);
+      sc = 1 + (V1375_SW.SC_MAX - 1) * glow;
+      /* 커진 스윙 검도 아레나 밖으로 넘치지 않게 같은 클립 안에서 */
+      ctx.save(); v1373gClipBox(g.box);
+      v1374DrawStarSword(ax, ay + by, ang, t, sc, glow);
+      ctx.restore();
     } else {
       ang = V1374_SW.IDLE_ANG + Math.sin(t * 1.9) * 0.045;
       by = Math.sin(t * 2.3) * 1.3;
       sc = 1 + Math.sin(t * 2.0) * 0.022;
       glow = 0.12 + 0.10 * Math.sin(t * 2.6);
+      /* 무적 깜빡임 중에도 검은 항상 보이게 (하트는 drawHeart 가 깜빡임) */
+      v1374DrawStarSword(ax, ay + by, ang, t, sc, glow);
     }
-    /* 무적 깜빡임 중에도 검은 항상 보이게 (하트는 drawHeart 가 깜빡임) */
-    v1374DrawStarSword(ax, ay + by, ang, t, sc, glow);
   }
 
   /* 3) 패링 성공 강화 이펙트 (맨 위) */
