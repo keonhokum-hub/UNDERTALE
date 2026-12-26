@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v13.7.3 · 2026-12-26';
+const BUILD_TAG = 'v13.7.4 · 2026-12-26';
 
 /* ------------------------------------------------------------------
    v13.7 — 난이도 3단: normal(일반) / hardcore(하드코어) / master(마스터)
@@ -81,18 +81,17 @@ function gapMul() { return isNormal() ? 1.35 : 1; }
    · 받는 피해(플레이어 피격): 하드코어 ×2.20 (v13.7.1 상향 · 체감 일반의 약 3.5배 · 즉사 뇌절 방지)
    · 패턴: 하드코어 패턴 그대로 + 패턴 시계 ×1.30 (v13.7.1 상향 · 탄속·박자·밀도 강화, SAFE-PATH 유지)
    · 마스터 전용 추가 공격: 모든 보스 턴에 「마스터 여진 탄막」 (크림슨×골드 견제탄 · 0.45초 예고선 · HP 50% 이하에서 더 자주·더 넓게)
-   · 클리어 보상: 오브 가루 ×1.75 · 경험치 ×1.25 · 레어↑ 제작권 +1
-       + 첫 마스터 클리어: 오브 가루 +150 · 에픽↑ 제작권 +1 · MASTER CLEAR 배지
-   · 골렘 4종: HP 하드와 동일 · 피격 ×2.10 · 패턴 시계 ×1.30 · 보상 ×1.75
+   · 클리어 보상(골렘 제외 24보스): 별가루 ×1.75 · 경험치 ×1.25 · 매 클리어 에픽↑ 제작권 +1 (v13.7.4)
+       + 첫 마스터 클리어(보스별 1회): 별가루 +150 · MASTER CLEAR 배지
+   · 골렘 4종: HP 하드와 동일 · 피격 ×2.10 · 패턴 시계 ×1.30 · 보상 ×1.75 · 에픽↑ 제작권 없음
    ------------------------------------------------------------------ */
 const V137_MASTER = {
   DMG_MUL: 2.20,
   CLOCK: 1.30,
   DUST_MUL: 1.75,
   XP_MUL: 1.25,
-  TICKET_EACH: 1,
+  EPIC_EACH: 1,
   FIRST_DUST: 150,
-  FIRST_EPIC: 1,
   GOLEM_DMG_MUL: 2.10,
   GOLEM_MUL: 1.75
 };
@@ -18809,11 +18808,13 @@ const V136_DEBUG = {
        + 마스터 전용 추가 공격 「마스터 여진 탄막」 (12t-v1371-master-aftershock.js) — 모든 보스 턴에 크림슨×골드 견제탄
        → 탄 속도 · 박자 · 초당 밀도가 함께 올라가고, 하드코어에는 없는 불가능한
          겹침은 만들지 않는다 (SAFE-PATH 보장 · ※ 뇌절 금지 ※)
-   · 클리어 보상(보스):
-       - 매 마스터 클리어: 오브 가루 × 1.75 · 경험치 × 1.25 · 레어↑ 제작권 + 1
-       - 첫 마스터 클리어(보스별 1회): 오브 가루 + 150 · 에픽↑ 제작권 + 1
-         · 'MASTER CLEAR' 배지 저장 (profile.masterClears[보스 id]) · 타이틀 카드/승리 화면 표시
+   · 클리어 보상(골렘 제외 24보스 · v13.7.4):
+       - 매 마스터 클리어: 별가루 × 1.75 · 경험치 × 1.25 · 에픽↑ 제작권 + 1
+       - 첫 마스터 클리어(보스별 1회): 별가루 + 150 · 'MASTER CLEAR' 배지 저장
+         (profile.masterClears[보스 id]) · 타이틀 카드/승리 화면 표시
+       · 에픽↑ 제작권은 첫 클리어에도 1장만(매 클리어 +1 에 포함 · 중복 지급 없음)
    · 골렘 4종: 체력 하드코어와 동일 · 피격 × 2.10 · 패턴 시계 × 1.30 · 보상 × 1.75 (v13.7.1 상향)
+       - 마스터 모드라도 제작권(에픽↑ 포함) 미지급 — 골렘 보상은 별가루/파편만
    ===================================================================== */
 
 function v137MasterClears() {
@@ -18832,14 +18833,15 @@ function v137DiffLabel(hard, master) { return master ? '마스터' : (hard ? '�
 function v137MasterWin() {
   if (!isMaster() || !G || !G.bossId) return null;
   const id = G.bossId;
+  /* v13.7.4 — 골렘 4종은 마스터 클리어 보상(에픽↑ 제작권) 대상에서 제외 */
+  if (typeof V133_GOLEM_ORDER !== 'undefined' && V133_GOLEM_ORDER.indexOf(id) >= 0) return null;
   const m = v137MasterClears();
   const prev = Math.max(0, Math.floor(Number(m[id]) || 0));
   const first = prev === 0;
   m[id] = prev + 1;
-  const rare = Math.max(0, V137_MASTER.TICKET_EACH | 0);
-  const epic = first ? Math.max(0, V137_MASTER.FIRST_EPIC | 0) : 0;
+  /* v13.7.4 — 매 마스터 클리어마다 에픽↑ 제작권 +1 (첫 클리어에도 1장만 · 중복 없음) */
+  const epic = Math.max(0, V137_MASTER.EPIC_EACH | 0);
   const dustBonus = first ? Math.max(0, V137_MASTER.FIRST_DUST | 0) : 0;
-  if (rare > 0 && typeof orbGrantTicket === 'function') orbGrantTicket('rarePlus', rare);
   if (epic > 0 && typeof orbGrantTicket === 'function') orbGrantTicket('epicPlus', epic);
   if (dustBonus > 0 && typeof orbStore !== 'undefined') {
     orbStore.dust = (orbStore.dust || 0) + dustBonus;
@@ -18851,9 +18853,8 @@ function v137MasterWin() {
   profSave();
   const res = {
     cleared: true, first: first, count: m[id], dustBonus: dustBonus,
-    tickets: [{ type: 'rarePlus', name: '레어↑ 제작권', n: rare }]
+    tickets: [{ type: 'epicPlus', name: '에픽↑ 제작권', n: epic }]
   };
-  if (epic > 0) res.tickets.push({ type: 'epicPlus', name: '에픽↑ 제작권', n: epic });
   if (first) res.badge = 'MASTER CLEAR';
   G.masterResult = res;
   return res;
@@ -74444,7 +74445,7 @@ function drawV137MasterToast() {
   v137Star4Glow(bx + 22, by + bh / 2, 8.6, G.t * 1.2);
   txt('MASTER MODE — 마스터 모드', bx + 40, by + 5, 9.4, '#ffe9b0', { kfont: true, shadow: true });
   txt('전용 추가 탄막 · 패턴 ×' + V137_MASTER.CLOCK.toFixed(2) + ' · 피격 ×' + V137_MASTER.DMG_MUL.toFixed(2) + ' · 별가루 ×' + V137_MASTER.DUST_MUL.toFixed(2), bx + 40, by + 19, 8.0, '#ffd6a8', { kfont: true });
-  txt('보스 HP 동일 · 경험치 ×' + V137_MASTER.XP_MUL.toFixed(2) + ' · 레어↑ +' + V137_MASTER.TICKET_EACH + ' · 첫 클리어 별가루 +' + V137_MASTER.FIRST_DUST + '/에픽↑ +' + V137_MASTER.FIRST_EPIC, bx + 40, by + 33, 7.2, 'rgba(255,232,206,0.86)', { kfont: true });
+  txt('보스 HP 동일 · 경험치 ×' + V137_MASTER.XP_MUL.toFixed(2) + ' · 매 클리어 에픽↑ +' + V137_MASTER.EPIC_EACH + ' · 첫 클리어 별가루 +' + V137_MASTER.FIRST_DUST, bx + 40, by + 33, 7.2, 'rgba(255,232,206,0.86)', { kfont: true });
   ctx.restore();
 }
 
@@ -74484,9 +74485,9 @@ function v137DrawWinMaster(cx) {
     ctx.strokeStyle = 'rgba(255,209,102,0.88)'; ctx.lineWidth = 1.5; ctx.stroke();
     v137Star4Glow(px + 15, py + 12, 5.4, G.t * 0.7);
     txt('MASTER 보너스', px + 26, py + 6.5, 8.4, '#ffd166', { kfont: true });
-    txt('별가루 ×' + V137_MASTER.DUST_MUL + ' · 경험치 ×' + V137_MASTER.XP_MUL + ' · 레어↑ 제작권 +' + V137_MASTER.TICKET_EACH, px + 12, py + 20, 8.0, '#fff1cf', { kfont: true });
+    txt('별가루 ×' + V137_MASTER.DUST_MUL + ' · 경험치 ×' + V137_MASTER.XP_MUL + ' · 에픽↑ 제작권 +' + V137_MASTER.EPIC_EACH, px + 12, py + 20, 8.0, '#fff1cf', { kfont: true });
     if (M.first) {
-      txt('첫 마스터 클리어! 별가루 +' + M.dustBonus + ' · 에픽↑ 제작권 +' + V137_MASTER.FIRST_EPIC, px + 12, py + 35, 8.0, '#ffe9a8', { kfont: true });
+      txt('첫 마스터 클리어 보너스! 별가루 +' + M.dustBonus + ' (1회)', px + 12, py + 35, 8.0, '#ffe9a8', { kfont: true });
       txt('MASTER CLEAR 배지 획득! — 타이틀 보스 카드에 표시됩니다', px + 12, py + 51, 7.2, 'rgba(255,246,220,0.86)', { kfont: true });
     } else {
       txt('누적 마스터 클리어 ×' + M.count + ' · MASTER CLEAR 배지 보유', px + 12, py + 35, 8.0, 'rgba(255,246,220,0.85)', { kfont: true });
@@ -75832,6 +75833,486 @@ function v133DrawGolemShots(g, t, colA, colB) {
       if (k <= 1) v1373GolemBigBurst(g, sh, k);
     }
   }
+}
+
+/* =====================================================================
+   v13.7.4 — 별의 골렘 전용 '순수 연출' (판정·타이밍·수치·이동·SAFE-PATH 무변경)
+   ① 하트가 작은 별빛/황금 검을 들고 있음 (별의 골렘 전투에서만)
+   ② 패링 입력(버튼·화면 탭·Space/Z)마다 좌→우/우→좌 번갈아 스윙 + 제자리 검기 궤적
+   ③ 패링 성공(GOOD/PERFECT) 시 강화 이펙트 — 크로스 슬래시 히트플래시 · 마이크로 셰이크 ·
+      삼중 충격파 링 · 12방향 성좌 레이 · 별빛 파편 버스트
+   · 구현 방식: 기존 함수를 '래퍼(재할당)'로 감싸 원본 로직은 1바이트도 건드리지 않는다.
+       - v133GolemStarParry  : 원본 호출 전후의 stats 만 읽어 '성공/퍼펙트' 여부만 관찰
+       - v133UpdateGolemStar : 원본 호출 뒤 연출 타이머만 실시간(rdt)으로 전진
+       - v133DrawGolemStarArena : 원본 드로우 뒤 연출 오버레이만 추가로 그림
+   ===================================================================== */
+
+var __v1374StarParryRaw = v133GolemStarParry;
+var __v1374StarUpdateRaw = v133UpdateGolemStar;
+var __v1374StarArenaRaw = v133DrawGolemStarArena;
+
+const V1374_SW = {
+  IDLE_ANG: -0.95,        // 대기 자세 (오른쪽 위로 살짝 기울인 검)
+  SWING_DUR: 0.22,        // 스윙 애니메이션 길이
+  TRAIL_DUR: 0.27,        // 제자리 검기 궤적 페이드아웃
+  HIT_DUR: 0.56,          // 패링 성공 이펙트
+  HIT_HOLD: 0.05          // 히트스톱(연출 전용 정지 프레임)
+};
+
+function v1374StarFxInit(s) {
+  if (!s) return;
+  if (!s.swTrails) s.swTrails = [];
+  if (!s.swHits) s.swHits = [];
+  if (s.swSwing === undefined) s.swSwing = null;
+  if (s.swDirNext === undefined) s.swDirNext = 1;
+}
+
+/* ---------------------------------------------------------- 래퍼: 패링 입력 관찰(판정 무변경) */
+v133GolemStarParry = function () {
+  const g = G.golem, s = g && g.s;
+  const wasPlay = !!(g && g.id === 'gstar' && s && g.phase === 'play');
+  const prevWhiff = wasPlay ? (s.whiffT || 0) : 0;
+  const prevP = wasPlay ? ((g.stats && g.stats.parries) || 0) : 0;
+  const prevPf = wasPlay ? ((g.stats && g.stats.perfects) || 0) : 0;
+
+  __v1374StarParryRaw();   // ← 원본 판정 (그대로)
+
+  if (!wasPlay) return;
+  if (prevWhiff > 0) return;   // 헛탕 경직 중 무시된 입력 → 스윙도 없음
+  const success = ((g.stats.parries) || 0) > prevP;
+  const perfect = success && (((g.stats.perfects) || 0) > prevPf);
+  v1374StarSwordSwing(g, success, perfect);
+};
+
+function v1374StarSwordSwing(g, success, perfect) {
+  const s = g.s; v1374StarFxInit(s);
+  const dir = s.swDirNext || 1;
+  s.swDirNext = dir > 0 ? -1 : 1;
+  const ax = s.px + 7, ay = s.py + 6;   // 손 위치(하트 오른쪽 아래 가장자리)
+
+  s.swSwing = { t: 0, dur: V1374_SW.SWING_DUR, dir: dir, ax: ax, ay: ay, perfect: !!perfect, success: !!success };
+  s.swTrails.push({ t: 0, dur: V1374_SW.TRAIL_DUR, dir: dir, ax: ax, ay: ay, perfect: !!perfect });
+  if (s.swTrails.length > 5) s.swTrails.shift();
+
+  if (!success) return;
+
+  /* 성공(GOOD / PERFECT) — 접점은 원본이 기록한 별빛 버스트의 마지막 좌표 그대로 사용 */
+  const bu = (s.bursts && s.bursts.length) ? s.bursts[s.bursts.length - 1] : null;
+  const hx = bu ? bu.x : s.px, hy = bu ? bu.y : s.py;
+
+  const parts = [];
+  const n = perfect ? 24 : 14;
+  const base = dir > 0 ? -0.42 : Math.PI + 0.42;      // 스윙 방향을 따라 튀는 별가루
+  const pal = perfect
+    ? ['#ffffff', '#fff6c0', '#ffe27a', '#cdb8ff', '#b8e8ff']
+    : ['#ffffff', '#fff6c0', '#ffe27a', '#ffe9a8'];
+  for (let i = 0; i < n; i++) {
+    const a = base + rnd(-1.15, 1.15);
+    parts.push({
+      a: a,
+      v: rnd(105, 265) * (perfect ? 1.22 : 1.0),
+      life: rnd(0.30, 0.54),
+      size: rnd(2.0, 3.6) * (perfect ? 1.14 : 1.0),
+      rot: rnd(0, TAU),
+      spin: rnd(-9, 9),
+      col: pal[i % pal.length]
+    });
+  }
+  s.swHits.push({ x: hx, y: hy, t: 0, dur: V1374_SW.HIT_DUR, perfect: !!perfect, dir: dir,
+    spin0: rnd(0, TAU), parts: parts });
+  if (s.swHits.length > 4) s.swHits.shift();
+
+  /* 마이크로 셰이크 + 짧은 히트플래시 (그리기 전용 상태값) */
+  g.shake = Math.max(g.shake, perfect ? 4.6 : 2.7);
+  if (perfect) {
+    g.flash = Math.max(g.flash, 0.34); g.flashCol = '#fff6c8';
+  } else {
+    g.flash = Math.max(g.flash, 0.17); g.flashCol = '#fff2c0';
+  }
+}
+
+/* ---------------------------------------------------------- 래퍼: 연출 타이머만 전진 (실시간 rdt) */
+v133UpdateGolemStar = function (dt, rdt) {
+  __v1374StarUpdateRaw(dt, rdt);
+  const g = G.golem;
+  if (!g || g.id !== 'gstar' || !g.s) return;
+  const s = g.s; v1374StarFxInit(s);
+  const r = (rdt == null) ? dt : rdt;
+  if (s.swSwing) { s.swSwing.t += r; if (s.swSwing.t >= s.swSwing.dur) s.swSwing = null; }
+  for (const tr of s.swTrails) tr.t += r;
+  s.swTrails = s.swTrails.filter(tr => tr.t < tr.dur);
+  for (const h of s.swHits) h.t += r;
+  s.swHits = s.swHits.filter(h => h.t < h.dur);
+};
+
+/* ---------------------------------------------------------- 래퍼: 원본 아레나 뒤에 오버레이 */
+v133DrawGolemStarArena = function (t) {
+  __v1374StarArenaRaw(t);
+  const g = G.golem;
+  if (!g || g.id !== 'gstar' || !g.s) return;
+  v1374DrawStarSwordFx(g, t);
+};
+
+/* ---------------------------------------------------------- 스윙 각도 계산 */
+function v1374SwingAngle(sw, time) {
+  const idle = V1374_SW.IDLE_ANG;
+  const a0 = idle - 1.30, a1 = idle + 1.18;
+  const A = sw.dir > 0 ? a0 : a1;   // dir=+1: 왼쪽 위 → 오른쪽 (시계방향)
+  const B = sw.dir > 0 ? a1 : a0;
+  const q = clamp(time / sw.dur, 0, 1);
+  if (q < 0.66) {
+    const k = q / 0.66, e = 1 - Math.pow(1 - k, 3);   // 빠르게 휘두름
+    return lerp(A, B, e);
+  }
+  const k2 = (q - 0.66) / 0.34, e2 = k2 * k2 * (3 - 2 * k2);
+  return lerp(B, idle + sw.dir * 0.08, e2);           // 자연스럽게 대기 자세로 복귀
+}
+
+/* ---------------------------------------------------------- 초승달 검기 궤적 (제자리, 날아가지 않음) */
+function v1374CrescentPath(ax, ay, A, B, Rmid, maxW, uMax) {
+  const N = 18;
+  const uEnd = clamp(uMax == null ? 1 : uMax, 0, 1);
+  if (uEnd <= 0.01) return false;
+  ctx.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const u = uEnd * i / N;
+    const a = lerp(A, B, u);
+    const w = Math.sin(Math.PI * clamp(u, 0, 1)) ;
+    const ww = Math.pow(Math.max(0, w), 0.55) * maxW;
+    const r = Rmid + ww * 0.5;
+    const x = ax + Math.cos(a) * r, y = ay + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  for (let i = N; i >= 0; i--) {
+    const u = uEnd * i / N;
+    const a = lerp(A, B, u);
+    const w = Math.sin(Math.PI * clamp(u, 0, 1));
+    const ww = Math.pow(Math.max(0, w), 0.55) * maxW;
+    const r = Rmid - ww * 0.5;
+    ctx.lineTo(ax + Math.cos(a) * r, ay + Math.sin(a) * r);
+  }
+  ctx.closePath();
+  return true;
+}
+function v1374DrawSlashTrail(tr) {
+  const idle = V1374_SW.IDLE_ANG;
+  const a0 = idle - 1.30, a1 = idle + 1.18;
+  const A = tr.dir > 0 ? a0 : a1, B = tr.dir > 0 ? a1 : a0;
+  // 스윙이 진행되는 동안 궤적이 앞으로 자라고, 스윙이 끝나면 제자리에 머문 채 사라진다
+  const swT = Math.min(tr.t, V1374_SW.SWING_DUR);
+  const q = clamp(swT / V1374_SW.SWING_DUR, 0, 1);
+  let uMax;
+  if (q < 0.66) { const k = q / 0.66; uMax = 1 - Math.pow(1 - k, 3); }
+  else { uMax = 1; }
+  let alpha;
+  if (tr.t < 0.135) alpha = 1;
+  else alpha = clamp(1 - (tr.t - 0.135) / (tr.dur - 0.135), 0, 1);
+  alpha = Math.pow(alpha, 1.25);
+  if (alpha <= 0.01 || uMax <= 0.01) return;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  // 1) 연보라/황금 외곽 후광
+  if (v1374CrescentPath(tr.ax, tr.ay, A, B, 23, 17, uMax)) {
+    ctx.fillStyle = (tr.perfect ? 'rgba(186,158,255,' : 'rgba(255,214,110,') + (0.30 * alpha).toFixed(3) + ')';
+    ctx.fill();
+  }
+  // 2) 황금 몸통
+  if (v1374CrescentPath(tr.ax, tr.ay, A, B, 23, 11.5, uMax)) {
+    ctx.fillStyle = 'rgba(255,224,130,' + (0.62 * alpha).toFixed(3) + ')';
+    ctx.fill();
+  }
+  // 3) 백색 코어
+  if (v1374CrescentPath(tr.ax, tr.ay, A, B, 23.5, 5.2, uMax)) {
+    ctx.fillStyle = 'rgba(255,253,240,' + (0.95 * alpha).toFixed(3) + ')';
+    ctx.fill();
+  }
+  // 4) 궤적 위 별가루
+  const aEnd = lerp(A, B, uMax);
+  for (let i = 0; i < 6; i++) {
+    const u = ((i * 0.173 + tr.t * 1.4) % 1) * uMax;
+    const a = lerp(A, B, u);
+    const r = 23 + Math.sin(i * 2.3) * 4;
+    const px = tr.ax + Math.cos(a) * r, py = tr.ay + Math.sin(a) * r;
+    const tw = 0.5 + 0.5 * Math.sin(tr.t * 40 + i * 1.9);
+    ctx.fillStyle = (i % 2 && tr.perfect ? 'rgba(200,180,255,' : 'rgba(255,246,200,') + ((0.35 + 0.55 * tw) * alpha).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(px, py, 1.4 + 1.2 * tw, 0, TAU); ctx.fill();
+  }
+  // 5) PERFECT 스윙은 보라 테두리 한 겹 더
+  if (tr.perfect && v1374CrescentPath(tr.ax, tr.ay, A, B, 23, 21, uMax)) {
+    ctx.strokeStyle = 'rgba(170,140,255,' + (0.55 * alpha).toFixed(3) + ')';
+    ctx.lineWidth = 1.6; ctx.stroke();
+  }
+  ctx.restore();
+  void aEnd;
+}
+
+/* ---------------------------------------------------------- 별빛 검 (대기 + 스윙) */
+function v1374DrawStarSword(px, py, ang, t, sc, glow) {
+  const L = 28;   // 날 길이 — 하트(22px)보다 살짝 큰 아담한 비율
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(ang);
+  ctx.scale(sc, sc);
+
+  /* 후광 (가산) */
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const gl = ctx.createRadialGradient(L * 0.55, 0, 1, L * 0.55, 0, L * 0.95);
+  gl.addColorStop(0, 'rgba(255,248,214,' + (0.26 + glow * 0.34).toFixed(3) + ')');
+  gl.addColorStop(0.45, 'rgba(255,214,110,' + (0.14 + glow * 0.22).toFixed(3) + ')');
+  gl.addColorStop(1, 'rgba(160,138,255,0)');
+  ctx.fillStyle = gl;
+  ctx.beginPath(); ctx.ellipse(L * 0.55, 0, L * 0.95, L * 0.55, 0, 0, TAU); ctx.fill();
+  ctx.restore();
+
+  /* 자루 (짧은 손잡이 + 금실 감기) */
+  roundRect(-8.2, -2.1, 8.2, 4.2, 1.8);
+  ctx.fillStyle = '#211a52'; ctx.fill();
+  ctx.strokeStyle = '#c8963a'; ctx.lineWidth = 0.9; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,226,140,0.9)'; ctx.lineWidth = 0.9;
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-6.6 + i * 2.1, -2.0); ctx.lineTo(-5.6 + i * 2.1, 2.0); ctx.stroke(); }
+
+  /* 폼멜 (작은 별) */
+  v1373gSparkle(-10.0, 0, 3.3, t * 1.4, '#ffe58a');
+  v1373gSparkle(-10.0, 0, 1.6, t * 1.4 + 0.78, '#ffffff');
+
+  /* 가드 (금빛 날개 가드) */
+  ctx.beginPath();
+  ctx.moveTo(-0.6, -6.4); ctx.lineTo(2.2, -5.6); ctx.lineTo(4.4, -2.9); ctx.lineTo(3.2, 0);
+  ctx.lineTo(4.4, 2.9); ctx.lineTo(2.2, 5.6); ctx.lineTo(-0.6, 6.4); ctx.lineTo(-2.0, 4.8);
+  ctx.lineTo(-0.4, 0); ctx.lineTo(-2.0, -4.8); ctx.closePath();
+  const gg = ctx.createLinearGradient(0, -6.4, 0, 6.4);
+  gg.addColorStop(0, '#fff3c2'); gg.addColorStop(0.35, '#f0bf55'); gg.addColorStop(0.5, '#ffe9a8');
+  gg.addColorStop(0.65, '#f0bf55'); gg.addColorStop(1, '#fff3c2');
+  ctx.fillStyle = gg; ctx.fill();
+  ctx.strokeStyle = '#7c5514'; ctx.lineWidth = 0.8; ctx.lineJoin = 'round'; ctx.stroke();
+
+  /* 가드 중앙 별보석 */
+  v1373gSparkle(1.2, 0, 2.1, 0.4 + Math.sin(t * 2.4) * 0.15, '#ffffff');
+  v1373gSparkle(1.2, 0, 3.0, 0.4, 'rgba(190,164,255,0.55)');
+
+  /* 날 (백색~황금 그라데이션 양날검) */
+  ctx.beginPath();
+  ctx.moveTo(1.2, -3.4); ctx.lineTo(7.5, -3.1); ctx.lineTo(18.5, -2.2); ctx.lineTo(L, 0);
+  ctx.lineTo(18.5, 2.2); ctx.lineTo(7.5, 3.1); ctx.lineTo(1.2, 3.4); ctx.closePath();
+  const bg = ctx.createLinearGradient(1, 0, L, 0);
+  bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.45, '#eef4ff');
+  bg.addColorStop(0.8, '#fff3c4'); bg.addColorStop(1, '#fffdf2');
+  ctx.fillStyle = bg; ctx.fill();
+  ctx.strokeStyle = '#c9963a'; ctx.lineWidth = 1.0; ctx.lineJoin = 'round'; ctx.stroke();
+  /* 면 강조 */
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.moveTo(2.4, -2.5); ctx.lineTo(24, -0.9); ctx.stroke();
+  ctx.strokeStyle = 'rgba(214,160,60,0.85)';
+  ctx.beginPath(); ctx.moveTo(2.4, 2.5); ctx.lineTo(22, 1.0); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,250,224,0.9)'; ctx.lineWidth = 1.0;
+  ctx.beginPath(); ctx.moveTo(3.2, 0); ctx.lineTo(L - 4.5, 0); ctx.stroke();
+
+  /* 검끝 반짝임 */
+  const gl2 = Math.pow(Math.max(0, Math.sin(t * 2.7 + 0.5)), 6);
+  if (gl2 > 0.04) v1373gSparkle(L - 0.5, 0, 1.6 + 3.4 * gl2, 0, 'rgba(255,255,240,' + (0.5 + 0.5 * gl2).toFixed(3) + ')');
+
+  ctx.restore();
+}
+
+/* ---------------------------------------------------------- 패링 성공 강화 이펙트 */
+function v1374DrawParryHit(h) {
+  const HOLD = V1374_SW.HIT_HOLD;
+  const tau = Math.max(0, h.t - HOLD);
+  const span = h.dur - HOLD;
+  const kRaw = clamp(tau / span, 0, 1);
+  const e = 1 - Math.pow(1 - kRaw, 3);           // 빠르게 퍼지며 감속
+  const a = Math.pow(1 - kRaw, 1.15);
+  const PF = h.perfect;
+  const holding = h.t <= HOLD;
+  const x = h.x, y = h.y;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  /* 1) 중앙 후광 (크로스 슬래시 히트플래시) */
+  {
+    const R = (PF ? 92 : 66) * (0.6 + 0.55 * e);
+    const hg = ctx.createRadialGradient(x, y, 1, x, y, R);
+    const hi = holding ? 0.95 : (0.78 * a);
+    hg.addColorStop(0, 'rgba(255,255,246,' + hi.toFixed(3) + ')');
+    hg.addColorStop(0.32, (PF ? 'rgba(255,226,122,' : 'rgba(255,236,170,') + (hi * 0.62).toFixed(3) + ')');
+    hg.addColorStop(0.68, (PF ? 'rgba(170,140,255,' : 'rgba(255,200,90,') + (hi * 0.30).toFixed(3) + ')');
+    hg.addColorStop(1, 'rgba(120,100,255,0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+  }
+
+  /* 2) 백색 코어 (히트스톱 동안 최대로 번쩍) */
+  {
+    const cr = (PF ? 17 : 12) * (1 - 0.55 * kRaw) * (holding ? 1.25 : 1);
+    const cg = ctx.createRadialGradient(x, y, 0, x, y, cr * 1.7);
+    cg.addColorStop(0, 'rgba(255,255,255,' + (holding ? 1 : 0.9 * Math.max(a, 0.25)).toFixed(3) + ')');
+    cg.addColorStop(0.6, 'rgba(255,250,224,' + (holding ? 0.8 : 0.55 * a).toFixed(3) + ')');
+    cg.addColorStop(1, 'rgba(255,240,180,0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath(); ctx.arc(x, y, cr * 1.7, 0, TAU); ctx.fill();
+  }
+
+  /* 3) 충격파 링 (GOOD 2중 / PERFECT 3중 + 보라 성운 아우라) */
+  {
+    const rings = PF ? 3 : 2;
+    for (let i = 0; i < rings; i++) {
+      const delay = i * 0.11;
+      const kk = clamp((kRaw - delay * (1 - kRaw) * 0.9) / 1, 0, 1);
+      const kk2 = clamp((tau / span - delay) / (1 - delay), 0, 1);
+      const ee = 1 - Math.pow(1 - kk2, 2.4);
+      const alpha = Math.pow(1 - kk2, 1.3) * (holding ? 1 : 1);
+      if (alpha <= 0.01) continue;
+      const Rmax = PF ? [118, 86, 58][i] : [76, 46][i];
+      const rr = 10 + ee * Rmax;
+      ctx.strokeStyle = i === 2
+        ? 'rgba(176,148,255,' + (0.85 * alpha).toFixed(3) + ')'
+        : (i === 1 ? 'rgba(255,248,214,' + (0.9 * alpha).toFixed(3) + ')' : 'rgba(255,222,120,' + (0.95 * alpha).toFixed(3) + ')');
+      ctx.lineWidth = (PF ? 4.6 : 3.6) * alpha + 0.8;
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.stroke();
+      void kk;
+    }
+    if (PF) {
+      // 보라 성운 아우라 링 (점선 회전)
+      const rr = 24 + e * 74;
+      ctx.save();
+      ctx.translate(x, y); ctx.rotate(h.spin0 + kRaw * 0.9);
+      ctx.strokeStyle = 'rgba(176,148,255,' + (0.72 * a).toFixed(3) + ')';
+      ctx.lineWidth = 2.2; ctx.setLineDash([7, 5]); ctx.lineDashOffset = -tau * 90;
+      ctx.beginPath(); ctx.arc(0, 0, rr, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      for (let i = 0; i < 12; i++) {
+        const an = i / 12 * TAU;
+        ctx.fillStyle = 'rgba(214,196,255,' + (0.85 * a).toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(Math.cos(an) * rr, Math.sin(an) * rr, 1.8 + 1.2 * a, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  /* 4) 12방향 조디악 성좌 레이 */
+  {
+    const nR = 12;
+    const rot = h.spin0 * 0.35 + kRaw * (PF ? 0.42 : 0.30) * (h.dir > 0 ? 1 : -1);
+    const r0 = 13 + e * 14;
+    const len = (PF ? 44 : 29) * (0.55 + e * 0.75);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.strokeStyle = 'rgba(255,232,150,' + (0.8 * a).toFixed(3) + ')';
+    ctx.lineCap = 'round';
+    for (let i = 0; i < nR; i++) {
+      const an = rot + i / nR * TAU;
+      const Lr = len * (i % 3 === 0 ? 1.18 : 0.78);
+      ctx.lineWidth = i % 3 === 0 ? 2.4 : 1.5;
+      ctx.beginPath(); ctx.moveTo(Math.cos(an) * r0, Math.sin(an) * r0);
+      ctx.lineTo(Math.cos(an) * (r0 + Lr), Math.sin(an) * (r0 + Lr)); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,250,224,' + (0.9 * a).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(Math.cos(an) * (r0 + Lr), Math.sin(an) * (r0 + Lr), (i % 3 === 0 ? 2.4 : 1.6) * (0.5 + a * 0.5), 0, TAU); ctx.fill();
+    }
+    if (PF) {
+      // 백색 + 연보라 보조 레이 (반칸 어긋나게)
+      ctx.strokeStyle = 'rgba(200,182,255,' + (0.7 * a).toFixed(3) + ')';
+      for (let i = 0; i < nR; i++) {
+        const an = -rot * 0.6 + (i + 0.5) / nR * TAU;
+        const Lr = len * 0.56;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(Math.cos(an) * (r0 + 4), Math.sin(an) * (r0 + 4));
+        ctx.lineTo(Math.cos(an) * (r0 + 4 + Lr), Math.sin(an) * (r0 + 4 + Lr)); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  /* 5) 4각 별빛 크로스 슬래시 (검으로 받아낸 교차 섬광) */
+  {
+    const Lx = (PF ? 66 : 44) * (holding ? 1.12 : (0.5 + 0.66 * e));
+    const fade = holding ? 1 : Math.pow(a, 0.7);
+    const sa = h.dir > 0 ? -0.30 : Math.PI + 0.30;   // 스윙 방향과 나란한 참격선
+    const sb = sa + (h.dir > 0 ? -1.12 : 1.12) * -1;  // 교차 참격선
+    const lens = (cx, cy, ang, len, wid, col) => {
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
+      ctx.fillStyle = col;
+      const w = wid;
+      ctx.beginPath();
+      ctx.moveTo(-len, 0);
+      ctx.quadraticCurveTo(0, -w, len, 0);
+      ctx.quadraticCurveTo(0, w, -len, 0);
+      ctx.fill();
+      ctx.restore();
+      void cy;
+    };
+    lens(x, y, sa, Lx, (PF ? 6.6 : 4.8) * (0.5 + 0.5 * fade), 'rgba(255,253,240,' + (0.95 * fade).toFixed(3) + ')');
+    lens(x, y, sb, Lx * 0.78, (PF ? 5.4 : 4.0) * (0.5 + 0.5 * fade),
+      (PF ? 'rgba(196,172,255,' : 'rgba(255,226,122,') + (0.88 * fade).toFixed(3) + ')');
+    // 백색 4각 별 섬광 (수직/수평)
+    const S = Lx * 0.62;
+    ctx.fillStyle = 'rgba(255,255,250,' + (0.94 * fade).toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.moveTo(x, y - S); ctx.quadraticCurveTo(x + S * 0.09, y - S * 0.09, x + S, y);
+    ctx.quadraticCurveTo(x + S * 0.09, y + S * 0.09, x, y + S);
+    ctx.quadraticCurveTo(x - S * 0.09, y + S * 0.09, x - S, y);
+    ctx.quadraticCurveTo(x - S * 0.09, y - S * 0.09, x, y - S);
+    ctx.fill();
+    // 대각 4각 (황금)
+    v1373gSparkle(x, y, S * 0.6, Math.PI / 4, 'rgba(255,232,150,' + (0.85 * fade).toFixed(3) + ')');
+    v1373gSparkle(x, y, S * 0.34, 0, 'rgba(255,255,255,' + (0.95 * fade).toFixed(3) + ')');
+  }
+
+  /* 6) 별빛 파편/스파크 버스트 (스윙 방향을 따라 튀어 오르며 소멸) */
+  if (tau > 0) {
+    for (const p of h.parts) {
+      if (tau >= p.life) continue;
+      const kp = tau / p.life;
+      const al = Math.pow(1 - kp, 1.1);
+      const v0 = p.v * (1 - 0.35 * kp);
+      const cx = x + Math.cos(p.a) * v0 * tau;
+      const cy = y + Math.sin(p.a) * v0 * tau + 70 * tau * tau;
+      const tx = cx - Math.cos(p.a) * v0 * 0.035, ty = cy - Math.sin(p.a) * v0 * 0.035;
+      ctx.save();
+      ctx.globalAlpha = al * 0.7; ctx.strokeStyle = p.col; ctx.lineWidth = p.size * 0.62; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(cx, cy); ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = al;
+      const sz = p.size * (1 - kp * 0.55) * 1.5;
+      v1373gSparkle(cx, cy, sz, p.rot + tau * p.spin, p.col);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+/* ---------------------------------------------------------- 오버레이 메인 */
+function v1374DrawStarSwordFx(g, t) {
+  const s = g.s; v1374StarFxInit(s);
+
+  /* 1) 제자리 검기 궤적 (하트·별 뒤, 검 아래) */
+  for (const tr of s.swTrails) v1374DrawSlashTrail(tr);
+
+  /* 2) 별빛 검 (대기 호흡 + 스윙) */
+  {
+    const sw = s.swSwing;
+    let ang, bx = 0, by = 0, sc = 1, glow = 0, ax = s.px + 7, ay = s.py + 6;
+    if (sw) {
+      ang = v1374SwingAngle(sw, sw.t);
+      ax = sw.ax; ay = sw.ay;
+      const q = clamp(sw.t / sw.dur, 0, 1);
+      glow = Math.pow(Math.sin(Math.PI * Math.min(1, q / 0.85)), 0.7);
+      sc = 1 + 0.06 * glow;
+    } else {
+      ang = V1374_SW.IDLE_ANG + Math.sin(t * 1.9) * 0.045;
+      by = Math.sin(t * 2.3) * 1.3;
+      sc = 1 + Math.sin(t * 2.0) * 0.022;
+      glow = 0.12 + 0.10 * Math.sin(t * 2.6);
+    }
+    /* 무적 깜빡임 중에도 검은 항상 보이게 (하트는 drawHeart 가 깜빡임) */
+    v1374DrawStarSword(ax, ay + by, ang, t, sc, glow);
+  }
+
+  /* 3) 패링 성공 강화 이펙트 (맨 위) */
+  for (const h of s.swHits) v1374DrawParryHit(h);
 }
 
 /* =====================================================================
