@@ -9,7 +9,7 @@
    · install: 사전 캐시 + skipWaiting() / activate: 구버전 캐시 정리 + clients.claim()
    · CACHE_VERSION 은 build.py 가 src/00-core.js 의 BUILD_TAG 로 자동 동기화한다.
    ===================================================================== */
-const CACHE_VERSION = 'v13.7.6 · 2026-12-26';
+const CACHE_VERSION = 'v13.7.7 · 2026-12-26';
 const CACHE_PREFIX = 'undertale-boss-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION.replace(/[^\w.-]+/g, '_');
 const PRECACHE_URLS = [
