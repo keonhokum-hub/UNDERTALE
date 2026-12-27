@@ -1,73 +1,91 @@
 /* =====================================================================
-   UNDERTALE 보스전 — Service Worker (오프라인 PWA · 저속/무데이터 즉시 부팅 · v13.7.3 → v13.9.1)
-   · 앱 셸(./ , ./index.html): Cache-First(SWR) + 전 캐시 Fallback
-     - 캐시본(현재 CACHE_NAME → 구버전 undertale-boss-* 전체)이 하나라도 있으면
-       **0.1초 내로 즉시 반환**하고, 최신 index.html 은 백그라운드에서 받아 캐시만 갱신한다.
-       → 데이터가 느리거나 끊겨도 홈 화면 PWA 스플래시에서 절대 멈추지 않는다. (v13.9.1)
-     - 캐시가 전혀 없는 첫 방문자만 네트워크를 끝까지 기다린다.
-     - 백그라운드 갱신은 180초 타임아웃(AbortController)으로 영원히 매달리지 않는다.
-   · 정적 자산(manifest.json, favicon.svg, icon-*.png): Stale-While-Revalidate
-     - 캐시본을 즉시 주고, 뒤에서 최신본을 받아 캐시 갱신.
-   · install: 사전 캐시가 **완전히 성공한 뒤에만** skipWaiting()
-     · activate: 새 CACHE_NAME 에 './index.html' 이 온전히 저장돼 있을 때에만 구버전 캐시 삭제
-       (설치가 실패/중단되면 구버전 캐시를 절대 날리지 않는다)
+   UNDERTALE 보스전 — Service Worker (v13.7.3 → v13.9.1 → v13.9.10)
+   v13.9.10 — 완전 Cache-First + 수동 업데이트
+   · 앱 셸(./ , ./index.html): **완전 Cache-First**
+     - 캐시본이 있으면 즉시 반환하고 **백그라운드로 다시 받지 않는다** (11MB 자동 재다운로드 0 · 데이터 0 소모).
+     - 새 버전은 앱 타이틀의 「업데이트」 버튼을 눌렀을 때만 앱이 index.html 을 내려받아
+       안정 셸 캐시(undertale-boss-shell)에 저장한다 → 새로고침하면 그 캐시본으로 바로 부팅.
+     - 첫 방문자(캐시 없음)만 네트워크를 기다려 받아 셸 캐시에 저장한다.
+   · install: index.html 을 절대 미리 받지 않는다 (작은 정적 자산만 캐시).
+     → sw.js 가 새 버전으로 바뀌어도 11MB 를 자동 다운로드하지 않는다.
+   · activate: 구버전 버전별 캐시(undertale-boss-v13.9.x…)에 index.html 이 있으면
+     네트워크 없이 안정 셸 캐시로 복사(마이그레이션). 셸 캐시가 확보된 경우에만 구버전 캐시 정리.
+   · version.json: 가로채지 않는다 (항상 네트워크 · 앱이 no-store 로 확인).
+   · index.html?dl=1 요청(수동 업데이트 다운로드)은 가로채지 않고 네트워크로 통과시킨다.
    · CACHE_VERSION 은 build.py 가 src/00-core.js 의 BUILD_TAG 로 자동 동기화한다.
    ===================================================================== */
-const CACHE_VERSION = 'v13.9.9 · 2026-12-27';
-const CACHE_PREFIX = 'undertale-boss-';
-const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION.replace(/[^\w.-]+/g, '_');
-const PRECACHE_URLS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './favicon.svg',
-  './icon-180.png',
-  './icon-192.png',
-  './icon-512.png'
-];
+const CACHE_VERSION = 'v13.9.10 · 2026-12-27';
+const LEGACY_PREFIX = 'undertale-boss-';
+const SHELL_CACHE = 'undertale-boss-shell';   // 안정 앱 셸 캐시 (버전과 무관하게 유지)
+const META_CACHE = 'undertale-boss-meta';     // 작은 정적 자산
 const APP_SHELL_URLS = ['./', './index.html'];
-const SHELL_REFRESH_TIMEOUT_MS = 180000;   // 백그라운드 갱신 상한 (응답은 이미 캐시로 반환됨)
+const PRECACHE_URLS = ['./manifest.json', './favicon.svg', './icon-180.png', './icon-192.png', './icon-512.png'];
 
-/* ---------- install : 사전 캐시 완료 후에만 즉시 활성화 대기 ---------- */
+function shellKeyUrl(rel) { try { return new URL(rel, self.location.href).href; } catch (_) { return rel; } }
+function scopePath() { try { return new URL('./', self.location).pathname; } catch (_) { return '/'; } }
+function indexPath() { try { return new URL('./index.html', self.location).pathname; } catch (_) { return '/index.html'; } }
+
+/* ---------- install : 11MB index.html 은 받지 않는다 (작은 자산만) ---------- */
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    // 하나라도 실패하면 여기서 throw → skipWaiting() 에 도달하지 않아 새 SW 가 활성화되지 않는다.
-    await cache.addAll(PRECACHE_URLS.map((u) => new Request(u, { cache: 'reload' })));
+    try {
+      const meta = await caches.open(META_CACHE);
+      await Promise.all(PRECACHE_URLS.map(async (u) => {
+        try {
+          const hit = await meta.match(u);
+          if (hit) return;
+          const r = await fetch(u, { cache: 'reload' });
+          if (r && r.ok) await meta.put(u, r);
+        } catch (_) { /* 작은 자산 하나 실패해도 설치 계속 */ }
+      }));
+    } catch (_) { }
     await self.skipWaiting();
   })());
 });
 
-/* ---------- activate : 새 캐시에 index.html 이 온전히 있을 때만 구버전 캐시 정리 ---------- */
+/* ---------- activate : 구버전 버전별 캐시 → 안정 셸 캐시로 복사 후 정리 ---------- */
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    let ready = false;
     try {
-      const cur = await caches.open(CACHE_NAME);
-      const idx = await cur.match('./index.html');
-      ready = !!(idx && idx.ok);
-    } catch (_) { ready = false; }
-    if (ready) {
-      const keys = await caches.keys();
-      await Promise.all(
-        keys
-          .filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME)
-          .map((k) => caches.delete(k))
-      );
-    }
-    await self.clients.claim();
+      const shell = await caches.open(SHELL_CACHE);
+      let keys = [];
+      try { keys = await caches.keys(); } catch (_) { keys = []; }
+      let has = !!(await shell.match(shellKeyUrl('./index.html')));
+      if (!has) {
+        for (const k of keys) {
+          if (k === SHELL_CACHE || k === META_CACHE || k.indexOf(LEGACY_PREFIX) !== 0) continue;
+          try {
+            const c = await caches.open(k);
+            const hit = (await c.match('./index.html')) || (await c.match('./'));
+            if (hit) {
+              let buf = null;
+              try { buf = await hit.clone().arrayBuffer(); } catch (_) { buf = null; }
+              if (buf && buf.byteLength > 1000) {
+                const headers = { 'Content-Type': 'text/html; charset=utf-8' };
+                for (const u of APP_SHELL_URLS) await shell.put(shellKeyUrl(u), new Response(buf, { status: 200, headers: headers }));
+                has = true;
+                break;
+              }
+            }
+          } catch (_) { }
+        }
+      }
+      /* 셸 캐시가 확보된 경우에만 구버전 버전별 캐시 정리 (실패/중단 시 절대 날리지 않는다) */
+      if (has) {
+        await Promise.all(keys
+          .filter((k) => k !== SHELL_CACHE && k !== META_CACHE && k.indexOf(LEGACY_PREFIX) === 0)
+          .map((k) => caches.delete(k).catch(() => { })));
+      }
+    } catch (_) { }
+    try { await self.clients.claim(); } catch (_) { }
   })());
 });
 
-/* 새 버전 대기 중인 SW 를 페이지에서 바로 활성화할 때 */
+/* 페이지에서 대기 중 SW 즉시 활성화 요청 / 업데이트 완료 알림 */
 self.addEventListener('message', (event) => {
-  const data = event.data;
-  if (data === 'SKIP_WAITING' || (data && data.type === 'SKIP_WAITING')) self.skipWaiting();
+  const d = event.data;
+  if (d === 'SKIP_WAITING' || (d && d.type === 'SKIP_WAITING')) { try { self.skipWaiting(); } catch (_) { } }
 });
-
-function isSameOrigin(url) {
-  return url.origin === self.location.origin;
-}
 
 function offlinePage() {
   return new Response(
@@ -80,21 +98,20 @@ function offlinePage() {
   );
 }
 
-/* ---------- 앱 셸 캐시 조회: 현재 버전 → 모든 undertale-boss-* 캐시 순 ---------- */
-async function matchAppShell(req) {
+/* ---------- 앱 셸 캐시 조회: 안정 셸 캐시 → 구버전 버전별 캐시 순 ---------- */
+async function matchShell(req) {
   try {
-    const cur = await caches.open(CACHE_NAME);
+    const shell = await caches.open(SHELL_CACHE);
     let hit =
-      (await cur.match(req, { ignoreSearch: true })) ||
-      (await cur.match('./index.html')) ||
-      (await cur.match('./'));
+      (await shell.match(req, { ignoreSearch: true })) ||
+      (await shell.match(shellKeyUrl('./index.html'))) ||
+      (await shell.match(shellKeyUrl('./')));
     if (hit) return hit;
-  } catch (_) {}
+  } catch (_) { }
   let keys = [];
   try { keys = await caches.keys(); } catch (_) { return null; }
-  // 구버전 캐시라도 캐시본이 있으면 즉시 부팅 (새 CACHE_NAME 이 아직 비어 있을 때)
   for (const k of keys) {
-    if (k.indexOf(CACHE_PREFIX) !== 0 || k === CACHE_NAME) continue;
+    if (k === SHELL_CACHE || k === META_CACHE || k.indexOf(LEGACY_PREFIX) !== 0) continue;
     try {
       const c = await caches.open(k);
       const hit =
@@ -102,77 +119,62 @@ async function matchAppShell(req) {
         (await c.match('./index.html')) ||
         (await c.match('./'));
       if (hit) return hit;
-    } catch (_) {}
+    } catch (_) { }
   }
   return null;
 }
 
-/* ---------- 앱 셸을 현재 CACHE_NAME 에 저장 ---------- */
-async function storeAppShell(res) {
+/* ---------- 앱 셸을 안정 셸 캐시에 저장 ---------- */
+async function storeShell(res) {
   try {
-    const cache = await caches.open(CACHE_NAME);
+    const buf = await res.arrayBuffer();
+    if (!buf || buf.byteLength < 1000) return;
+    const headers = { 'Content-Type': 'text/html; charset=utf-8' };
+    const shell = await caches.open(SHELL_CACHE);
     for (const u of APP_SHELL_URLS) {
-      try { await cache.put(u, res.clone()); } catch (_) {}
+      try { await shell.put(shellKeyUrl(u), new Response(buf, { status: 200, headers: headers })); } catch (_) { }
     }
-  } catch (_) {}
+  } catch (_) { }
 }
 
-/* ---------- 백그라운드 최신본 갱신 (응답을 붙잡지 않음) ---------- */
-async function refreshAppShell(req) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, SHELL_REFRESH_TIMEOUT_MS);
-  try {
-    const res = await fetch(req, { cache: 'no-cache', signal: ctrl.signal });
-    if (!res || !res.ok) return;
-    const ct = res.headers.get('content-type') || '';
-    if (ct && ct.toLowerCase().indexOf('text/html') < 0) return;
-    await storeAppShell(res);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/* ---------- 앱 셸(내비게이션 / index.html) : Cache-First + 백그라운드 재검증 ---------- */
+/* ---------- 앱 셸(내비게이션 / index.html) : 완전 Cache-First (백그라운드 갱신 없음) ---------- */
 function appShell(event) {
   const req = event.request;
   event.respondWith((async () => {
-    // 1) 캐시본이 있으면 즉시 반환 (네트워크를 기다리지 않는다)
-    const hit = await matchAppShell(req);
+    /* 1) 캐시본이 있으면 즉시 반환 — 네트워크를 기다리지도, 뒤에서 다시 받지도 않는다 */
+    const hit = await matchShell(req);
     if (hit) return hit;
-    // 2) 캐시가 전혀 없는 첫 방문자만 네트워크를 끝까지 기다린다
+    /* 2) 캐시가 전혀 없는 첫 방문자만 네트워크에서 받아 저장 */
     try {
       const res = await fetch(req, { cache: 'no-cache' });
-      if (res && res.ok) await storeAppShell(res.clone());
+      if (res && res.ok) await storeShell(res.clone());
       return res;
     } catch (_) {
-      const again = await matchAppShell(req);
+      const again = await matchShell(req);
       return again || offlinePage();
     }
   })());
-  // 3) 캐시본이 있을 때만 백그라운드에서 최신본을 받아 캐시 갱신 (다음 실행에 새 버전)
-  event.waitUntil((async () => {
-    const hit = await matchAppShell(req);
-    if (!hit) return;
-    try { await refreshAppShell(req); } catch (_) {}
-  })());
 }
 
-/* ---------- 정적 자산 : Stale-While-Revalidate ---------- */
-function staleWhileRevalidate(event) {
+/* ---------- 작은 정적 자산(manifest · favicon · 아이콘) : 캐시 우선 + 뒤에서 갱신 ---------- */
+function metaAsset(event) {
   const req = event.request;
-  const update = (async () => {
-    const cache = await caches.open(CACHE_NAME);
-    const res = await fetch(req);
-    if (res && res.ok) await cache.put(req, res.clone());
-    return res;
-  })();
-  event.waitUntil(update.catch(() => {}));
   event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    const hit = await cache.match(req);
-    if (hit) return hit;
     try {
-      return await update;
+      const meta = await caches.open(META_CACHE);
+      const hit = await meta.match(req);
+      if (hit) {
+        event.waitUntil((async () => {
+          try {
+            const r = await fetch(req);
+            if (r && r.ok) await meta.put(req, r.clone());
+          } catch (_) { }
+        })());
+        return hit;
+      }
+      const r = await fetch(req);
+      if (r && r.ok) { try { await meta.put(req, r.clone()); } catch (_) { } }
+      return r;
     } catch (_) {
       return new Response('', { status: 504, statusText: 'Offline' });
     }
@@ -186,18 +188,24 @@ self.addEventListener('fetch', (event) => {
 
   let url;
   try { url = new URL(req.url); } catch (_) { return; }
-  if (!isSameOrigin(url)) return;
+  if (url.origin !== self.location.origin) return;
 
-  const scopePath = new URL('./', self.location).pathname;
-  const indexPath = new URL('./index.html', self.location).pathname;
+  /* version.json 은 가로채지 않는다 — 앱이 no-store 로 직접 확인 */
+  if (url.pathname.slice(-13) === '/version.json' || url.pathname === '/version.json') return;
+
+  const sp = scopePath(), ip = indexPath();
   const isAppShell =
     req.mode === 'navigate' ||
-    url.pathname === scopePath ||
-    url.pathname === indexPath;
+    url.pathname === sp ||
+    url.pathname === ip;
+
   if (isAppShell) {
+    /* 수동 업데이트 다운로드(index.html?dl=1 …) · no-store/reload 요청은 네트워크로 그대로 통과 */
+    if (url.searchParams.has('dl') || req.cache === 'no-store' || req.cache === 'reload') return;
     appShell(event);
     return;
   }
 
-  staleWhileRevalidate(event);
+  if (url.pathname === sp + 'sw.js' || url.pathname === sp + 'version.json') return;
+  metaAsset(event);
 });
