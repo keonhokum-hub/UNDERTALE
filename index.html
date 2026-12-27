@@ -52,7 +52,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v14.1.2 · 2026-12-28';
+const BUILD_TAG = 'v14.1.3 · 2026-12-28';
 
 /* ------------------------------------------------------------------
    v13.7 — 난이도 3단: normal(일반) / hardcore(하드코어) / master(마스터)
@@ -3342,7 +3342,7 @@ _orb('hidden', 'hid_star', '별의 오브', {},
 /* ======================= v13.9.9 ULTRA 1종 (최상위 등급 · 제네시스 에너지) =======================
    · HIDDEN 4종(화염·뇌전·빙결·별)을 모두 15성 MAX 로 승급한 뒤 HIDDEN 합성 탭에서 「ULTRA 각성 · 합체」 로 획득
    · HIDDEN 4종은 1개도 소모되지 않고 그대로 보존 · 신규 제네시스 에너지 1개만 추가 (1회성)
-   · rarity 'ultra' — ORB_RARITY_ORDER(뽑기 4등급)에 없어 제작(뽑기)·선택상자·환전소에서 절대 나오거나 갈리지 않는다
+   · rarity 'ultra' — ORB_RARITY_ORDER(뽑기 4등급)에 없어 제작(뽑기)·선택상자·상점에서 절대 나오거나 갈리지 않는다
    · 능력: HIDDEN 4종의 모든 능력을 100% 합산(현재 초월·강화 수치 반영) + 통합 액티브 「제네시스 각성」 (전투당 3회) */
 _orb('ultra', 'ultra_genesis', '제네시스 에너지', {},
   {
@@ -3573,10 +3573,10 @@ function orbDefaultState() {
     frags: { flame: 0, bolt: 0, ice: 0 },
     golemDate: '',              // 마지막 골렘 클리어 날짜 (KST YYYY-MM-DD)
     golemClears: 0,             // 그날 4종 골렘 합산 클리어 횟수 (v13.6 무제한 — 기록용)
-    /* v13.9.8 — 오브 환전소: 환전 포인트 · 만능 승급석 (기존 세이브에는 없어도 0 으로 안전 병합) */
-    exchPts: 0,                 // 환전 포인트 (v14.1.1 등급별 2/6/20/60/120P · 제작권·만능 승급석 교환에 사용)
+    /* v13.9.8 — 오브 상점: 결정 · 만능 승급석 (기존 세이브에는 없어도 0 으로 안전 병합) */
+    exchPts: 0,                 // 결정 (v14.1.1 등급별 2/6/20/60/120P · 제작권·만능 승급석 교환에 사용)
     omniStone: 0,               // 만능 승급석 (오브 승급 시 중복 부족분을 대신 소모 · 아무 오브나 1~15성)
-    exchCount: 0,               // 누적 환전한 잉여 오브 수 (기록용)
+    exchCount: 0,               // 누적 분해한 잉여 오브 수 (기록용)
     bondSeen: {}                // v14.1.0 — 오브 인연(세트) 마지막 확인 단계 (달성 단계 상승 토스트용 · 기존 세이브에는 없어도 안전 병합)
   };
 }
@@ -3692,7 +3692,7 @@ function orbLoad() {
   for (const fk of ['flame', 'bolt', 'ice']) orbStore.frags[fk] = Math.max(0, Math.floor(Number(orbStore.frags[fk]) || 0));
   if (typeof orbStore.golemDate !== 'string') orbStore.golemDate = '';
   orbStore.golemClears = Math.max(0, Math.floor(Number(orbStore.golemClears) || 0));
-  /* v13.9.8 — 환전 포인트 · 만능 승급석 정리 (구 세이브 호환: 없으면 0) */
+  /* v13.9.8 — 결정 · 만능 승급석 정리 (구 세이브 호환: 없으면 0) */
   orbStore.exchPts = Math.max(0, Math.floor(Number(orbStore.exchPts) || 0));
   orbStore.omniStone = Math.max(0, Math.floor(Number(orbStore.omniStone) || 0));
   orbStore.exchCount = Math.max(0, Math.floor(Number(orbStore.exchCount) || 0));
@@ -5151,7 +5151,7 @@ const ORB_TABS = [
   { key: 'hidden', label: 'HIDDEN' },   /* v13.3 — 비스트 등급 합성 전용 탭 (v13.9.8 — 6탭 간결 라벨) */
   { key: 'quest', label: '퀘스트' },
   { key: 'decks', label: '프리셋' },
-  { key: 'exchange', label: '상점' }   /* v13.9.8 오브 환전소 → v13.9.10 상점 (오브 분해 / 별가루 상점 / 포인트 상점 · 원스톱) */
+  { key: 'exchange', label: '상점' }   /* v13.9.8 오브 상점 → v13.9.10 상점 (오브 분해 / 별가루 상점 / 결정 상점 · 원스톱) */
 ];
 /* 도감 정렬 — v13.7.1: HIDDEN(최상위) → 레전더리 → 에픽 → 레어 → 커먼 */
 const ORB_LIST_SORTED = ORB_LIST.slice().sort((a, b) =>
@@ -6890,7 +6890,7 @@ function drawOrbsScreen() {
   else if (G.orbTab === 'decks') drawOrbDecksTab();
   else if (G.orbTab === 'gacha') { if (typeof drawOrbGachaTabV131 === 'function') drawOrbGachaTabV131(); else drawOrbGachaTab(); }
   else if (G.orbTab === 'hidden') { if (typeof v133DrawHiddenTab === 'function') v133DrawHiddenTab(); }
-  else if (G.orbTab === 'exchange') {   // v13.9.8 환전소 → v13.9.10 상점 (3 서브탭)
+  else if (G.orbTab === 'exchange') {   // v13.9.8 상점 → v13.9.10 상점 (3 서브탭)
     if (typeof v13910DrawShopTab === 'function') v13910DrawShopTab();
     else if (typeof v1398DrawExchangeTab === 'function') v1398DrawExchangeTab();
   }
@@ -6916,7 +6916,7 @@ function orbPointerDown(e, p) {
   if (typeof v1410BondPointerDown === 'function' && v1410BondPointerDown(e, p)) return;   // v14.1.0 — 오브 인연 모달 최우선
   if (typeof v117PointerDown === 'function' && v117PointerDown(p, e)) return;   // v11.7 — 프로필/제작권 보관함 오버레이 최우선
   if (typeof v131PointerDown === 'function' && v131PointerDown(e, p)) return;   // v13.1 — 보관함·선택상자·제작권 전환
-  if (typeof v13910ShopPointer === 'function' && v13910ShopPointer(e, p)) return;   // v13.9.10 — 상점 서브탭 · 별가루/포인트 상점 · 오브 선택 모달
+  if (typeof v13910ShopPointer === 'function' && v13910ShopPointer(e, p)) return;   // v13.9.10 — 상점 서브탭 · 별가루/결정 상점 · 오브 선택 모달
   if (G.orbDrag) return;   // 두 번째 손가락·추가 포인터는 드래그를 덮어쓰지 않는다
   G.orbMomentum = 0;
   if (G.gacha.active) {
@@ -6971,7 +6971,7 @@ function orbPointerDown(e, p) {
   if (id && id.indexOf('orb_tab_') === 0) { orbSetTab(id.slice(8)); return; }
   if (id === 'v1399_ultra_fuse') { if (typeof v1399UltraFuseTap === 'function') v1399UltraFuseTap(); return; }   // v13.9.9 — ULTRA 각성 / 합체
   if (id && id.indexOf('v133_') === 0) { if (typeof v133OrbTap === 'function') v133OrbTap(id); return; }   // v13.3 — HIDDEN 합성 버튼
-  /* v13.9.8 — 오브 환전소 조작 (수량 · 환전 대상 · 원소/제작권 선택 · 환전 · 일괄 환전 · 포인트 교환) */
+  /* v13.9.8 — 오브 상점 조작 (수량 · 분해 대상 · 원소/제작권 선택 · 분해 · 일괄 분해 · 포인트 교환) */
   if (G.orbTab === 'exchange' && id && id.indexOf('exch_') === 0) { if (typeof v1398ExchTap === 'function' && v1398ExchTap(id)) return; }
   /* v11.6 — 프리셋 덱 탭 조작 */
   if (G.orbTab === 'decks') {
@@ -7049,7 +7049,7 @@ function orbPointerDown(e, p) {
     return;
   }
   if (id && (id.indexOf('orb_card_') === 0 || id.indexOf('exch_orb_') === 0)) {
-    // 드래그 스크롤과 구분하기 위해 손을 뗄 때 확정 (v13.9.8 — 환전소 잉여 오브 목록도 같은 드래그 판정)
+    // 드래그 스크롤과 구분하기 위해 손을 뗄 때 확정 (v13.9.8 — 상점 잉여 오브 목록도 같은 드래그 판정)
     G.orbDrag = { pid: e.pointerId, sy: p.y, scroll: G.orbScroll, moved: false, pendingId: id, ly: p.y, lt: performance.now(), vel: 0 };
     try { cvs.setPointerCapture(e.pointerId); } catch (err) { }
     return;
@@ -7102,7 +7102,11 @@ function orbPointerUp(e, p) {
   if (!cancelled && d.pendingId) {
     const id2 = hitUI(p.x, p.y);
     if (id2 === d.pendingId) {
-      if (d.pendingId.indexOf('exch_orb_') === 0) { if (typeof v1398SelectOrb === 'function') v1398SelectOrb(d.pendingId.slice(9)); }
+      if (d.pendingId.indexOf('exch_orb_') === 0) {
+        const oid = d.pendingId.slice(9);
+        if (typeof v1413DisPick === 'function' && G.orbTab === 'exchange' && typeof v13910ShopSub === 'function' && v13910ShopSub() === 'disassemble') v1413DisPick(oid);
+        else if (typeof v1398SelectOrb === 'function') v1398SelectOrb(oid);
+      }
       else { G.orbDetail = d.pendingId.slice(9); if (G.sound) AU.sfx('select'); }
     }
   }
@@ -24585,20 +24589,20 @@ function v1395OnPromoted(id, before, after) {
 }
 
 /* =====================================================================
-   v13.9.8 — 🏦 오브 환전소 (오브 탭 6번째) + 만능 승급석 통합
-   · 잉여 오브 = 보유 − 1 (최소 1개는 항상 보존 · owned <= 1 은 환전 불가)
-   · 수량 조절 −1 / +1 / MAX + 일괄 환전 (선택 오브의 잉여 전부)
-   · 환전 보상 4종
+   v13.9.8 — 🏦 오브 상점 (오브 탭 6번째) + 만능 승급석 통합
+   · 잉여 오브 = 보유 − 1 (최소 1개는 항상 보존 · owned <= 1 은 분해 불가)
+   · 수량 조절 −1 / +1 / MAX + 일괄 분해 (선택 오브의 잉여 전부)
+   · 분해 보상 4종
        ① 별가루        COMMON 8 / RARE 20 / EPIC 55 / LEGENDARY 150 / HIDDEN 120
-                       (별의 오브 합성가 200 > 환전가 120 → 합성↔환전 무한 복사 차단)
+                       (별의 오브 합성가 200 > 분해가 120 → 합성↔분해 무한 복사 차단)
        ② 속성 파편     화염/뇌전/빙결 선택 · COMMON 2 / RARE 6 / EPIC 15 / LEGENDARY 40 / HIDDEN 60
-                       (HIDDEN 합성가 200 > 환전가 60 → 무한 복사 차단)
-       ③ 제작권        오브 → 환전 포인트(커먼 2 / 레어 6 / 에픽 20 / 레전 60 / HIDDEN 120P)  [v14.1.1 상향]
-                       → 기본 17P / 레어↑ 30P / 에픽↑ 55P  (P-환산 기대값 + 10연차 보장 + 50회 천장 상한 < 가격 → 뽑기↔환전 무한 복사 차단)
-       ④ 만능 승급석   orbStore.omniStone (기본 0) · 35P = 1개  [v14.1.1 80P → 35P]
+                       (HIDDEN 합성가 200 > 분해가 60 → 무한 복사 차단)
+       ③ 제작권        오브 → 결정(커먼 2 / 레어 6 / 에픽 20 / 레전 60 / HIDDEN 120)  [v14.1.1 상향]
+                       → 기본 17 결정 / 레어↑ 30 결정 / 에픽↑ 55 결정  (결정 환산 기대값 + 10연차 보장 + 50회 천장 상한 < 가격 → 뽑기↔분해 무한 복사 차단)
+       ④ 만능 승급석   orbStore.omniStone (기본 0) · 35 결정 = 1개  [v14.1.1 80 → 35]
                        → 오브 상세 모달 승급: 해당 오브 중복(shards)이 부족할 때 부족분을 승급석으로 대신 소모
                        → 아무 오브나(HIDDEN 포함) 1~15성 승급 가능!
-   · 환전 시 owned 와 shards 를 같은 수만큼 차감 → '중복 = shards' 불변식 유지 (이중 사용 불가)
+   · 분해 시 owned 와 shards 를 같은 수만큼 차감 → '중복 = shards' 불변식 유지 (이중 사용 불가)
    · 기존 세이브 호환: exchPts / omniStone / exchCount 없으면 0 으로 안전 병합 (12b orbLoad)
    · 게임 판정 · 밸런스 · 기존 승급 수치 · 1~15성 MAX · HIDDEN 초월 · 12g 은 무변경
    ===================================================================== */
@@ -24607,7 +24611,7 @@ function v1395OnPromoted(id, before, after) {
 const V1398_DUST = { common: 8, rare: 20, epic: 55, legendary: 150, hidden: 120 };
 const V1398_FRAG = { common: 2, rare: 6, epic: 15, legendary: 40, hidden: 60 };
 const V1398_PTS = { common: 2, rare: 6, epic: 20, legendary: 60, hidden: 120 };   /* v14.1.1 — 1/3/10/35/80 → 2/6/20/60/120 */
-const V1398_STONE_PTS = 35;                                                        /* v14.1.1 — 80P → 35P */
+const V1398_STONE_PTS = 35;                                                        /* v14.1.1 — 80 → 35 결정 */
 const V1398_TICKET_PTS = { basic: 17, rarePlus: 30, epicPlus: 55 };                /* v14.1.1 — 10/20/40 → 17/30/55 (P-환산 기준 무한 복사 차단) */
 const V1398_TICKET_NAME = { basic: '기본 제작권', rarePlus: '레어↑ 제작권', epicPlus: '에픽↑ 제작권' };
 const V1398_TICKET_SHORT = { basic: '기본', rarePlus: '레어↑', epicPlus: '에픽↑' };
@@ -24640,7 +24644,7 @@ function v1398FragKey() { return V1398_FRAG_KEYS.indexOf(G.exchFrag) >= 0 ? G.ex
 function v1398TicketKey() { return V1398_TICKET_PTS[G.exchTicket] ? G.exchTicket : 'basic'; }
 function v1398Surplus(id) {
   const def = ORB_BY_ID[id]; if (!def) return 0;
-  if (def.rarity === 'ultra') return 0;   /* v13.9.9 — ULTRA 「제네시스 에너지」는 환전 영구 보호 (절대 갈리지 않는다) */
+  if (def.rarity === 'ultra') return 0;   /* v13.9.9 — ULTRA 「제네시스 에너지」는 분해 영구 보호 (절대 갈리지 않는다) */
   const n = Math.floor(Number(orbStore.owned && orbStore.owned[id]) || 0);
   return Math.max(0, n - 1);   /* 최소 1개는 항상 보존 */
 }
@@ -24653,8 +24657,10 @@ function v1398ExchScrollMax() {
   const n = v1398Candidates().length;
   if (n <= 0) return 0;
   const rows = Math.ceil(n / 2);
-  const totalH = rows * V1398_L.rowH + (rows - 1) * V1398_L.rowGap;
-  return Math.max(0, totalH - (V1398_L.listBot - V1398_L.listTop) + 4);
+  /* v14.1.3 — 새 오브 분해 페이지 레이아웃 기준 스크롤 */
+  const L = (typeof V1413_DIS_L !== 'undefined') ? V1413_DIS_L : V1398_L;
+  const totalH = rows * L.rowH + (rows - 1) * L.rowGap;
+  return Math.max(0, totalH - (L.listBot - L.listTop) + 4);
 }
 function v1398SelectOrb(id) {
   if (!id || !ORB_BY_ID[id] || v1398Surplus(id) <= 0) return false;
@@ -24682,7 +24688,7 @@ function v1398SyncState() {
   return { cands: cands, maxQ: maxQ };
 }
 
-/* 미리보기 — 환전하면 받게 되는 것 (실제 차감은 v1398Exchange) */
+/* 미리보기 — 분해하면 받게 되는 것 (실제 차감은 v1398Exchange) */
 function v1398Preview(id, qty, reward, sub) {
   const def = id ? ORB_BY_ID[id] : null;
   reward = reward || v1398Reward();
@@ -24691,8 +24697,8 @@ function v1398Preview(id, qty, reward, sub) {
     gain: 0, count: 0, pts: 0, price: 0, leftPts: orbStore.exchPts || 0,
     fragKey: null, ticketKey: null, msg: ''
   };
-  if (!def) { out.msg = '환전할 잉여 오브를 선택하세요'; return out; }
-  if (def.rarity === 'ultra') { out.msg = 'ULTRA 「제네시스 에너지」는 환전 영구 보호'; return out; }   /* v13.9.9 — ULTRA 보호 */
+  if (!def) { out.msg = '분해할 잉여 오브를 선택하세요'; return out; }
+  if (def.rarity === 'ultra') { out.msg = 'ULTRA 「제네시스 에너지」는 분해 영구 보호'; return out; }   /* v13.9.9 — ULTRA 보호 */
   const surplus = v1398Surplus(id);
   qty = Math.floor(Number(qty) || 0);
   if (surplus <= 0) { out.msg = '보유 1개는 보존 — 잉여가 없어요'; return out; }
@@ -24707,24 +24713,24 @@ function v1398Preview(id, qty, reward, sub) {
   out.count = Math.floor(total / out.price);
   out.leftPts = total - out.count * out.price;
   out.ok = out.count >= 1;
-  if (!out.ok) out.msg = '환전 포인트 부족 — 필요 ' + out.price + 'P / 현재 ' + total + 'P';
+  if (!out.ok) out.msg = '결정 부족 — 필요 ' + out.price + '개 / 현재 ' + total + '개';
   return out;
 }
 
-/* 환전 실행 — 성공 시 { ok:true, ... }, 실패 시 { ok:false, err } */
+/* 분해 실행 — 성공 시 { ok:true, ... }, 실패 시 { ok:false, err } */
 function v1398Exchange(id, qty, reward, sub) {
   const def = id ? ORB_BY_ID[id] : null;
   if (!def) return { ok: false, err: '없는 오브예요.' };
-  if (def.rarity === 'ultra') return { ok: false, err: 'ULTRA 「제네시스 에너지」는 환전할 수 없어요 — 영구 보호!' };   /* v13.9.9 — ULTRA 보호 */
+  if (def.rarity === 'ultra') return { ok: false, err: 'ULTRA 「제네시스 에너지」는 분해할 수 없어요 — 영구 보호!' };   /* v13.9.9 — ULTRA 보호 */
   reward = reward || v1398Reward();
   const surplus = v1398Surplus(id);
-  if (surplus <= 0) return { ok: false, err: '보유 1개는 항상 보존돼요! (잉여 0개 — 환전 불가)' };
+  if (surplus <= 0) return { ok: false, err: '보유 1개는 항상 보존돼요! (잉여 0개 — 분해 불가)' };
   qty = Math.floor(Number(qty) || 0);
-  if (qty < 1) return { ok: false, err: '환전할 수량이 없어요.' };
+  if (qty < 1) return { ok: false, err: '분해할 수량이 없어요.' };
   if (qty > surplus) return { ok: false, err: '잉여 수량(' + surplus + '개)을 넘을 수 없어요! (최소 1개 보존)' };
   const pv = v1398Preview(id, qty, reward, sub);
-  if (!pv.ok) return { ok: false, err: pv.msg || '환전할 수 없어요.' };
-  /* 오브 차감 — owned 와 shards 를 같은 수만큼 줄여 '중복 = shards' 불변식 유지 (환전분을 승급 재료로 이중 사용 불가) */
+  if (!pv.ok) return { ok: false, err: pv.msg || '분해할 수 없어요.' };
+  /* 오브 차감 — owned 와 shards 를 같은 수만큼 줄여 '중복 = shards' 불변식 유지 (분해분을 승급 재료로 이중 사용 불가) */
   orbStore.owned[id] = Math.max(1, (orbStore.owned[id] || 0) - qty);
   if (!orbStore.shards) orbStore.shards = {};
   orbStore.shards[id] = Math.max(0, (orbStore.shards[id] || 0) - qty);
@@ -24760,16 +24766,16 @@ function v1398ExchangeAll(id, reward, sub) {
   if (s <= 0) return { ok: false, err: '잉여 오브가 없어요! (보유 1개는 항상 보존)' };
   return v1398Exchange(id, s, reward, sub);
 }
-/* 쌓인 환전 포인트만으로 제작권·만능 승급석 교환 */
+/* 쌓인 결정만으로 제작권·만능 승급석 교환 */
 function v1398SpendPoints(reward, sub) {
   reward = reward || v1398Reward();
-  if (reward !== 'ticket' && reward !== 'stone') return { ok: false, err: '환전 포인트는 제작권·만능 승급석 교환에만 사용해요.' };
+  if (reward !== 'ticket' && reward !== 'stone') return { ok: false, err: '결정은 제작권·만능 승급석 교환에만 사용해요.' };
   const bank = Math.max(0, Math.floor(Number(orbStore.exchPts) || 0));
   const tk = sub || v1398TicketKey();
   const price = (reward === 'ticket') ? V1398_TICKET_PTS[tk] : V1398_STONE_PTS;
   if (!price) return { ok: false, err: '없는 제작권이에요.' };
   const count = Math.floor(bank / price);
-  if (count < 1) return { ok: false, err: '환전 포인트가 부족해요! (' + bank + 'P / 필요 ' + price + 'P)' };
+  if (count < 1) return { ok: false, err: '결정이 부족해요! (보유 ' + bank + '개 / 필요 ' + price + '개)' };
   orbStore.exchPts = bank - count * price;
   const res = { ok: true, reward: reward, count: count, pts: count * price, leftPts: orbStore.exchPts };
   if (reward === 'ticket') {
@@ -24786,10 +24792,10 @@ function v1398SpendPoints(reward, sub) {
 }
 function v1398ResultMsg(r) {
   const nm = (ORB_BY_ID[r.orbId] && ORB_BY_ID[r.orbId].name) || r.orbId;
-  if (r.reward === 'dust') return nm + ' ×' + r.qty + ' 환전 → 별가루 +' + orbFmtK(r.gain) + '!';
-  if (r.reward === 'frag') return nm + ' ×' + r.qty + ' 환전 → ' + ((typeof V133_FRAG_LABEL !== 'undefined' && V133_FRAG_LABEL[r.fragKey]) || r.fragKey) + ' +' + orbFmtK(r.gain) + '!';
-  if (r.reward === 'ticket') return nm + ' ×' + r.qty + ' 환전 → ' + V1398_TICKET_NAME[r.ticketKey] + ' ×' + r.count + '장' + (r.leftPts ? ' (남는 P ' + r.leftPts + ')' : '') + '!';
-  return nm + ' ×' + r.qty + ' 환전 → 만능 승급석 ×' + r.count + '개' + (r.leftPts ? ' (남는 P ' + r.leftPts + ')' : '') + '!';
+  if (r.reward === 'dust') return nm + ' ×' + r.qty + ' 분해 → 별가루 +' + orbFmtK(r.gain) + '!';
+  if (r.reward === 'frag') return nm + ' ×' + r.qty + ' 분해 → ' + ((typeof V133_FRAG_LABEL !== 'undefined' && V133_FRAG_LABEL[r.fragKey]) || r.fragKey) + ' +' + orbFmtK(r.gain) + '!';
+  if (r.reward === 'ticket') return nm + ' ×' + r.qty + ' 분해 → ' + V1398_TICKET_NAME[r.ticketKey] + ' ×' + r.count + '장' + (r.leftPts ? ' (남는 결정 ' + r.leftPts + '개)' : '') + '!';
+  return nm + ' ×' + r.qty + ' 분해 → 만능 승급석 ×' + r.count + '개' + (r.leftPts ? ' (남는 결정 ' + r.leftPts + '개)' : '') + '!';
 }
 
 /* ---------------------------------------------------------- 3) 만능 승급석 — 실제 승급 연동 */
@@ -24926,9 +24932,12 @@ function v1398DrawMiniCurrencyIcon(kind, cx, cy, col) {
   } else if (kind === 'stone') {
     v1398DrawOmniIcon(cx, cy, 5.6);
   } else {
-    ctx.fillStyle = '#123650'; ctx.beginPath(); ctx.arc(cx, cy, 5.2, 0, TAU); ctx.fill();
-    ctx.strokeStyle = col || '#9ff0ff'; ctx.lineWidth = 1.1; ctx.stroke();
-    txt('P', cx, cy - 3.8, 6.4, col || '#9ff0ff', { align: 'center', kfont: false, df: true });
+    /* v14.1.3 — 결정: 네온 크리스탈 미니 아이콘 */
+    if (typeof v1413DrawCrystalIcon === 'function') v1413DrawCrystalIcon(cx, cy, 5.4, { glow: false });
+    else {
+      ctx.fillStyle = '#123650'; ctx.beginPath(); ctx.arc(cx, cy, 5.2, 0, TAU); ctx.fill();
+      ctx.strokeStyle = col || '#9ff0ff'; ctx.lineWidth = 1.1; ctx.stroke();
+    }
   }
   ctx.restore();
 }
@@ -24941,401 +24950,23 @@ function v1398FitTxt(s, x, y, fs, minFs, maxW, color, opts) {
   return f;
 }
 
-/* ---------------------------------------------------------- 5) 그리기 — 환전소 탭 */
-function v1398DrawOrbRow(def, x, y, w, h, selected) {
-  const R = ORB_RARITY[def.rarity] || ORB_RARITY.common;
-  const n = orbStore.owned[def.id] || 0, surplus = Math.max(0, n - 1);
-  roundRect(x, y, w, h, 10);
-  const g = ctx.createLinearGradient(x, y, x, y + h);
-  if (selected) { g.addColorStop(0, 'rgba(92,72,28,0.86)'); g.addColorStop(1, 'rgba(34,24,8,0.90)'); }
-  else { g.addColorStop(0, 'rgba(24,34,60,0.86)'); g.addColorStop(1, 'rgba(8,12,24,0.92)'); }
-  ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = selected ? '#ffe27a' : 'rgba(150,200,255,0.30)'; ctx.lineWidth = selected ? 1.6 : 1.1; ctx.stroke();
-  if (selected) { ctx.fillStyle = 'rgba(255,240,180,0.28)'; ctx.fillRect(x + 7, y + 1.2, w - 14, 0.9); }
-  drawOrbMini(x + 25, y + h / 2, 15.5, def, 1);
-  const avail = w - 46 - 8 - (selected ? 14 : 0);
-  let ns = 9.8;
-  if (measure(def.name, ns, true, { df: true }) > avail) ns = Math.max(6.8, ns * avail / measure(def.name, ns, true, { df: true }));
-  txt(def.name, x + 44, y + 6.5, ns, selected ? '#ffe9a8' : '#ffffff', { kfont: true, df: true });
-  const sub = R.en + ' · 보유 ×' + n + ' · 잉여 ' + surplus;
-  let ss = 7.2;
-  if (measure(sub, ss, true, { kb: true }) > avail) ss = Math.max(5.6, ss * avail / measure(sub, ss, true, { kb: true }));
-  txt(sub, x + 44, y + 28.5, ss, selected ? 'rgba(255,236,180,0.92)' : 'rgba(205,225,250,0.78)', { kfont: true, kb: true });
-  if (selected) {
-    ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.arc(x + w - 13, y + 13, 6.2, 0, TAU); ctx.fill();
-    txt('✓', x + w - 13, y + 8.4, 7.6, '#3a2600', { align: 'center', kfont: true, kb: true });
-  }
-  const y0 = Math.max(y, V1398_L.listTop), y1 = Math.min(y + h, V1398_L.listBot);
-  if (y1 > y0 + 0.01) uiRect('exch_orb_' + def.id, x, y0, w, y1 - y0);
-}
-
-function v1398DrawSmallBtn(id, label, x, y, w, h, enabled, accent) {
-  roundRect(x, y, w, h, 8);
-  const g = ctx.createLinearGradient(x, y, x, y + h);
-  if (enabled) { g.addColorStop(0, 'rgba(52,76,126,0.92)'); g.addColorStop(1, 'rgba(16,26,52,0.95)'); }
-  else { g.addColorStop(0, 'rgba(30,38,62,0.62)'); g.addColorStop(1, 'rgba(12,16,28,0.72)'); }
-  ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = enabled ? (accent || 'rgba(150,215,255,0.72)') : 'rgba(150,180,225,0.2)'; ctx.lineWidth = enabled ? 1.3 : 1.0; ctx.stroke();
-  if (enabled) { ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(x + 5, y + 1.2, w - 10, 0.8); }
-  txt(label, x + w / 2, y + (h - 9.8) / 2 - 0.6, 9.8, enabled ? '#eaf6ff' : 'rgba(200,215,240,0.38)', { align: 'center', kfont: false, df: true });
-  uiRect(id, x, y, w, h);
-}
-
-function v1398DrawRewardCard(key, name, x, y, w, h, on, selDef) {
-  roundRect(x, y, w, h, 11);
-  const g = ctx.createLinearGradient(x, y, x + w, y + h);
-  if (on) { g.addColorStop(0, 'rgba(92,72,28,0.88)'); g.addColorStop(1, 'rgba(34,24,8,0.92)'); }
-  else { g.addColorStop(0, 'rgba(24,34,60,0.86)'); g.addColorStop(1, 'rgba(8,12,24,0.92)'); }
-  ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = on ? '#ffe27a' : 'rgba(150,200,255,0.30)'; ctx.lineWidth = on ? 1.7 : 1.1; ctx.stroke();
-  if (on) { ctx.fillStyle = 'rgba(255,240,180,0.30)'; ctx.fillRect(x + 8, y + 1.2, w - 16, 0.9); }
-  const ix = x + 27, iy = y + h / 2;
-  if (key === 'dust') drawDustIcon(ix, iy, 8.2);
-  else if (key === 'frag') v133DrawFragmentIcon(ix, iy, 9.6, v1398FragKey());
-  else if (key === 'ticket') drawTicketIcon(ix, iy, 9.2, '#ffd84a');
-  else v1398DrawOmniIcon(ix, iy, 10.8);
-  txt(name, x + 50, y + 8, 11.2, on ? '#ffe58a' : '#ffffff', { kfont: true, df: true });
-  const rr = selDef ? selDef.rarity : null;
-  let sub = '', hint = '';
-  if (key === 'dust') { sub = rr ? ('1개 → +' + V1398_DUST[rr]) : '등급별 8 ~ 150'; hint = '강화 · HIDDEN 합성'; }
-  else if (key === 'frag') { sub = rr ? ('1개 → +' + V1398_FRAG[rr]) : '등급별 2 ~ 60'; hint = '화염 · 뇌전 · 빙결'; }
-  else if (key === 'ticket') { sub = V1398_TICKET_PTS.basic + ' / ' + V1398_TICKET_PTS.rarePlus + ' / ' + V1398_TICKET_PTS.epicPlus + 'P'; hint = '기본 · 레어↑ · 에픽↑'; }
-  else { sub = V1398_STONE_PTS + 'P → 1개'; hint = '아무 오브 승급 재료'; }
-  txt(sub, x + 50, y + 28.5, 8.2, on ? '#ffe9b0' : 'rgba(200,222,250,0.76)', { kfont: true, kb: true });
-  txt(hint, x + 50, y + 44, 7.0, 'rgba(170,195,230,0.62)', { kfont: true, kb: true });
-  if (on) {
-    ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.arc(x + w - 13, y + 13, 6.4, 0, TAU); ctx.fill();
-    txt('✓', x + w - 13, y + 8.4, 7.8, '#3a2600', { align: 'center', kfont: true, kb: true });
-  }
-  uiRect('exch_reward_' + key, x, y, w, h);
-}
-
-/* v13.9.10 — 상점 탭 래퍼(3 서브탭)가 생겨 본문만 그리는 함수로 분리.
-   래퍼가 없을 때(단독)엔 상단 장식·재화 칩을 직접 그리고, 래퍼가 있으면 래퍼가 먼저 그린다. */
-function v1398DrawExchangeTab() { v1398DrawExchangeBody(); }
+/* ---------------------------------------------------------- 5) 그리기 — 상점 탭 */
 function v1398DrawExchangeBody() {
-  const L = V1398_L;
-  const st = v1398SyncState();
-  const cands = st.cands;
-  const selId = G.exchSel;
-  const selDef = selId ? ORB_BY_ID[selId] : null;
-  const selSurplus = selId ? v1398Surplus(selId) : 0;
-  const qty = G.exchQty;
-  const reward = v1398Reward();
-  const subKey = reward === 'frag' ? v1398FragKey() : (reward === 'ticket' ? v1398TicketKey() : null);
-  const pv = selDef ? v1398Preview(selId, qty, reward, subKey) : null;
-  const pvAll = selDef ? v1398Preview(selId, selSurplus, reward, subKey) : null;
-
-  /* v13.9.10 — 상점 래퍼가 그리는 동안에는 상단 장식·재화 칩을 래퍼가 그리므로 건너뛴다 */
-  if (typeof v13910ShopWrapperActive !== 'function' || !v13910ShopWrapperActive()) {
-    /* 상단 그라데이션 장식 */
-    ctx.save();
-    const hg = ctx.createLinearGradient(0, 80, 0, 250);
-    hg.addColorStop(0, 'rgba(86,52,160,0.30)'); hg.addColorStop(1, 'rgba(10,14,26,0)');
-    ctx.fillStyle = hg; ctx.fillRect(0, 80, W, 170);
-    ctx.restore();
-
-    /* 1) 재화 요약 칩 5개 */
-    const own = orbStore.frags || {};
-    const chips = [
-      { icon: 'dust', label: '별가루', value: orbFmtK(orbStore.dust || 0), col: '#ffe9a8', edge: 'rgba(255,225,130,0.5)' },
-      { icon: 'frag', label: '파편', value: orbFmtK((own.flame || 0) + (own.bolt || 0) + (own.ice || 0)), col: '#ffb98a', edge: 'rgba(255,170,110,0.5)' },
-      { icon: 'ticket', label: '제작권', value: orbFmtK(orbTicketTotalAll()), col: '#ffd84a', edge: 'rgba(255,216,74,0.5)' },
-      { icon: 'stone', label: '승급석', value: orbFmtK(orbStore.omniStone || 0), col: '#d8c8ff', edge: 'rgba(190,160,255,0.6)' },
-      { icon: 'pts', label: '환전 P', value: orbFmtK(orbStore.exchPts || 0), col: '#9ff0ff', edge: 'rgba(120,220,255,0.5)' }
-    ];
-    const cgap = L.sumGap, cw = Math.floor((W - 20 - cgap * 4) / 5);
-    for (let i = 0; i < chips.length; i++) {
-      const c = chips[i], x = L.padX + i * (cw + cgap), y = L.sumY, h = L.sumH;
-      roundRect(x, y, cw, h, 8);
-      const g = ctx.createLinearGradient(x, y, x, y + h);
-      g.addColorStop(0, 'rgba(26,36,64,0.88)'); g.addColorStop(1, 'rgba(8,12,24,0.94)');
-      ctx.fillStyle = g; ctx.fill();
-      ctx.strokeStyle = c.edge; ctx.lineWidth = 1.1; ctx.stroke();
-      v1398DrawMiniCurrencyIcon(c.icon, x + 11, y + 10, c.col);
-      txt(c.label, x + 20, y + 4.2, 6.8, 'rgba(200,220,250,0.78)', { kfont: true, kb: true });
-      let vs = 10.6;
-      const vw = measure(c.value, vs, false, { df: true });
-      if (vw > cw - 12) vs = Math.max(7.0, vs * (cw - 12) / vw);
-      txt(c.value, x + cw / 2, y + 15.4, vs, c.col, { align: 'center', kfont: false, df: true });
-    }
-  }
-
-  /* 2) 잉여 오브 목록 */
-  txt('잉여 오브', L.padX + 2, L.listHeadY, 10.8, '#ffffff', { kfont: true, df: true });
-  const hw = measure('잉여 오브', 10.8, true, { df: true });
-  const totalSur = cands.reduce((a, o) => a + v1398Surplus(o.id), 0);
-  txt(cands.length + '종 · 잉여 ' + totalSur + '개', L.padX + 2 + hw + 8, L.listHeadY + 1.6, 8.2, '#ffe58a', { kfont: true, kb: true });
-  txt('탭해서 선택 · 위아래로 스크롤', W - L.padX, L.listHeadY + 2.4, 7.4, 'rgba(170,195,230,0.62)', { align: 'right', kfont: true, kb: true });
-  const listH = L.listBot - L.listTop;
-  ctx.save();
-  ctx.beginPath(); ctx.rect(0, L.listTop, W, listH); ctx.clip();
-  if (!cands.length) {
-    roundRect(L.padX, L.listTop + 4, W - L.padX * 2, listH - 8, 12);
-    const eg = ctx.createLinearGradient(0, L.listTop, 0, L.listBot);
-    eg.addColorStop(0, 'rgba(22,30,52,0.6)'); eg.addColorStop(1, 'rgba(8,12,22,0.72)');
-    ctx.fillStyle = eg; ctx.fill();
-    ctx.strokeStyle = 'rgba(150,200,255,0.24)'; ctx.lineWidth = 1.1; ctx.stroke();
-    txt('잉여 오브가 없어요', W / 2, L.listTop + listH / 2 - 30, 12.4, 'rgba(230,240,255,0.88)', { align: 'center', kfont: true, df: true });
-    txt('같은 오브가 2개 이상이면 1개를 남기고 잉여분만 환전할 수 있어요', W / 2, L.listTop + listH / 2 - 6, 7.8, 'rgba(190,210,240,0.68)', { align: 'center', kfont: true });
-    txt('오브 제작 · HIDDEN 합성으로 중복을 모아 보세요', W / 2, L.listTop + listH / 2 + 11, 7.8, 'rgba(190,210,240,0.52)', { align: 'center', kfont: true });
-  } else {
-    const colW = Math.floor((W - L.padX * 2 - L.colGap) / 2);
-    const step = L.rowH + L.rowGap;
-    const scroll = G.orbScroll || 0;
-    for (let i = 0; i < cands.length; i++) {
-      const col = i % 2, row = (i / 2) | 0;
-      const x = L.padX + col * (colW + L.colGap);
-      const y = L.listTop - scroll + row * step;
-      if (y + L.rowH < L.listTop - 2 || y > L.listBot + 2) continue;
-      v1398DrawOrbRow(cands[i], x, y, colW, L.rowH, cands[i].id === selId);
-    }
-  }
-  ctx.restore();
-  const maxS = v1398ExchScrollMax();
-  if (maxS > 0) {
-    const sx = W - 5, sy = L.listTop + 2, sh = listH - 6;
-    ctx.fillStyle = 'rgba(255,255,255,0.1)'; roundRect(sx, sy, 3, sh, 2); ctx.fill();
-    const rows = Math.ceil(cands.length / 2);
-    const totalH = rows * L.rowH + (rows - 1) * L.rowGap;
-    const th = Math.max(30, sh * listH / totalH);
-    const ty = sy + (sh - th) * ((G.orbScroll || 0) / Math.max(1, maxS));
-    ctx.fillStyle = 'rgba(150,220,255,0.7)'; roundRect(sx, ty, 3, th, 2); ctx.fill();
-  }
-
-  /* 3) 선택 오브 + 수량 조절 */
-  const sy = L.selY, sh = L.selH, sx = L.padX, sw = W - L.padX * 2;
-  roundRect(sx, sy, sw, sh, 12);
-  const sg = ctx.createLinearGradient(sx, sy, sx, sy + sh);
-  sg.addColorStop(0, 'rgba(30,42,76,0.9)'); sg.addColorStop(1, 'rgba(8,12,24,0.94)');
-  ctx.fillStyle = sg; ctx.fill();
-  ctx.strokeStyle = selDef ? 'rgba(255,226,122,0.62)' : 'rgba(150,200,255,0.28)'; ctx.lineWidth = 1.3; ctx.stroke();
-  ctx.fillStyle = 'rgba(255,232,150,0.32)'; ctx.fillRect(sx + 8, sy + 1.2, sw - 16, 0.9);
-  if (selDef) {
-    const R = ORB_RARITY[selDef.rarity] || ORB_RARITY.common;
-    drawOrbMini(sx + 34, sy + 27, 19.5, selDef, 1);
-    txt(selDef.name, sx + 62, sy + 5.5, 13.4, '#ffffff', { kfont: true, df: true });
-    txt(R.label + '  ·  보유 ×' + (orbStore.owned[selId] || 0) + '  ·  잉여 ' + selSurplus + '개', sx + 62, sy + 25.5, 8.4, R.col, { kfont: true, kb: true });
-  } else {
-    txt('환전할 잉여 오브가 없어요', sx + 16, sy + 16, 12.4, 'rgba(230,240,255,0.88)', { kfont: true, df: true });
-    txt('중복 오브가 2개 이상 모이면 여기서 1개를 남기고 환전할 수 있어요', sx + 16, sy + 38, 7.8, 'rgba(190,210,240,0.62)', { kfont: true });
-  }
-  const qy = sy + 54, qh = 30;
-  txt('수량', sx + 12, qy + 8.6, 8.4, 'rgba(200,220,250,0.74)', { kfont: true, kb: true });
-  const decX = sx + 42, decW = 34;
-  v1398DrawSmallBtn('exch_qty_dec', '−1', decX, qy, decW, qh, !!selDef && qty > 1);
-  const qvX = decX + decW + 6, qvW = 56;
-  roundRect(qvX, qy, qvW, qh, 8);
-  ctx.fillStyle = 'rgba(6,10,20,0.86)'; ctx.fill();
-  ctx.strokeStyle = selDef ? 'rgba(150,210,255,0.55)' : 'rgba(150,190,235,0.25)'; ctx.lineWidth = 1.2; ctx.stroke();
-  txt(selDef ? String(qty) : '0', qvX + qvW / 2, qy + 6.2, 14.4, selDef ? '#ffffff' : 'rgba(200,215,240,0.4)', { align: 'center', kfont: false, df: true });
-  const incX = qvX + qvW + 6;
-  v1398DrawSmallBtn('exch_qty_inc', '+1', incX, qy, decW, qh, !!selDef && qty < selSurplus);
-  const mxX = incX + decW + 6, mxW = 46;
-  v1398DrawSmallBtn('exch_qty_max', 'MAX', mxX, qy, mxW, qh, !!selDef && qty < selSurplus, 'rgba(255,226,122,0.8)');
-  if (selDef) txt('잉여 ' + selSurplus + '개 중 ' + qty + '개 선택', sx + sw - 12, qy + 9.2, 8.0, 'rgba(200,222,250,0.78)', { align: 'right', kfont: true, kb: true });
-
-  /* 4) 환전 대상 4종 */
-  txt('환전 대상', L.padX + 2, L.rewHeadY, 10.8, '#ffffff', { kfont: true, df: true });
-  txt('고른 오브를 바꿀 재화를 선택하세요', L.padX + 2 + measure('환전 대상', 10.8, true, { df: true }) + 8, L.rewHeadY + 1.8, 7.8, 'rgba(190,220,250,0.7)', { kfont: true });
-  const rw = Math.floor((W - L.padX * 2 - L.rewGap) / 2), rh = L.rewH;
-  for (let i = 0; i < V1398_REWARDS.length; i++) {
-    const r = V1398_REWARDS[i], col = i % 2, row = (i / 2) | 0;
-    const x = L.padX + col * (rw + L.rewGap), y = L.rewTop + row * (rh + L.rewGap);
-    v1398DrawRewardCard(r.key, r.name, x, y, rw, rh, reward === r.key, selDef);
-  }
-
-  /* 5) 세부 선택 (파편 원소 · 제작권 종류) 또는 안내 */
-  const subY = L.subY, subH = L.subH, sx2 = L.padX, sw2 = W - L.padX * 2;
-  if (reward === 'frag') {
-    const cw3 = Math.floor((sw2 - 12) / 3);
-    for (let i = 0; i < 3; i++) {
-      const k = V1398_FRAG_KEYS[i], on = v1398FragKey() === k;
-      const x = sx2 + i * (cw3 + 6), y = subY, h = subH;
-      roundRect(x, y, cw3, h, 9);
-      const g = ctx.createLinearGradient(x, y, x, y + h);
-      if (on) { g.addColorStop(0, 'rgba(255,226,140,0.30)'); g.addColorStop(1, 'rgba(70,48,10,0.82)'); }
-      else { g.addColorStop(0, 'rgba(24,34,60,0.82)'); g.addColorStop(1, 'rgba(8,12,24,0.9)'); }
-      ctx.fillStyle = g; ctx.fill();
-      ctx.strokeStyle = on ? V1398_FRAG_COL[k] : 'rgba(150,200,255,0.28)'; ctx.lineWidth = on ? 1.6 : 1.0; ctx.stroke();
-      v133DrawFragmentIcon(x + 23, y + h / 2, 10.2, k);
-      const nm = V1398_FRAG_NAME[k] + ' 파편';
-      v1398FitTxt(nm, x + 42, y + (h - 9.6) / 2 - 0.6, 9.6, 6.8, cw3 - 48, on ? V1398_FRAG_COL[k] : 'rgba(220,235,255,0.84)', { kfont: true, df: true });
-      uiRect('exch_frag_' + k, x, y, cw3, h);
-    }
-  } else if (reward === 'ticket') {
-    const keys = ['basic', 'rarePlus', 'epicPlus'];
-    const cw3 = Math.floor((sw2 - 12) / 3);
-    for (let i = 0; i < 3; i++) {
-      const k = keys[i], on = v1398TicketKey() === k;
-      const x = sx2 + i * (cw3 + 6), y = subY, h = subH;
-      roundRect(x, y, cw3, h, 9);
-      const g = ctx.createLinearGradient(x, y, x, y + h);
-      if (on) { g.addColorStop(0, 'rgba(255,226,140,0.30)'); g.addColorStop(1, 'rgba(70,48,10,0.82)'); }
-      else { g.addColorStop(0, 'rgba(24,34,60,0.82)'); g.addColorStop(1, 'rgba(8,12,24,0.9)'); }
-      ctx.fillStyle = g; ctx.fill();
-      ctx.strokeStyle = on ? V1398_TICKET_COL[k] : 'rgba(150,200,255,0.28)'; ctx.lineWidth = on ? 1.6 : 1.0; ctx.stroke();
-      drawTicketIcon(x + 17, y + h / 2, 6.4, V1398_TICKET_COL[k]);
-      txt(V1398_TICKET_SHORT[k], x + 28, y + (h - 9.4) / 2 - 0.6, 9.4, on ? V1398_TICKET_COL[k] : 'rgba(220,235,255,0.86)', { kfont: true, df: true });
-      txt(V1398_TICKET_PTS[k] + 'P', x + cw3 - 8, y + (h - 9.2) / 2 - 0.2, 9.2, on ? '#ffe9a8' : 'rgba(190,215,245,0.72)', { align: 'right', kfont: false, df: true });
-      uiRect('exch_ticket_' + k, x, y, cw3, h);
-    }
-  } else {
-    roundRect(sx2, subY, sw2, subH, 9);
-    ctx.fillStyle = 'rgba(14,20,38,0.72)'; ctx.fill();
-    ctx.strokeStyle = 'rgba(150,200,255,0.22)'; ctx.lineWidth = 1; ctx.stroke();
-    if (reward === 'dust') {
-      v1398FitTxt('환전 비율 — 커먼 +8 · 레어 +20 · 에픽 +55 · 레전 +150 · HIDDEN +120', sx2 + 10, subY + 5.5, 8.0, 6.4, sw2 - 20, 'rgba(255,233,168,0.94)', { kfont: true });
-      v1398FitTxt('별의 오브 합성가 200 별가루 > 환전가 120 · 합성↔환전 무한 복사 차단', sx2 + 10, subY + 19.5, 7.2, 5.8, sw2 - 20, 'rgba(190,215,245,0.66)', { kfont: true });
-    } else {
-      v1398FitTxt('만능 승급석 1개 = ' + V1398_STONE_PTS + 'P · 오브 승급 시 중복 부족분을 대신 소모', sx2 + 10, subY + 5.5, 8.0, 6.4, sw2 - 20, 'rgba(216,200,255,0.95)', { kfont: true });
-      v1398FitTxt('아무 오브나 1~15성 승급 가능 (HIDDEN 포함) · 오브 상세 창에서 사용', sx2 + 10, subY + 19.5, 7.2, 5.8, sw2 - 20, 'rgba(190,215,245,0.66)', { kfont: true });
-    }
-  }
-
-  /* 6) 미리보기 + 보유 포인트만 사용 */
-  const prevY = L.prevY;
-  let prevTxt = '', prevOk = false;
-  if (!selDef) prevTxt = '환전할 잉여 오브가 없어요';
-  else if (reward === 'dust') { prevTxt = selDef.name + ' ×' + qty + '  →  별가루 +' + orbFmtK(pv.gain); prevOk = true; }
-  else if (reward === 'frag') { prevTxt = selDef.name + ' ×' + qty + '  →  ' + V133_FRAG_LABEL[pv.fragKey] + ' +' + orbFmtK(pv.gain); prevOk = true; }
-  else if (reward === 'ticket') {
-    prevTxt = pv.ok ? (selDef.name + ' ×' + qty + ' (' + pv.pts + 'P)  →  ' + V1398_TICKET_NAME[pv.ticketKey] + ' ×' + pv.count + '장' + (pv.leftPts ? '  ·  남는 P ' + pv.leftPts : ''))
-      : (selDef.name + ' ×' + qty + ' (' + pv.pts + 'P)  →  ' + pv.msg);
-    prevOk = pv.ok;
-  } else {
-    prevTxt = pv.ok ? (selDef.name + ' ×' + qty + ' (' + pv.pts + 'P)  →  만능 승급석 ×' + pv.count + '개' + (pv.leftPts ? '  ·  남는 P ' + pv.leftPts : ''))
-      : (selDef.name + ' ×' + qty + ' (' + pv.pts + 'P)  →  ' + pv.msg);
-    prevOk = pv.ok;
-  }
-  const bank = Math.max(0, Math.floor(Number(orbStore.exchPts) || 0));
-  const bankPrice = reward === 'ticket' ? V1398_TICKET_PTS[v1398TicketKey()] : V1398_STONE_PTS;
-  const bankCount = (reward === 'ticket' || reward === 'stone') ? Math.floor(bank / bankPrice) : 0;
-  const ptsBtnW = 98;
-  const prevMaxW = W - L.padX - 6 - (bankCount >= 1 ? (ptsBtnW + 8) : 0) - 4;
-  v1398FitTxt(prevTxt, L.padX + 4, prevY + 4, 9.8, 6.4, prevMaxW, prevOk ? '#ffe9a8' : 'rgba(255,170,170,0.86)', { kfont: true, kb: true });
-  if (bankCount >= 1) {
-    const bx = W - L.padX - ptsBtnW, by = prevY - 1, bh = 24;
-    roundRect(bx, by, ptsBtnW, bh, 8);
-    const bg = ctx.createLinearGradient(bx, by, bx, by + bh);
-    bg.addColorStop(0, 'rgba(24,72,86,0.94)'); bg.addColorStop(1, 'rgba(8,30,44,0.96)');
-    ctx.fillStyle = bg; ctx.fill();
-    ctx.strokeStyle = 'rgba(120,230,255,0.75)'; ctx.lineWidth = 1.3; ctx.stroke();
-    txt('보유 P로 ×' + bankCount + (reward === 'ticket' ? '장' : '개'), bx + ptsBtnW / 2, by + 5.4, 8.8, '#bff4ff', { align: 'center', kfont: true, df: true });
-    uiRect('exch_pts_go', bx, by, ptsBtnW, bh);
-  }
-
-  /* 7) 실행 버튼 — 일괄 환전 / 환전하기 */
-  const ay = L.actY, ah = L.actH;
-  const allW = 140, goW = W - L.padX * 2 - allW - 8;
-  const allX = L.padX, goX = allX + allW + 8;
-  const canAll = !!(selDef && pvAll && pvAll.ok);
-  const canGo = !!(selDef && pv && pv.ok);
-  // 일괄 환전 (보조 버튼)
-  {
-    const x = allX, y = ay, w = allW, h = ah;
-    roundRect(x, y, w, h, 11);
-    const g = ctx.createLinearGradient(x, y, x, y + h);
-    if (canAll) { g.addColorStop(0, 'rgba(44,86,124,0.96)'); g.addColorStop(1, 'rgba(12,30,54,0.97)'); }
-    else { g.addColorStop(0, 'rgba(30,40,66,0.62)'); g.addColorStop(1, 'rgba(12,16,28,0.72)'); }
-    ctx.fillStyle = g; ctx.fill();
-    ctx.strokeStyle = canAll ? 'rgba(130,225,255,0.85)' : 'rgba(150,180,225,0.22)'; ctx.lineWidth = canAll ? 1.5 : 1.1; ctx.stroke();
-    if (canAll) { ctx.fillStyle = 'rgba(220,245,255,0.28)'; ctx.fillRect(x + 8, y + 1.3, w - 16, 0.9); }
-    txt('일괄 환전', x + w / 2, y + 8.5, 12.2, canAll ? '#dff6ff' : 'rgba(200,215,240,0.4)', { align: 'center', kfont: true, df: true });
-    const asub = selDef ? ('잉여 ' + selSurplus + '개 전부') : '잉여 없음';
-    txt(asub, x + w / 2, y + 28.5, 7.6, canAll ? 'rgba(190,236,255,0.86)' : 'rgba(190,205,230,0.4)', { align: 'center', kfont: true, kb: true });
-    uiRect('exch_all', x, y, w, h);
-  }
-  // 환전하기 (주요 버튼)
-  {
-    const x = goX, y = ay, w = goW, h = ah;
-    roundRect(x, y, w, h, 11);
-    if (canGo) {
-      const pul = 0.5 + 0.5 * Math.sin((G.t || 0) * 4.6);
-      ctx.save();
-      ctx.shadowColor = 'rgba(255,220,90,' + (0.42 + 0.4 * pul).toFixed(2) + ')';
-      ctx.shadowBlur = 8 + 8 * pul;
-      roundRect(x, y, w, h, 11);
-      const g = ctx.createLinearGradient(x, y, x, y + h);
-      g.addColorStop(0, 'rgba(255,246,180,0.99)'); g.addColorStop(0.5, 'rgba(255,228,126,0.99)'); g.addColorStop(1, 'rgba(255,196,52,0.99)');
-      ctx.fillStyle = g; ctx.fill();
-      ctx.strokeStyle = 'rgba(255,252,224,' + (0.72 + 0.28 * pul).toFixed(2) + ')'; ctx.lineWidth = 1.5 + 0.5 * pul; ctx.stroke();
-      ctx.restore();
-      txt('환전하기', x + w / 2, y + 7.5, 13.2, '#2a1a00', { align: 'center', kfont: true, df: true });
-      txt('오브 ' + qty + '개 환전', x + w / 2, y + 28.5, 7.8, 'rgba(60,36,0,0.86)', { align: 'center', kfont: true, kb: true });
-    } else {
-      const g = ctx.createLinearGradient(x, y, x, y + h);
-      g.addColorStop(0, 'rgba(42,48,78,0.66)'); g.addColorStop(1, 'rgba(14,18,32,0.76)');
-      ctx.fillStyle = g; ctx.fill();
-      ctx.strokeStyle = 'rgba(160,190,235,0.26)'; ctx.lineWidth = 1.1; ctx.stroke();
-      txt('환전하기', x + w / 2, y + 7.5, 13.2, 'rgba(200,215,240,0.45)', { align: 'center', kfont: true, df: true });
-      const gsub = !selDef ? '잉여 오브 없음' : (!pv.ok ? (pv.msg || '환전 불가') : '');
-      v1398FitTxt(gsub, x + w / 2, y + 28.5, 7.6, 5.8, w - 16, 'rgba(255,170,170,0.7)', { align: 'center', kfont: true, kb: true });
-    }
-    uiRect('exch_go', x, y, w, h);
-  }
-
-  /* 8) 안내 */
-  const hy = L.helpY;
-  v1398FitTxt('• 잉여 수량 = 보유 − 1 · 최소 1개는 항상 보존 (보유 1개는 환전 불가)', L.padX + 2, hy, 7.2, 6.0, W - 24, 'rgba(180,205,238,0.62)', { kfont: true });
-  v1398FitTxt('• 환전 포인트 = 커먼 ' + V1398_PTS.common + ' · 레어 ' + V1398_PTS.rare + ' · 에픽 ' + V1398_PTS.epic + ' · 레전 ' + V1398_PTS.legendary + ' · HIDDEN ' + V1398_PTS.hidden + 'P (제작권·만능 승급석 교환)', L.padX + 2, hy + 11.5, 7.2, 6.0, W - 24, 'rgba(180,205,238,0.62)', { kfont: true });
-  v1398FitTxt('• 환전한 중복은 승급 재료(shards)에서도 함께 차감 — 이중 사용 불가', L.padX + 2, hy + 23, 7.2, 6.0, W - 24, 'rgba(180,205,238,0.62)', { kfont: true });
+  /* v14.1.3 — 기존 보상 종류 선택 교환 UI 제거 · 새 '진짜 오브 분해' 페이지로 위임 */
+  if (typeof v1413DrawDisassemblePage === 'function') v1413DrawDisassemblePage();
 }
 
 /* ---------------------------------------------------------- 6) 탭 처리 */
 function v1398ExchTap(id) {
   if (!id || id.indexOf('exch_') !== 0) return false;
-  if (id.indexOf('exch_orb_') === 0) return false;   /* 목록 행은 orbPointerDown 의 드래그 판정에서 처리 */
-  v1398SyncState();
-  const id0 = G.exchSel;
-  const sfx = (n) => { if (G.sound && typeof AU !== 'undefined' && AU.sfx) AU.sfx(n); };
-  if (id === 'exch_qty_dec') { if (id0) G.exchQty = Math.max(1, (G.exchQty || 1) - 1); sfx('select'); return true; }
-  if (id === 'exch_qty_inc') { if (id0) G.exchQty = Math.min(v1398Surplus(id0), (G.exchQty || 0) + 1); sfx('select'); return true; }
-  if (id === 'exch_qty_max') { if (id0) G.exchQty = Math.max(1, v1398Surplus(id0)); sfx('select'); return true; }
-  if (id.indexOf('exch_reward_') === 0) {
-    const r = id.slice(12);
-    if (r === 'dust' || r === 'frag' || r === 'ticket' || r === 'stone') G.exchReward = r;
-    sfx('select'); return true;
-  }
-  if (id.indexOf('exch_frag_') === 0) {
-    const k = id.slice(10);
-    if (V1398_FRAG_KEYS.indexOf(k) >= 0) { G.exchFrag = k; G.exchReward = 'frag'; }
-    sfx('select'); return true;
-  }
-  if (id.indexOf('exch_ticket_') === 0) {
-    const k = id.slice(12);
-    if (V1398_TICKET_PTS[k]) { G.exchTicket = k; G.exchReward = 'ticket'; }
-    sfx('select'); return true;
-  }
-  if (id === 'exch_go' || id === 'exch_all') {
-    if (!id0) { orbToast('환전할 잉여 오브가 없어요'); sfx('cancel'); return true; }
-    const rw = v1398Reward();
-    const sub = rw === 'frag' ? v1398FragKey() : (rw === 'ticket' ? v1398TicketKey() : null);
-    const r = (id === 'exch_all') ? v1398ExchangeAll(id0, rw, sub) : v1398Exchange(id0, G.exchQty, rw, sub);
-    if (!r.ok) { orbToast(r.err || '환전할 수 없어요'); sfx('cancel'); return true; }
-    orbToast(v1398ResultMsg(r));
-    sfx('save');
-    v1398SyncState();
-    return true;
-  }
-  if (id === 'exch_pts_go') {
-    const rw = v1398Reward();
-    const r = v1398SpendPoints(rw, rw === 'ticket' ? v1398TicketKey() : null);
-    if (!r.ok) { orbToast(r.err || '환전 포인트가 부족해요'); sfx('cancel'); return true; }
-    orbToast(r.reward === 'ticket'
-      ? ('환전 포인트 ' + r.pts + 'P → ' + V1398_TICKET_NAME[r.ticketKey] + ' ×' + r.count + '장!')
-      : ('환전 포인트 ' + r.pts + 'P → 만능 승급석 ×' + r.count + '개!'));
-    sfx('save');
-    v1398SyncState();
-    return true;
-  }
+  /* v14.1.3 — 새 분해 페이지는 dis_* 버튼 사용 · 잉여 오브 행(exch_orb_*)은 드래그 판정에서 처리 */
   return false;
 }
 
 /* ---------------------------------------------------------- 7) 무한 복사 수학적 차단 증명 */
-/* v14.1.1 — 오브 1개의 '환전 P 환산 가치'. 직접 P 뿐 아니라
-   별가루·파편을 모아 HIDDEN 합성(200개 → 1개) 후 환전 P(hidden)로 바꾸는 우회 경로까지 포함한다.
-   별가루·파편 1개 가치 = V1398_PTS.hidden / 200 (= 0.6P). 오브 가치 = max(직접 P, 0.6×별가루, 0.6×파편). */
+/* v14.1.1 — 오브 1개의 '결정 환산 가치'. 직접 결정 뿐 아니라
+   별가루·파편을 모아 HIDDEN 합성(200개 → 1개) 후 결정(hidden)로 바꾸는 우회 경로까지 포함한다.
+   별가루·파편 1개 가치 = V1398_PTS.hidden / 200 (= 0.6 결정). 오브 가치 = max(직접 결정, 0.6×별가루, 0.6×파편). */
 const V1398_HIDDEN_SYNTH = 200;   /* v13.3 — HIDDEN 합성 비용: 별가루 ×200 / 속성 파편 ×200 */
 function v1398DustP() { return (V1398_PTS.hidden || 0) / V1398_HIDDEN_SYNTH; }
 function v1398PVal(r) {
@@ -25405,7 +25036,7 @@ function v1398EconomyProof() {
     stone: {
       priceP: V1398_STONE_PTS, hiddenPt: V1398_PTS.hidden, hiddenToStones: stonesFromHidden, refundP: refundP,
       sink: true, blocked: true,
-      note: '만능 승급석은 승급 재료로만 소모(되돌아오는 전환 없음 → 순환 불가) · HIDDEN 1개(' + V1398_PTS.hidden + 'P) → 승급석 ' + stonesFromHidden + '개 + ' + refundP + 'P'
+      note: '만능 승급석은 승급 재료로만 소모(되돌아오는 전환 없음 → 순환 불가) · HIDDEN 1개(' + V1398_PTS.hidden + ' 결정) → 승급석 ' + stonesFromHidden + '개 + ' + refundP + 'P'
     },
     allBlocked: tickets.basic.blocked && tickets.rarePlus.blocked && tickets.epicPlus.blocked && V1398_DUST.hidden < hiddenSynth && V1398_FRAG.hidden < hiddenSynth
   };
@@ -25475,7 +25106,7 @@ const V1398_DEBUG = {
    ⑤ 능력: HIDDEN 4종 능력 100% 합산 (화염·뇌전·빙결 패시브 + 별의 오브 별가루·파편 보너스 + 4종 고유 능력)
         + 통합 액티브 「제네시스 각성」 (전투당 3회)
         · 각 HIDDEN 의 현재 초월·강화 수치 실시간 반영 / HIDDEN 과 함께 장착해도 중복 2배 없음
-   ⑥ 제작(뽑기)·선택상자·환전소에서 절대 등장·환전 불가 (보호)
+   ⑥ 제작(뽑기)·선택상자·상점에서 절대 등장·분해 불가 (보호)
    ⑦ 제작자 전용 ADMIN 태그 — localStorage['ut_profile_code_v1'] === 'QTRNMMFR' 기기에서만 표시
    ⑧ 오브 공격 데미지 전용 밸런스: orbAtk() 총 곱연산 소프트 캡(상한 2.0) + startStrike/turnStrike 고정딜 55% 인하
         · 보상 보너스 · 피해 감소 · 회복/보호막/유틸 수치는 100% 무변경
@@ -26356,23 +25987,23 @@ const V1399_DEBUG = {
 };
 
 /* =====================================================================
-   v13.9.10 — 🛍️ 상점 탭 통합 개편 (오브 분해 / 별가루 상점 / 포인트 상점)
+   v13.9.10 — 🛍️ 상점 탭 통합 개편 (오브 분해 / 별가루 상점 / 결정 상점)
    + 6개 상단 탭 · 3개 상점 서브탭 Canvas 벡터 미니 아이콘
 
-   ① 상단 탭 이름: 환전소 → 상점 · 모든 탭 왼쪽에 통일 톤 벡터 미니 아이콘
+   ① 상단 탭 이름: 상점 → 상점 · 모든 탭 왼쪽에 통일 톤 벡터 미니 아이콘
       (활성 = 어두운/골드 포인트 · 비활성 = 시안/실버 톤)
    ② 상점 탭 내부 3개 서브탭 (원스톱):
-        · 오브 분해    — v13.9.8 환전소 본문 그대로 (별가루/파편/제작권/만능 승급석 + 일괄 환전)
+        · 오브 분해    — v13.9.8 상점 본문 그대로 (별가루/파편/제작권/만능 승급석 + 일괄 분해)
         · 별가루 상점  — HIDDEN·ULTRA 제외! 원하는 오브 직접 선택 구매
               별가루 10,000 → LEGENDARY 1개
               별가루  5,000 → EPIC 1개
               별가루  1,000 → RARE 또는 COMMON 1개
-        · 포인트 상점  — 환전 P(exchPts)로 구매하는 모든 상품 한곳에 정리
-              [v14.1.1 물가] 기본 제작권 17P / 레어↑ 30P / 에픽↑ 55P / 만능 승급석 35P
-              + 별가루 ×100 (65P) · 속성 파편 ×50 (40P · 화염/뇌전/빙결 선택)
-              + 에픽 확정 선택 (60P) · 레전더리 확정 선택 (140P)
-              + 만능 승급석 ×5 (160P · 1개당 32P · 15P 할인)
-              (환전 P 지급: 커먼 2 / 레어 6 / 에픽 20 / 레전 60 / HIDDEN 120P)
+        · 결정 상점  — 결정(exchPts)로 구매하는 모든 상품 한곳에 정리
+              [v14.1.1 물가] 기본 제작권 17 결정 / 레어↑ 30 결정 / 에픽↑ 55 결정 / 만능 승급석 35 결정
+              + 별가루 ×100 (65 결정) · 속성 파편 ×50 (40 결정 · 화염/뇌전/빙결 선택)
+              + 에픽 확정 선택 (60 결정) · 레전더리 확정 선택 (140 결정)
+              + 만능 승급석 ×5 (160 결정 · 1개당 32 결정 · 15 결정 할인)
+              (결정 지급: 커먼 2 / 레어 6 / 에픽 20 / 레전 60 / HIDDEN 120 결정)
    ③ 오브 선택 모달: 기존 선택상자와 같은 챔퍼/사이버체 룩 · 등급 필터 · 미보유 우선 정렬
    ④ 무한 복사 수학적 차단: 모든 재화 전환 그래프의 모든 순환(cycle)의 이득률 < 1
       (Bellman-Ford / Floyd-Warshall 로그-가중 최대 경로로 기계 증명 → v13910EconomyProof)
@@ -26385,7 +26016,7 @@ const V13910_TAB_MEASURE = {};   /* drawOrbHeader 가 매 프레임 기록하는
 const V13910_SHOP_SUBS = [
   { key: 'disassemble', label: '오브 분해', icon: 'disassemble' },
   { key: 'dust', label: '별가루 상점', icon: 'dustshop' },
-  { key: 'pts', label: '포인트 상점', icon: 'ptsshop' }
+  { key: 'pts', label: '결정 상점', icon: 'ptsshop' }
 ];
 /* 별가루 상점 — HIDDEN · ULTRA 제외 (합성·각성 전용) */
 const V13910_DUST_TIERS = [
@@ -26393,7 +26024,8 @@ const V13910_DUST_TIERS = [
   { tier: 'epic', price: 5000, label: 'EPIC', title: '에픽 오브 선택', desc: '원하는 에픽 오브 1개를 직접 골라 확정 획득', note: 'HIDDEN · ULTRA 제외', rarities: ['epic'], col: '#ffb3c8' },
   { tier: 'rarecommon', price: 1000, label: 'RARE / COMMON', title: '레어 · 커먼 오브 선택', desc: '원하는 레어 또는 커먼 오브 1개를 직접 골라 확정 획득', note: 'HIDDEN · ULTRA 제외', rarities: ['rare', 'common'], col: '#a6e4ff' }
 ];
-/* 포인트 상점 — 환전 포인트(exchPts)로 구매하는 모든 상품 */
+/* 결정 상점 — 결정(exchPts)로 구매하는 모든 상품 */
+const V13910_CURRENCY = '결정';
 const V13910_PTS_ITEMS = [
   { key: 'ticket_basic', name: '기본 제작권', desc: '뽑기 1회 · 모든 등급 등장', price: 17, icon: 'ticket', col: '#ffd24c', act: { type: 'ticket', ticket: 'basic', count: 1 } },
   { key: 'ticket_rarePlus', name: '레어↑ 제작권', desc: '뽑기 1회 · 레어 이상 확정', price: 30, icon: 'ticket', col: '#4fc3f7', act: { type: 'ticket', ticket: 'rarePlus', count: 1 } },
@@ -26403,7 +26035,7 @@ const V13910_PTS_ITEMS = [
   { key: 'frag50', name: '속성 파편 ×50', desc: '화염 · 뇌전 · 빙결 중 선택 (+50)', price: 40, icon: 'frag', col: '#ffb98a', act: { type: 'frag', amount: 50 } },
   { key: 'pick_epic', name: '에픽 확정 선택', desc: '원하는 에픽 오브 1개를 직접 골라 획득', price: 60, icon: 'orb', tier: 'epic', col: '#ffb3c8', act: { type: 'pick', tier: 'epic' } },
   { key: 'pick_legendary', name: '레전더리 확정 선택', desc: '원하는 레전더리 오브 1개를 직접 골라 획득', price: 140, icon: 'orb', tier: 'legendary', col: '#a8f2d8', act: { type: 'pick', tier: 'legendary' } },
-  { key: 'stone5', name: '만능 승급석 ×5', desc: '5개 묶음 · 15P 할인 (1개당 32P)', price: 160, icon: 'stone', col: '#d8c8ff', act: { type: 'stone', count: 5 } }
+  { key: 'stone5', name: '만능 승급석 ×5', desc: '5개 묶음 · 15 결정 할인 (1개당 32 결정)', price: 160, icon: 'stone', col: '#d8c8ff', act: { type: 'stone', count: 5 } }
 ];
 const V13910_SHOP_L = {
   subY: 86, subH: 30, subGap: 6,
@@ -26412,7 +26044,7 @@ const V13910_SHOP_L = {
 };
 const V13910_PICK_CW = 84, V13910_PICK_CH = 104, V13910_PICK_GAP = 5, V13910_PICK_COLS = 4, V13910_PICK_ROWS = 4;
 
-/* v13.9.10 — 오브 분해(기존 환전소) 본문 레이아웃을 서브탭 아래(+36px)로 내린다 */
+/* v13.9.10 — 오브 분해(기존 상점) 본문 레이아웃을 서브탭 아래(+36px)로 내린다 */
 if (typeof V1398_L !== 'undefined' && V1398_L) {
   Object.assign(V1398_L, {
     sumY: 122, sumH: 34,
@@ -26519,10 +26151,12 @@ function v13910DrawTabIcon(kind, cx, cy, r, on) {
     v13910Star4(cx - r * 0.12, cy + r * 0.12, r * 0.95, 0.38); ctx.fillStyle = col; ctx.fill();
     v13910Star4(cx + r * 0.78, cy - r * 0.76, r * 0.4, 0.4); ctx.fillStyle = col; ctx.fill();
   } else if (kind === 'ptsshop') {
-    /* P 코인 (포인트 상점) */
-    ctx.beginPath(); ctx.arc(cx, cy, r * 0.95, 0, TAU);
-    ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.stroke();
-    txt('P', cx, cy - r * 0.66, r * 1.42, col, { align: 'center', kfont: false, df: true });
+    /* 네온 크리스탈 (결정 상점) */
+    if (typeof v1413DrawCrystalIcon === 'function') v1413DrawCrystalIcon(cx, cy, r * 1.08, { glow: false });
+    else {
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.95, 0, TAU);
+      ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.stroke();
+    }
   }
   ctx.restore();
 }
@@ -26536,7 +26170,7 @@ function v13910DrawCurrencyChips(y, h) {
     { icon: 'frag', label: '파편', value: orbFmtK((own.flame || 0) + (own.bolt || 0) + (own.ice || 0)), col: '#ffb98a', edge: 'rgba(255,170,110,0.5)' },
     { icon: 'ticket', label: '제작권', value: orbFmtK(orbTicketTotalAll()), col: '#ffd84a', edge: 'rgba(255,216,74,0.5)' },
     { icon: 'stone', label: '승급석', value: orbFmtK(orbStore.omniStone || 0), col: '#d8c8ff', edge: 'rgba(190,160,255,0.6)' },
-    { icon: 'pts', label: '환전 P', value: orbFmtK(orbStore.exchPts || 0), col: '#9ff0ff', edge: 'rgba(120,220,255,0.5)' }
+    { icon: 'pts', label: '결정', value: orbFmtK(orbStore.exchPts || 0), col: '#9ff0ff', edge: 'rgba(120,220,255,0.5)' }
   ];
   for (let i = 0; i < chips.length; i++) {
     const c = chips[i], x = x0 + i * (cw + gap), yy = y;
@@ -26563,7 +26197,7 @@ function v13910DrawShopTab() {
   hg.addColorStop(0, 'rgba(86,52,160,0.30)'); hg.addColorStop(1, 'rgba(10,14,26,0)');
   ctx.fillStyle = hg; ctx.fillRect(0, 80, W, 170);
   ctx.restore();
-  /* 3 서브탭 바 — 오브 분해 / 별가루 상점 / 포인트 상점 */
+  /* 3 서브탭 바 — 오브 분해 / 별가루 상점 / 결정 상점 */
   const gap = V13910_SHOP_L.subGap, sw = Math.floor((W - 20 - gap * 2) / 3);
   const sy = V13910_SHOP_L.subY, sh = V13910_SHOP_L.subH;
   for (let i = 0; i < V13910_SHOP_SUBS.length; i++) {
@@ -26592,7 +26226,8 @@ function v13910DrawShopTab() {
   /* 재화 요약 칩 (전 서브탭 공통) */
   v13910DrawCurrencyChips(V13910_SHOP_L.sumY, V13910_SHOP_L.sumH);
   if (sub === 'disassemble') {
-    if (typeof v1398DrawExchangeBody === 'function') v1398DrawExchangeBody();
+    if (typeof v1413DrawDisassemblePage === 'function') v1413DrawDisassemblePage();
+    else if (typeof v1398DrawExchangeBody === 'function') v1398DrawExchangeBody();
     else if (typeof v1398DrawExchangeTab === 'function') v1398DrawExchangeTab();
   } else if (sub === 'dust') v13910DrawDustShop();
   else v13910DrawPtsShop();
@@ -26669,14 +26304,14 @@ function v13910DrawDustShop() {
     ['• 별가루 1,000 → 원하는 RARE 또는 COMMON 오브 1개 선택', 'rgba(255,233,168,0.94)'],
     ['• HIDDEN · ULTRA 등급은 별가루 상점에서 구매 불가 (합성 · 각성 전용)', 'rgba(255,170,190,0.86)'],
     ['• 보유 중인 오브를 고르면 중복 +1 (승급 재료) — 미보유 오브가 먼저 정렬돼요', 'rgba(190,215,245,0.72)'],
-    ['• 별가루 환전 최대 150(LEGENDARY) < 최저 구매가 1,000 → 무한 복사 수학적 차단', 'rgba(190,215,245,0.66)']
+    ['• 별가루 분해 최대 150(LEGENDARY) < 최저 구매가 1,000 → 무한 복사 수학적 차단', 'rgba(190,215,245,0.66)']
   ];
   for (let i = 0; i < lines.length; i++) {
     v1398FitTxt(lines[i][0], padX + 10, iy + 10 + i * 16.2, 8.2, 6.0, W - padX * 2 - 20, lines[i][1], { kfont: true });
   }
 }
 
-/* ---------------------------------------------------------- 7) 포인트 상점 */
+/* ---------------------------------------------------------- 7) 결정 상점 */
 function v13910DrawPtsIcon(it, cx, cy) {
   if (it.icon === 'ticket') drawTicketIcon(cx, cy, 9.2, it.col || '#ffd84a');
   else if (it.icon === 'stone') v1398DrawOmniIcon(cx, cy, 10.6);
@@ -26689,9 +26324,9 @@ function v13910DrawPtsIcon(it, cx, cy) {
 }
 function v13910DrawPtsShop() {
   const padX = 10;
-  txt('포인트 상점', padX + 2, 161, 13.0, '#9ff0ff', { kfont: true, df: true });
-  const hw = measure('포인트 상점', 13.0, true, { df: true });
-  v1398FitTxt('오브 분해로 모은 환전 P로 구매 · 9종 상품', padX + 2 + hw + 8, 165.5, 7.8, 6.0, W - padX * 2 - hw - 14, 'rgba(190,220,250,0.72)', { kfont: true });
+  txt('결정 상점', padX + 2, 161, 13.0, '#9ff0ff', { kfont: true, df: true });
+  const hw = measure('결정 상점', 13.0, true, { df: true });
+  v1398FitTxt('오브 분해로 모은 결정으로 구매 · 9종 상품', padX + 2 + hw + 8, 165.5, 7.8, 6.0, W - padX * 2 - hw - 14, 'rgba(190,220,250,0.72)', { kfont: true });
   const bank = v13910Pts();
   const rowX = padX, rowW = W - padX * 2, rowH = 52, rgap = 6, y0 = 182;
   for (let i = 0; i < V13910_PTS_ITEMS.length; i++) {
@@ -26707,10 +26342,16 @@ function v13910DrawPtsShop() {
     /* 아이콘 */
     v13910DrawPtsIcon(it, x + 30, y + rowH / 2);
     /* 이름 · 설명 */
-    v1398FitTxt(it.name, x + 56, y + 7, 11.0, 7.4, rowW - 56 - 78, '#ffffff', { kfont: true, df: true });
-    v1398FitTxt(it.desc, x + 56, y + 27, 7.6, 5.8, rowW - 56 - 76, can ? 'rgba(205,226,252,0.8)' : 'rgba(170,190,220,0.55)', { kfont: true });
+    v1398FitTxt(it.name, x + 56, y + 7, 11.0, 7.4, rowW - 56 - 96, '#ffffff', { kfont: true, df: true });
+    v1398FitTxt(it.desc, x + 56, y + 27, 7.6, 5.8, rowW - 56 - 94, can ? 'rgba(205,226,252,0.8)' : 'rgba(170,190,220,0.55)', { kfont: true });
     /* 가격 · 구매 pill */
-    txt(it.price + 'P', x + rowW - 12, y + 8, 12.6, can ? '#9ff0ff' : 'rgba(170,200,225,0.45)', { align: 'right', kfont: false, df: true });
+    const priceTxt = String(it.price) + ' 결정';
+    let priceFs = 11.8;
+    const priceW0 = measure(priceTxt, priceFs, true, { df: true });
+    if (priceW0 > 64) priceFs = Math.max(8.4, priceFs * 64 / priceW0);
+    const priceW = measure(priceTxt, priceFs, true, { df: true });
+    txt(priceTxt, x + rowW - 12, y + 7, priceFs, can ? '#c9f8ff' : 'rgba(170,200,225,0.45)', { align: 'right', kfont: true, df: true });
+    if (typeof v1413DrawCrystalIcon === 'function') v1413DrawCrystalIcon(x + rowW - 12 - priceW - 7, y + 14, 4.8, { glow: false });
     const bw = 62, bh = 19, bx = x + rowW - 12 - bw, by = y + rowH - bh - 6;
     roundRect(bx, by, bw, bh, 7);
     if (can) {
@@ -26722,7 +26363,7 @@ function v13910DrawPtsShop() {
     } else {
       ctx.fillStyle = 'rgba(30,38,62,0.62)'; ctx.fill();
       ctx.strokeStyle = 'rgba(150,180,225,0.18)'; ctx.lineWidth = 0.9; ctx.stroke();
-      txt('P 부족', bx + bw / 2, by + 4.8, 8.0, 'rgba(200,215,240,0.42)', { align: 'center', kfont: true, df: true });
+      txt('결정 부족', bx + bw / 2, by + 4.8, 7.8, 'rgba(200,215,240,0.42)', { align: 'center', kfont: true, df: true });
     }
     uiRect('pts_buy_' + it.key, x, y, rowW, rowH);
   }
@@ -26732,9 +26373,9 @@ function v13910DrawPtsShop() {
   ctx.fillStyle = 'rgba(14,20,38,0.74)'; ctx.fill();
   ctx.strokeStyle = 'rgba(150,200,255,0.22)'; ctx.lineWidth = 1.0; ctx.stroke();
   const lines = [
-    '• 환전 P = 오브 분해(잉여 오브)로 획득 — 커먼 ' + V1398_PTS.common + ' · 레어 ' + V1398_PTS.rare + ' · 에픽 ' + V1398_PTS.epic + ' · 레전 ' + V1398_PTS.legendary + ' · HIDDEN ' + V1398_PTS.hidden + 'P',
-    '• 별가루 ×100 (' + v13910PtsItem('dust100').price + 'P) · 속성 파편 ×50 (' + v13910PtsItem('frag50').price + 'P · 화염·뇌전·빙결 선택) · 만능 승급석 ×5 (' + v13910PtsItem('stone5').price + 'P · 1개당 ' + (v13910PtsItem('stone5').price / 5) + 'P)',
-    '• 확정 선택 상품은 원하는 오브 1종을 직접 골라 획득 · 모든 구매는 보유 P에서 즉시 차감'
+    '• 결정 = 오브 분해(잉여 오브)로 획득 — 커먼 ' + V1398_PTS.common + ' · 레어 ' + V1398_PTS.rare + ' · 에픽 ' + V1398_PTS.epic + ' · 레전 ' + V1398_PTS.legendary + ' · HIDDEN ' + V1398_PTS.hidden,
+    '• 별가루 ×100 (' + v13910PtsItem('dust100').price + ' 결정) · 속성 파편 ×50 (' + v13910PtsItem('frag50').price + ' 결정 · 화염·뇌전·빙결 선택) · 만능 승급석 ×5 (' + v13910PtsItem('stone5').price + ' 결정 · 1개당 ' + Math.round(v13910PtsItem('stone5').price / 5) + ' 결정)',
+    '• 확정 선택 상품은 원하는 오브 1종을 직접 골라 획득 · 모든 구매는 보유 결정에서 즉시 차감'
   ];
   for (let i = 0; i < lines.length; i++) {
     v1398FitTxt(lines[i], padX + 10, ny + 9 + i * 16.2, 8.0, 5.8, W - padX * 2 - 20, 'rgba(190,215,245,0.72)', { kfont: true });
@@ -26774,32 +26415,32 @@ function v13910BuyDustOrb(tier, orbId) {
     msg: '별가루 ' + orbFmtK(T.price) + ' → ' + def.name + ' 획득!' + (g.isNew ? ' (NEW!)' : ' (중복 +1)')
   }, g);
 }
-/* 포인트 상점 구매 — key: V13910_PTS_ITEMS.key · opt.frag(파편 원소) · opt.orbId(확정 선택) */
+/* 결정 상점 구매 — key: V13910_PTS_ITEMS.key · opt.frag(파편 원소) · opt.orbId(확정 선택) */
 function v13910BuyPointItem(key, opt) {
   opt = opt || {};
   const it = v13910PtsItem(key);
   if (!it) return { ok: false, err: '없는 상품이에요' };
   const act = it.act || {};
   const bank = v13910Pts();
-  if (bank < it.price) return { ok: false, err: '환전 포인트가 부족해요! (보유 ' + bank + 'P / 필요 ' + it.price + 'P)' };
+  if (bank < it.price) return { ok: false, err: '결정이 부족해요! (보유 ' + bank + '개 / 필요 ' + it.price + '개)' };
   if (act.type === 'ticket') {
     orbStore.exchPts = bank - it.price;
     if (!orbStore.ticketPlus) orbStore.ticketPlus = { rarePlus: 0, epicPlus: 0, legendary: 0 };
     orbGrantTicket(act.ticket, act.count || 1);
     orbSave();
-    return { ok: true, key: key, price: it.price, leftPts: orbStore.exchPts, ticketKey: act.ticket, count: act.count || 1, msg: '환전 포인트 ' + it.price + 'P → ' + it.name + ' ×' + (act.count || 1) + ' 지급!' };
+    return { ok: true, key: key, price: it.price, leftPts: orbStore.exchPts, ticketKey: act.ticket, count: act.count || 1, msg: '결정 ' + it.price + '개 → ' + it.name + ' ×' + (act.count || 1) + ' 지급!' };
   }
   if (act.type === 'stone') {
     orbStore.exchPts = bank - it.price;
     orbStore.omniStone = Math.max(0, Math.floor(Number(orbStore.omniStone) || 0)) + (act.count || 1);
     orbSave();
-    return { ok: true, key: key, price: it.price, leftPts: orbStore.exchPts, count: act.count || 1, omnistone: orbStore.omniStone, msg: '환전 포인트 ' + it.price + 'P → 만능 승급석 ×' + (act.count || 1) + ' 지급!' };
+    return { ok: true, key: key, price: it.price, leftPts: orbStore.exchPts, count: act.count || 1, omnistone: orbStore.omniStone, msg: '결정 ' + it.price + '개 → 만능 승급석 ×' + (act.count || 1) + ' 지급!' };
   }
   if (act.type === 'dust') {
     orbStore.exchPts = bank - it.price;
     orbStore.dust = v13910Dust() + (act.amount || 0);
     orbSave();
-    return { ok: true, key: key, price: it.price, leftPts: orbStore.exchPts, amount: act.amount, dust: orbStore.dust, msg: '환전 포인트 ' + it.price + 'P → 별가루 +' + (act.amount || 0) + '!' };
+    return { ok: true, key: key, price: it.price, leftPts: orbStore.exchPts, amount: act.amount, dust: orbStore.dust, msg: '결정 ' + it.price + '개 → 별가루 +' + (act.amount || 0) + '!' };
   }
   if (act.type === 'frag') {
     const k = opt.frag;
@@ -26809,7 +26450,7 @@ function v13910BuyPointItem(key, opt) {
     orbStore.frags[k] = (orbStore.frags[k] || 0) + (act.amount || 0);
     orbSave();
     const ln = (typeof V133_FRAG_LABEL !== 'undefined' && V133_FRAG_LABEL[k]) || (V1398_FRAG_NAME[k] + ' 파편');
-    return { ok: true, key: key, price: it.price, leftPts: orbStore.exchPts, fragKey: k, amount: act.amount, frag: orbStore.frags[k], msg: '환전 포인트 ' + it.price + 'P → ' + ln + ' +' + (act.amount || 0) + '!' };
+    return { ok: true, key: key, price: it.price, leftPts: orbStore.exchPts, fragKey: k, amount: act.amount, frag: orbStore.frags[k], msg: '결정 ' + it.price + '개 → ' + ln + ' +' + (act.amount || 0) + '!' };
   }
   if (act.type === 'pick') {
     const def = ORB_BY_ID[opt.orbId];
@@ -26822,13 +26463,13 @@ function v13910BuyPointItem(key, opt) {
     orbSave();
     return Object.assign({
       ok: true, key: key, price: it.price, leftPts: orbStore.exchPts,
-      msg: '환전 포인트 ' + it.price + 'P → ' + def.name + ' 획득!' + (g.isNew ? ' (NEW!)' : ' (중복 +1)')
+      msg: '결정 ' + it.price + '개 → ' + def.name + ' 획득!' + (g.isNew ? ' (NEW!)' : ' (중복 +1)')
     }, g);
   }
   return { ok: false, err: '알 수 없는 상품이에요' };
 }
 
-/* ---------------------------------------------------------- 9) 오브 선택 모달 (별가루 · 포인트 확정 선택) */
+/* ---------------------------------------------------------- 9) 오브 선택 모달 (별가루 · 결정 확정 선택) */
 function v13910OpenPicker(cur, tier, price) {
   const filter = tier === 'rarecommon' ? 'all' : (tier === 'epic' ? 'epic' : 'legendary');
   G.shopPick = { cur: cur, tier: tier, price: price, filter: filter, sort: 'new', page: 0, sel: null };
@@ -26850,15 +26491,15 @@ function v13910PickerList() {
   return list;
 }
 function v13910PickerTitle(p) {
-  const store = p.cur === 'dust' ? '별가루 상점' : '포인트 상점';
+  const store = p.cur === 'dust' ? '별가루 상점' : '결정 상점';
   const tier = p.tier === 'legendary' ? '레전더리 선택' : (p.tier === 'epic' ? '에픽 선택' : '레어 · 커먼 선택');
   return store + ' · ' + tier;
 }
 function v13910PickerBalance(p) {
-  return p.cur === 'dust' ? ('보유 별가루 ' + orbFmtK(v13910Dust())) : ('보유 환전 P ' + v13910Pts() + 'P');
+  return p.cur === 'dust' ? ('보유 별가루 ' + orbFmtK(v13910Dust())) : ('보유 결정 ' + orbFmtK(v13910Pts()) + '개');
 }
 function v13910PickerPriceTxt(p) {
-  return p.cur === 'dust' ? ('별가루 ' + orbFmtK(p.price) + '으로 받기') : ('환전 P ' + p.price + '으로 받기');
+  return p.cur === 'dust' ? ('별가루 ' + orbFmtK(p.price) + '으로 받기') : ('결정 ' + p.price + '개로 받기');
 }
 function v13910PickerConfirm() {
   const p = G.shopPick; if (!p) return { ok: false, err: '선택창이 닫혀 있어요' };
@@ -27017,11 +26658,11 @@ function v13910DrawShopPicker() {
     ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.4; ctx.stroke();
     const msg = !sEl ? '오브를 선택하면 받을 수 있어요'
-      : (p.cur === 'dust' ? ('별가루 부족 — 보유 ' + orbFmtK(have) + ' / 필요 ' + orbFmtK(p.price)) : ('환전 P 부족 — 보유 ' + have + 'P / 필요 ' + p.price + 'P'));
+      : (p.cur === 'dust' ? ('별가루 부족 — 보유 ' + orbFmtK(have) + ' / 필요 ' + orbFmtK(p.price)) : ('결정 부족 — 보유 ' + have + '개 / 필요 ' + p.price + '개'));
     txt(msg, cfX + cfW / 2, cfY + 15, 10, 'rgba(255,200,200,0.62)', { align: 'center', kfont: true });
   }
   /* 하단 안내 */
-  v1398FitTxt('별가루 / 환전 P 는 구매 즉시 차감 · 같은 오브를 고르면 중복 +1 (승급 재료 shards +1)', px + pw / 2, cfY + cfH + 10, 7.4, 5.8, pw - 36, 'rgba(180,205,238,0.56)', { kfont: true, align: 'center' });
+  v1398FitTxt('별가루 / 결정은 구매 즉시 차감 · 같은 오브를 고르면 중복 +1 (승급 재료 shards +1)', px + pw / 2, cfY + cfH + 10, 7.4, 5.8, pw - 36, 'rgba(180,205,238,0.56)', { kfont: true, align: 'center' });
 }
 
 /* ---------------------------------------------------------- 10) 속성 파편 원소 선택 오버레이 */
@@ -27038,7 +26679,7 @@ function v13910DrawFragPick() {
   ctx.strokeStyle = 'rgba(150,225,255,0.75)'; ctx.lineWidth = 1.8; ctx.stroke();
   v13910DrawTabIcon('ptsshop', px + 26, py + 24, 7.4, false);
   txt('속성 파편 ×50 선택', px + 42, py + 11, 14.0, '#f2f6ff', { kfont: true, df: true });
-  txt('환전 P ' + it.price + 'P · 보유 ' + v13910Pts() + 'P', px + 42, py + 31, 8.2, 'rgba(255,229,138,0.88)', { kfont: true });
+  txt('결정 ' + it.price + '개 · 보유 ' + v13910Pts() + '개', px + 42, py + 31, 8.2, 'rgba(255,229,138,0.88)', { kfont: true });
   roundRect(px + pw - 40, py + 10, 28, 28, 8);
   ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 1.2; ctx.stroke();
@@ -27058,7 +26699,7 @@ function v13910DrawFragPick() {
     v133DrawFragmentIcon(x + 32, y + bh / 2, 11.5, k);
     txt(names[k] + ' +50', x + 58, y + 10, 12.2, '#ffffff', { kfont: true, df: true });
     txt('보유 ×' + orbFmtK(own[k] || 0) + '  →  ×' + orbFmtK((own[k] || 0) + 50), x + 58, y + 29, 8.0, 'rgba(205,226,252,0.78)', { kfont: true });
-    txt(it.price + 'P', x + bw - 12, y + 17, 12.2, '#9ff0ff', { align: 'right', kfont: false, df: true });
+    txt(it.price + ' 결정', x + bw - 12, y + 17, 11.4, '#c9f8ff', { align: 'right', kfont: true, df: true });
     uiRect('shop_frag_' + k, x, y, bw, bh);
   }
   v1398FitTxt('선택한 원소의 파편 50개를 즉시 지급합니다', px + pw / 2, py + ph - 26, 7.8, 6.0, pw - 36, 'rgba(180,205,238,0.6)', { kfont: true, align: 'center' });
@@ -27068,12 +26709,13 @@ function v13910DrawFragPick() {
 function v13910DrawShopOverlay() {
   if (G.shopPick) v13910DrawShopPicker();
   if (G.shopFragPick) v13910DrawFragPick();
+  if (typeof v1413DrawDisFx === 'function') v1413DrawDisFx();   // v14.1.3 — 짧은 분해 파괴 VFX
 }
 function v13910TapPtsItem(key) {
   const it = v13910PtsItem(key); if (!it) return;
   const bank = v13910Pts();
   if (bank < it.price) {
-    orbToast('환전 포인트가 부족해요! (보유 ' + bank + 'P / 필요 ' + it.price + 'P)');
+    orbToast('결정이 부족해요! (보유 ' + bank + '개 / 필요 ' + it.price + '개)');
     v13910Sfx('cancel'); return;
   }
   if (it.act && it.act.type === 'frag') { G.shopFragPick = true; v13910Sfx('select'); return; }
@@ -27097,7 +26739,7 @@ function v13910TapDustTier(tier) {
 function v13910ShopBack() {
   if (G.shopFragPick) { G.shopFragPick = null; v13910Sfx('cancel'); return true; }
   if (G.shopPick) { G.shopPick = null; v13910Sfx('cancel'); return true; }
-  if (G.scene === 'orbs' && G.orbTab === 'exchange' && v13910ShopSub() !== 'disassemble') { G.shopSub = 'disassemble'; G.orbScroll = 0; v13910Sfx('cancel'); return true; }
+  if (G.scene === 'orbs' && G.orbTab === 'exchange' && v13910ShopSub() !== 'disassemble') { G.shopSub = 'disassemble'; G.orbScroll = 0; if (typeof v1413DisClear === 'function') { v1413DisClear(); G.v1413Init = false; } v13910Sfx('cancel'); return true; }
   return false;
 }
 function v13910ShopPointer(e, p) {
@@ -27137,10 +26779,12 @@ function v13910ShopPointer(e, p) {
   }
   /* 3) 상점 탭 내부 조작 */
   if (G.scene === 'orbs' && G.orbTab === 'exchange') {
+    if (id && id.indexOf('dis_') === 0 && v13910ShopSub() === 'disassemble') { if (typeof v1413DisTap === 'function') v1413DisTap(id); return true; }   // v14.1.3 — 진짜 오브 분해 페이지
     if (id && id.indexOf('shop_sub_') === 0) {
       const k = id.slice(9);
       if (k === 'disassemble' || k === 'dust' || k === 'pts') {
         G.shopSub = k; G.orbScroll = 0; G.orbMomentum = 0; G.shopPick = null; G.shopFragPick = null;
+        if (k === 'disassemble' && typeof v1413DisClear === 'function') { v1413DisClear(); G.v1413Init = false; }
         v13910Sfx('select');
       }
       return true;
@@ -27160,27 +26804,27 @@ const V13910_GACHA_RATES = {
 /* 노드 = 재화/아이템. 간선 i→j 가중치 r = 1단위 i 로 얻는 j 의 양 (로그-가법).
    모든 순환(cycle)의 총이득 < 0 (곱 < 1) 이면 어떤 경로로도 순이득이 생기지 않는다. */
 function v13910EconomyGraph() {
-  const nodes = ['dust', 'frag', 'P', 'common', 'rare', 'epic', 'legendary', 'hidden', 'stone',
+  const nodes = ['dust', 'frag', 'crystal', 'common', 'rare', 'epic', 'legendary', 'hidden', 'stone',
     'ticket_basic', 'ticket_rarePlus', 'ticket_epicPlus'];
   const idx = {}; nodes.forEach((n, i) => { idx[n] = i; });
   const edges = [];
   const add = (from, to, rate, label) => { if (rate > 0 && isFinite(rate)) edges.push({ from: from, to: to, rate: rate, log: Math.log(rate), label: label }); };
-  /* 오브 분해(환전) — orb → dust / frag / P */
+  /* 오브 분해 — orb → dust / frag / crystal */
   const rr = ['common', 'rare', 'epic', 'legendary', 'hidden'];
   for (const r of rr) {
-    add(r, 'dust', V1398_DUST[r], '환전 ' + r + '→별가루 ' + V1398_DUST[r]);
-    add(r, 'frag', V1398_FRAG[r], '환전 ' + r + '→파편 ' + V1398_FRAG[r]);
-    add(r, 'P', V1398_PTS[r], '환전 ' + r + '→P ' + V1398_PTS[r]);
+    add(r, 'dust', V1398_DUST[r], '분해 ' + r + '→별가루 ' + V1398_DUST[r]);
+    add(r, 'frag', V1398_FRAG[r], '분해 ' + r + '→파편 ' + V1398_FRAG[r]);
+    add(r, 'crystal', V1398_PTS[r], '분해 ' + r + '→결정 ' + V1398_PTS[r]);
   }
   /* 별가루 상점 — dust → orb (가격의 역수) */
   for (const T of V13910_DUST_TIERS) for (const r of T.rarities) add('dust', r, 1 / T.price, '별가루 상점 ' + r + ' ' + T.price + ' 별가루');
-  /* 포인트 상점 — P → orb / dust / frag / stone / tickets */
+  /* 결정 상점 — crystal → orb / dust / frag / stone / tickets */
   for (const it of V13910_PTS_ITEMS) {
-    if (it.act.type === 'pick') add('P', it.act.tier, 1 / it.price, '포인트 상점 확정 선택 ' + it.act.tier + ' ' + it.price + 'P');
-    else if (it.act.type === 'dust') add('P', 'dust', it.act.amount / it.price, '포인트 상점 별가루 ' + it.act.amount + ' / ' + it.price + 'P');
-    else if (it.act.type === 'frag') add('P', 'frag', it.act.amount / it.price, '포인트 상점 파편 ' + it.act.amount + ' / ' + it.price + 'P');
-    else if (it.act.type === 'stone') add('P', 'stone', it.act.count / it.price, '포인트 상점 승급석 ×' + it.act.count + ' / ' + it.price + 'P');
-    else if (it.act.type === 'ticket') add('P', 'ticket_' + it.act.ticket, it.act.count / it.price, '포인트 상점 ' + it.act.name + ' / ' + it.price + 'P');
+    if (it.act.type === 'pick') add('crystal', it.act.tier, 1 / it.price, '결정 상점 확정 선택 ' + it.act.tier + ' ' + it.price + ' 결정');
+    else if (it.act.type === 'dust') add('crystal', 'dust', it.act.amount / it.price, '결정 상점 별가루 ' + it.act.amount + ' / ' + it.price + ' 결정');
+    else if (it.act.type === 'frag') add('crystal', 'frag', it.act.amount / it.price, '결정 상점 파편 ' + it.act.amount + ' / ' + it.price + ' 결정');
+    else if (it.act.type === 'stone') add('crystal', 'stone', it.act.count / it.price, '결정 상점 승급석 ×' + it.act.count + ' / ' + it.price + ' 결정');
+    else if (it.act.type === 'ticket') add('crystal', 'ticket_' + it.act.ticket, it.act.count / it.price, '결정 상점 ' + it.act.name + ' / ' + it.price + ' 결정');
   }
   /* 가챠 제작권 → 오브 (등급별 확률) */
   const rates = V13910_GACHA_RATES;
@@ -27237,7 +26881,7 @@ function v13910EconomyProof() {
   const stone5Item = v13910PtsItem('stone5');
   const stoneBulk = stone5Item ? stone5Item.price : 0;
   return {
-    nodes: Gp.nodes.slice(), edgeCount: Gp.edges.length,
+    currency: V13910_CURRENCY, nodes: Gp.nodes.slice(), edgeCount: Gp.edges.length,
     maxCycleGain: (maxCycle === -Infinity) ? 0 : Math.round(Math.exp(Math.min(maxCycle, 50)) * 10000) / 10000,
     maxCycleEdge: maxFrom ? (maxFrom + '→' + maxTo) : null,
     noArbitrage: maxCycle < 1e-9,
@@ -27258,7 +26902,7 @@ const V13910_SHOP_DEBUG = {
   setSub(k) { if (k === 'disassemble' || k === 'dust' || k === 'pts') { G.shopSub = k; G.shopPick = null; G.shopFragPick = null; } return v13910ShopSub(); },
   tiers() { return V13910_DUST_TIERS.map(T => ({ tier: T.tier, price: T.price, rarities: T.rarities.slice(), label: T.label, title: T.title })); },
   items() { return V13910_PTS_ITEMS.map(it => ({ key: it.key, name: it.name, desc: it.desc, price: it.price, act: it.act.type, tier: it.act.tier || null, amount: it.act.amount || it.act.count || null, ticket: it.act.ticket || null })); },
-  state() { return { sub: v13910ShopSub(), dust: v13910Dust(), pts: v13910Pts(), pick: G.shopPick ? Object.assign({}, G.shopPick) : null, fragPick: !!G.shopFragPick, toast: G.orbToast ? G.orbToast.text : null }; },
+  state() { return { sub: v13910ShopSub(), dust: v13910Dust(), pts: v13910Pts(), crystals: v13910Pts(), currency: V13910_CURRENCY, pick: G.shopPick ? Object.assign({}, G.shopPick) : null, fragPick: !!G.shopFragPick, toast: G.orbToast ? G.orbToast.text : null }; },
   buyDust(tier, orbId) { return v13910BuyDustOrb(tier, orbId); },
   buyPts(key, opt) { return v13910BuyPointItem(key, opt || {}); },
   openPicker(cur, tier, price) { return v13910OpenPicker(cur, tier, price); },
@@ -27471,82 +27115,196 @@ function v13910TapUpdate() {
   return true;
 }
 
-/* ---------------- 타이틀 업데이트 버튼 그리기 (좌하단 · 100×22) ---------------- */
+/* ---------------- 타이틀 업데이트 버튼 그리기 (v14.1.3 — 초록 DOWNLOAD 알약) ---------------- */
+function v1413PillPath(x, y, w, h) {
+  const r = Math.min(w, h) / 2;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.arc(x + w - r, y + r, r, -Math.PI / 2, Math.PI / 2);
+  ctx.lineTo(x + r, y + h);
+  ctx.arc(x + r, y + r, r, Math.PI / 2, Math.PI * 1.5);
+  ctx.closePath();
+}
+/* 참고 사진 2의 트레이 다운로드 아이콘 — 둥근 끝 아래 화살표 ↓ + 열린 U자 트레이 받침 */
+function v1413DrawTrayIcon(cx, cy, s, col, lw) {
+  ctx.save();
+  ctx.strokeStyle = col || '#ffffff';
+  ctx.lineWidth = lw || Math.max(1.4, s * 0.24);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const tipY = cy + s * 0.10;
+  /* 열린 U자 트레이 */
+  ctx.beginPath();
+  ctx.moveTo(cx - s * 0.86, cy + s * 0.14);
+  ctx.lineTo(cx - s * 0.86, cy + s * 0.54);
+  ctx.quadraticCurveTo(cx - s * 0.86, cy + s * 0.84, cx - s * 0.56, cy + s * 0.84);
+  ctx.lineTo(cx + s * 0.56, cy + s * 0.84);
+  ctx.quadraticCurveTo(cx + s * 0.86, cy + s * 0.84, cx + s * 0.86, cy + s * 0.54);
+  ctx.lineTo(cx + s * 0.86, cy + s * 0.14);
+  ctx.stroke();
+  /* 아래 화살표 */
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - s * 0.98);
+  ctx.lineTo(cx, tipY);
+  ctx.moveTo(cx - s * 0.54, tipY - s * 0.54);
+  ctx.lineTo(cx, tipY);
+  ctx.lineTo(cx + s * 0.54, tipY - s * 0.54);
+  ctx.stroke();
+  ctx.restore();
+}
 function v13910DrawUpdateButton() {
   const U = V13910_UPD;
-  const x = 6, y = 812, w = 100, h = 22;
   const st = U.status;
-  roundRect(x, y, w, h, 8);
-  if (st === 'ready') {
-    const pul = 0.5 + 0.5 * Math.sin((G.t || 0) * 4.2);
-    ctx.save();
-    ctx.shadowColor = 'rgba(255,220,90,' + (0.35 + 0.35 * pul).toFixed(2) + ')'; ctx.shadowBlur = 6 + 6 * pul;
-    roundRect(x, y, w, h, 8);
-    const g = ctx.createLinearGradient(x, y, x, y + h);
-    g.addColorStop(0, 'rgba(255,246,180,0.99)'); g.addColorStop(0.5, 'rgba(255,228,126,0.99)'); g.addColorStop(1, 'rgba(255,196,52,0.99)');
-    ctx.fillStyle = g; ctx.fill();
-    ctx.strokeStyle = 'rgba(255,252,224,' + (0.72 + 0.28 * pul).toFixed(2) + ')'; ctx.lineWidth = 1.4 + 0.4 * pul; ctx.stroke();
-    ctx.restore();
-    txt('적용 & 재시작', x + w / 2, y + 6.4, 9.6, '#2a1a00', { align: 'center', kfont: true, df: true });
+  const x = 6, y = 810, w = 112, h = 28;
+  const pul = 0.5 + 0.5 * Math.sin((G.t || 0) * 4.6);
+  const newBadge = (st === 'available');
+  ctx.save();
+  /* 알약 그림자 + (새 버전) 초록빛 펄스 */
+  ctx.save();
+  if (st === 'available') {
+    ctx.shadowColor = 'rgba(150,255,90,' + (0.38 + 0.34 * pul).toFixed(2) + ')';
+    ctx.shadowBlur = 6 + 7 * pul;
+  } else if (st === 'ready') {
+    ctx.shadowColor = 'rgba(190,255,120,' + (0.34 + 0.28 * pul).toFixed(2) + ')';
+    ctx.shadowBlur = 5 + 5 * pul;
   } else if (st === 'downloading') {
-    ctx.save();
-    ctx.beginPath(); roundRect(x, y, w, h, 8); ctx.clip();
-    const g = ctx.createLinearGradient(x, y, x, y + h);
-    g.addColorStop(0, 'rgba(22,44,82,0.95)'); g.addColorStop(1, 'rgba(8,16,34,0.96)');
-    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    ctx.shadowColor = 'rgba(110,240,110,0.30)'; ctx.shadowBlur = 5;
+  } else {
+    ctx.shadowColor = 'rgba(80,220,70,0.24)'; ctx.shadowBlur = 4;
+  }
+  v1413PillPath(x, y, w, h);
+  let pg = null;
+  if (st === 'downloading') {
+    pg = ctx.createLinearGradient(x, y, x, y + h);
+    pg.addColorStop(0, '#1d5b2a'); pg.addColorStop(1, '#123c20');
+  } else if (st === 'ready') {
+    pg = ctx.createLinearGradient(x, y, x + w, y + h);
+    pg.addColorStop(0, '#d6ff62'); pg.addColorStop(0.48, '#8fee3e'); pg.addColorStop(1, '#2fbf34');
+  } else if (st === 'available') {
+    pg = ctx.createLinearGradient(x, y, x + w, y + h);
+    pg.addColorStop(0, '#cdfb54'); pg.addColorStop(0.46, '#84e83e'); pg.addColorStop(1, '#2fbb33');
+  } else if (st === 'error') {
+    pg = ctx.createLinearGradient(x, y, x + w, y + h);
+    pg.addColorStop(0, '#8ad34b'); pg.addColorStop(0.5, '#4eaa43'); pg.addColorStop(1, '#267a30');
+  } else if (st === 'checking') {
+    pg = ctx.createLinearGradient(x, y, x + w, y + h);
+    pg.addColorStop(0, '#a4e14d'); pg.addColorStop(0.5, '#60c43b'); pg.addColorStop(1, '#2b9c31');
+  } else {
+    /* 최신(idle) — 살짝 차분한 라임~그린 그라데이션 */
+    pg = ctx.createLinearGradient(x, y, x + w, y + h);
+    pg.addColorStop(0, '#b1e84b'); pg.addColorStop(0.46, '#6fd63b'); pg.addColorStop(1, '#2ba62f');
+  }
+  ctx.fillStyle = pg; ctx.fill();
+  ctx.restore();
+
+  /* 알약 내부 하이라이트 / 진행률 게이지 */
+  ctx.save();
+  v1413PillPath(x, y, w, h); ctx.clip();
+  const hl = ctx.createLinearGradient(x, y, x, y + h * 0.56);
+  hl.addColorStop(0, 'rgba(255,255,255,0.34)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = hl; ctx.fillRect(x, y, w, h * 0.56);
+  if (st === 'downloading') {
     const k = clamp((U.progress || 0) / 100, 0, 1);
     if (k > 0) {
-      const pg = ctx.createLinearGradient(x, y, x, y + h);
-      pg.addColorStop(0, 'rgba(120,220,255,0.85)'); pg.addColorStop(1, 'rgba(50,140,230,0.9)');
-      ctx.fillStyle = pg; ctx.fillRect(x, y, w * k, h);
+      const fg = ctx.createLinearGradient(x, y, x + w, y + h);
+      fg.addColorStop(0, '#c9fb55'); fg.addColorStop(0.55, '#7ee73f'); fg.addColorStop(1, '#35bd35');
+      ctx.fillStyle = fg; ctx.fillRect(x, y, w * k, h);
+      ctx.fillStyle = 'rgba(255,255,255,0.38)'; ctx.fillRect(x + w * k - 1.2, y, 1.2, h);
     }
-    ctx.restore();
-    roundRect(x, y, w, h, 8);
-    ctx.strokeStyle = 'rgba(150,225,255,0.9)'; ctx.lineWidth = 1.3; ctx.stroke();
-    const pct = U.progress || 0;
-    const mb = (U.got || 0) / 1048576;
-    const lbl = pct >= 100 ? '저장 중…' : ('↓ ' + pct + '% · ' + mb.toFixed(1) + 'MB');
-    txt(lbl, x + w / 2, y + 6.4, 8.4, (pct > 52 ? '#08202e' : '#e8f8ff'), { align: 'center', kfont: true, df: true });
+    /* 은은한 흐르는 광택 */
+    const sh = ((G.t || 0) * 0.55) % 1;
+    const sx0 = x - 24 + sh * (w + 48);
+    const sg = ctx.createLinearGradient(sx0, y, sx0 + 18, y + h);
+    sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.18)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sg; ctx.fillRect(x, y, w, h);
   } else if (st === 'available') {
-    const pul = 0.5 + 0.5 * Math.sin((G.t || 0) * 5.0);
-    const g = ctx.createLinearGradient(x, y, x, y + h);
-    g.addColorStop(0, 'rgba(60,50,16,0.96)'); g.addColorStop(1, 'rgba(24,20,8,0.96)');
-    ctx.fillStyle = g; ctx.fill();
-    ctx.strokeStyle = 'rgba(255,226,122,' + (0.7 + 0.3 * pul).toFixed(2) + ')'; ctx.lineWidth = 1.4; ctx.stroke();
-    /* 다운로드 화살표 미니 아이콘 */
-    ctx.save();
-    ctx.strokeStyle = '#ffe58a'; ctx.lineWidth = 1.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(x + 14, y + 6); ctx.lineTo(x + 14, y + 14); ctx.moveTo(x + 10.5, y + 11); ctx.lineTo(x + 14, y + 14.6); ctx.lineTo(x + 17.5, y + 11);
-    ctx.moveTo(x + 9.5, y + 17); ctx.lineTo(x + 18.5, y + 17); ctx.stroke();
-    ctx.restore();
-    txt('업데이트', x + 24, y + 6.4, 9.0, '#ffe58a', { kfont: true, df: true });
-    /* NEW 뱃지 점등 */
-    const bx = x + w - 5, by = y - 1;
-    ctx.fillStyle = 'rgba(255,58,82,' + (0.72 + 0.28 * pul).toFixed(2) + ')';
-    ctx.beginPath(); ctx.arc(bx, by, 8.2, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
-    txt('NEW', bx, by - 3.4, 5.4, '#ffffff', { align: 'center', kfont: false, df: true });
+    /* 아주 옅은 대각선 광택 — 은은한 펄스 */
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.05 + 0.07 * pul).toFixed(3) + ')';
+    ctx.fillRect(x, y, w, h);
   } else if (st === 'checking') {
-    ctx.fillStyle = 'rgba(14,22,40,0.86)'; ctx.fill();
-    ctx.strokeStyle = 'rgba(150,215,255,0.5)'; ctx.lineWidth = 1.1; ctx.stroke();
-    txt('확인 중…', x + w / 2, y + 6.6, 8.4, '#bfe8ff', { align: 'center', kfont: true, df: true });
-  } else if (st === 'error') {
-    ctx.fillStyle = 'rgba(46,16,22,0.9)'; ctx.fill();
-    ctx.strokeStyle = 'rgba(255,130,140,0.8)'; ctx.lineWidth = 1.2; ctx.stroke();
-    txt('업데이트 재시도', x + w / 2, y + 6.4, 8.6, '#ffc0c6', { align: 'center', kfont: true, df: true });
-  } else {
-    /* idle — 기본 [↓ 업데이트] 버튼 */
-    const g = ctx.createLinearGradient(x, y, x, y + h);
-    g.addColorStop(0, 'rgba(20,34,60,0.9)'); g.addColorStop(1, 'rgba(8,14,28,0.94)');
-    ctx.fillStyle = g; ctx.fill();
-    ctx.strokeStyle = 'rgba(150,215,255,0.5)'; ctx.lineWidth = 1.1; ctx.stroke();
-    ctx.save();
-    ctx.strokeStyle = '#a8e4ff'; ctx.lineWidth = 1.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(x + 14, y + 6); ctx.lineTo(x + 14, y + 14); ctx.moveTo(x + 10.5, y + 11); ctx.lineTo(x + 14, y + 14.6); ctx.lineTo(x + 17.5, y + 11);
-    ctx.moveTo(x + 9.5, y + 17); ctx.lineTo(x + 18.5, y + 17); ctx.stroke();
-    ctx.restore();
-    txt('업데이트', x + 24, y + 6.4, 8.8, 'rgba(205,238,255,0.92)', { kfont: true, df: true });
+    ctx.fillStyle = 'rgba(10,30,16,' + (0.10 + 0.12 * (0.5 + 0.5 * Math.sin((G.t || 0) * 7))).toFixed(3) + ')';
+    ctx.fillRect(x, y, w, h);
   }
+  ctx.restore();
+
+  /* 알약 테두리 */
+  v1413PillPath(x, y, w, h);
+  if (st === 'available') {
+    ctx.strokeStyle = 'rgba(242,255,214,' + (0.66 + 0.32 * pul).toFixed(2) + ')'; ctx.lineWidth = 1.5 + 0.45 * pul;
+  } else if (st === 'ready') {
+    ctx.strokeStyle = 'rgba(250,255,226,' + (0.7 + 0.28 * pul).toFixed(2) + ')'; ctx.lineWidth = 1.5;
+  } else if (st === 'error') {
+    ctx.strokeStyle = 'rgba(255,170,130,0.88)'; ctx.lineWidth = 1.35;
+  } else {
+    ctx.strokeStyle = 'rgba(222,255,190,0.72)'; ctx.lineWidth = 1.25;
+  }
+  ctx.stroke();
+
+  /* 라벨 + 오른쪽 트레이 아이콘 */
+  let label = 'DOWNLOAD';
+  let fs = 8.7;
+  let labelCol = '#ffffff';
+  let iconCx = x + w - 24;
+  if (st === 'downloading') {
+    label = 'DOWNLOAD ' + Math.max(0, Math.min(100, Math.floor(U.progress || 0))) + '%';
+    fs = 8.1;
+    iconCx = x + w - 19;
+  } else if (st === 'ready') {
+    label = '적용 & 재시작';
+    fs = 8.6;
+    labelCol = '#102a12';
+    iconCx = x + w - 19;
+  } else if (newBadge) {
+    iconCx = x + 69;
+  } else if (st === 'error') {
+    labelCol = '#fff4ee';
+  }
+  const lx = (st === 'downloading' || st === 'ready') ? x + 9 : (newBadge ? x + 10 : x + 14);
+  let lfs = fs;
+  const maxLw = (iconCx - 7) - lx;
+  const lw0 = measure(label, lfs, true, { df: true });
+  if (lw0 > maxLw) lfs = Math.max(6.6, lfs * maxLw / lw0);
+  ctx.save();
+  if (st === 'ready') {
+    txt(label, lx, y + (h - lfs) / 2 - 1.4, lfs, labelCol, { kfont: true, df: true });
+  } else {
+    ctx.shadowColor = 'rgba(8,44,14,0.55)'; ctx.shadowBlur = 1.6; ctx.shadowOffsetY = 0.8;
+    txt(label, lx, y + (h - lfs) / 2 - 1.4, lfs, labelCol, { kfont: true, df: true });
+  }
+  ctx.restore();
+  const iconSize = (st === 'downloading' || st === 'ready') ? 5.8 : 6.2;
+  v1413DrawTrayIcon(iconCx, y + 14.6, iconSize, st === 'ready' ? '#0f2c14' : '#ffffff', (st === 'ready' ? 1.55 : 1.65));
+
+  /* NEW 뱃지 — 빨간/골드 그라데이션 + 은은한 펄스 (알약 우상단) */
+  if (newBadge) {
+    const bw = 25, bh = 10.5, bx = x + w - 31, by = y + 1.5;
+    const bp = 0.5 + 0.5 * Math.sin((G.t || 0) * 5.2);
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,70,40,' + (0.45 + 0.35 * bp).toFixed(2) + ')'; ctx.shadowBlur = 4 + 3 * bp;
+    v1413PillPath(bx, by, bw, bh);
+    const bg = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+    bg.addColorStop(0, '#ff5a3c'); bg.addColorStop(0.5, '#ff3a4c'); bg.addColorStop(1, '#ffb22e');
+    ctx.fillStyle = bg; ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255,240,196,' + (0.72 + 0.28 * bp).toFixed(2) + ')'; ctx.lineWidth = 0.95; ctx.stroke();
+    txt('NEW', bx + bw / 2, by + 1.5, 6.3, '#ffffff', { align: 'center', kfont: false, df: true });
+    ctx.restore();
+  } else if (st === 'error') {
+    const bx = x + w - 12, by = y + 1.5;
+    ctx.fillStyle = '#ff4a48'; ctx.beginPath(); ctx.arc(bx, by, 5.2, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#fff3ea'; ctx.lineWidth = 1.0; ctx.stroke();
+    txt('!', bx, by - 4.4, 7.4, '#ffffff', { align: 'center', kfont: true, df: true });
+  } else if (st === 'idle') {
+    /* 최신 상태 표시 — 작은 초록 체크 점 (초록 DOWNLOAD 디자인 유지) */
+    const bx = x + w - 13, by = y + 4.2;
+    ctx.save();
+    ctx.fillStyle = 'rgba(16,72,26,0.82)'; ctx.beginPath(); ctx.arc(bx, by, 4.4, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(220,255,182,0.86)'; ctx.lineWidth = 0.9; ctx.stroke();
+    ctx.strokeStyle = '#e2ffc4'; ctx.lineWidth = 1.25; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(bx - 1.9, by + 0.1); ctx.lineTo(bx - 0.4, by + 1.6); ctx.lineTo(bx + 2.1, by - 1.6); ctx.stroke();
+    ctx.restore();
+  }
+
   uiRect('v13910_upd_btn', x, y, w, h);
   /* 짧은 안내 메시지 */
   if (U.msg) {
@@ -27595,6 +27353,631 @@ const V13910_UPDATE_DEBUG = {
   isNewer(a, b) { return v13910IsNewer(a, b); },
   verNum(t) { return v13910VerNum(t); },
   shellCacheName() { return V13910_SHELL_CACHE; }
+};
+
+/* =====================================================================
+   v14.1.3 — 💎 진짜 오브 분해 + 결정(Crystal) 재화 통일
+   · 상점 → ① 오브 분해: 기존 '보상 종류 선택(별가루/파편/제작권/승급석)' 교환 UI 제거.
+       잉여 오브(owned >= 2, 최소 1개 항상 보존)를 고르고 바로 '결정'으로 분해.
+       단일 선택 + 수량(−1 / +1 / MAX) · 등급별 빠른 선택(커먼 전부 / 레어 전부 / 에픽 전부).
+       분해하기 → 짧은 파괴/분해 VFX + SFX → 결정 +N 즉시 지급.
+   · 재화 이름 '결정' · 내부 저장 키 orbStore.exchPts 그대로 유지 (기존 세이브 1:1 호환).
+   · 지급량은 v14.1.1 확정 밸런스 그대로 — 커먼 2 / 레어 6 / 에픽 20 / 레전 60 / HIDDEN 120.
+   · ULTRA 「제네시스 에너지」는 영구 보호 · 분해한 중복은 shards 에서도 함께 차감(이중 사용 불가).
+   · 게임 판정 · 12g 보호 파일 · 기존 상점/백업/자동 탈출 패치 무변경.
+   ===================================================================== */
+
+const V1413_DIS_L = {
+  padX: 10,
+  headY: 164,
+  gradeY: 186, gradeH: 34, gradeGap: 6,
+  listHeadY: 230, listTop: 246, listBot: 452,
+  rowH: 46, rowGap: 6, colGap: 8,
+  selY: 460, selH: 90,
+  prevY: 558, prevH: 54,
+  actY: 622, actH: 54,
+  helpY: 690, helpH: 86
+};
+const V1413_DIS_GRADES = [
+  { key: 'common', label: '커먼' },
+  { key: 'rare', label: '레어' },
+  { key: 'epic', label: '에픽' }
+];
+const V1413_CRYSTAL_DISP = '결정';
+
+/* ---------------------------------------------------------- 1) 네온 크리스탈 아이콘 */
+/* 재화 '결정' 전용 미니 아이콘 (#9ff0ff ↔ #b69cff · 벡터) */
+function v1413DrawCrystalIcon(cx, cy, s, opts) {
+  opts = opts || {};
+  const R = Math.max(1.6, Number(s) || 5);
+  ctx.save();
+  if (R >= 5.5 && opts.glow !== false) {
+    const gl = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 2.0);
+    gl.addColorStop(0, 'rgba(159,240,255,0.42)');
+    gl.addColorStop(0.55, 'rgba(182,156,255,0.20)');
+    gl.addColorStop(1, 'rgba(182,156,255,0)');
+    ctx.fillStyle = gl;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 2.0, 0, TAU); ctx.fill();
+  }
+  const pts = [
+    [cx, cy - R * 1.08],
+    [cx + R * 0.72, cy - R * 0.30],
+    [cx + R * 0.56, cy + R * 0.62],
+    [cx, cy + R * 1.10],
+    [cx - R * 0.56, cy + R * 0.62],
+    [cx - R * 0.72, cy - R * 0.30]
+  ];
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+  g.addColorStop(0, '#e6fcff');
+  g.addColorStop(0.34, '#9ff0ff');
+  g.addColorStop(0.72, '#b69cff');
+  g.addColorStop(1, '#7c62e8');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(238,248,255,0.86)';
+  ctx.lineWidth = Math.max(0.65, R * 0.13);
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  if (R >= 4.2) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath(); ctx.clip();
+    /* 왼쪽 밝은 면 · 오른쪽 보랏빛 면 */
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - R * 1.08); ctx.lineTo(cx - R * 0.14, cy + R * 0.08); ctx.lineTo(cx, cy + R * 1.10);
+    ctx.lineTo(cx - R * 0.72, cy - R * 0.30); ctx.closePath();
+    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - R * 1.08); ctx.lineTo(cx + R * 0.72, cy - R * 0.30); ctx.lineTo(cx + R * 0.14, cy + R * 0.08); ctx.closePath();
+    ctx.fillStyle = 'rgba(120,96,230,0.20)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = Math.max(0.55, R * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - R * 1.04); ctx.lineTo(cx - R * 0.12, cy + R * 0.04); ctx.lineTo(cx, cy + R * 1.02);
+    ctx.moveTo(cx - R * 0.64, cy - R * 0.28); ctx.lineTo(cx - R * 0.12, cy + R * 0.04); ctx.lineTo(cx + R * 0.64, cy - R * 0.28);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/* ---------------------------------------------------------- 2) 상태 · 계산 */
+function v1413DisSurplus(id) {
+  if (typeof v1398Surplus === 'function') return v1398Surplus(id);
+  const def = ORB_BY_ID[id]; if (!def || def.rarity === 'ultra') return 0;
+  const n = Math.floor(Number(orbStore.owned && orbStore.owned[id]) || 0);
+  return Math.max(0, n - 1);
+}
+function v1413DisGradeStats(rarity) {
+  const pts = (typeof V1398_PTS !== 'undefined') ? V1398_PTS[rarity] : 0;
+  let kinds = 0, qty = 0;
+  for (const o of ORB_LIST_SORTED) {
+    if (o.rarity !== rarity) continue;
+    const s = v1413DisSurplus(o.id);
+    if (s > 0) { kinds++; qty += s; }
+  }
+  return { rarity: rarity, kinds: kinds, qty: qty, crystals: qty * pts };
+}
+/* G.v1413Sel 상태를 정리하고 선택 요약/예상 결정을 돌려준다.
+   autoPick=true 이면 (페이지 첫 진입 시) 잉여 첫 오브를 1개 선택해 둔다. */
+function v1413DisState(autoPick) {
+  if (!G.v1413Sel || typeof G.v1413Sel !== 'object' || Array.isArray(G.v1413Sel)) G.v1413Sel = {};
+  if (G.v1413Init == null) G.v1413Init = false;
+  const keys0 = Object.keys(G.v1413Sel);
+  for (const id of keys0) {
+    const s = v1413DisSurplus(id);
+    if (!ORB_BY_ID[id] || ORB_BY_ID[id].rarity === 'ultra' || s <= 0) { delete G.v1413Sel[id]; continue; }
+    let q = Math.floor(Number(G.v1413Sel[id]) || 0);
+    if (q < 1) q = 1; if (q > s) q = s;
+    G.v1413Sel[id] = q;
+  }
+  if (Object.keys(G.v1413Sel).length === 0 && autoPick && !G.v1413Init) {
+    const cands = (typeof v1398Candidates === 'function') ? v1398Candidates() : [];
+    if (cands.length) {
+      /* v14.1.3 — 첫 진입 시엔 가장 안전한 낮은 등급(커먼→레어→…) 잉여 1개를 선택해 둔다 */
+      const safe = cands.slice().sort((a, b) => orbRarityRank(b.rarity) - orbRarityRank(a.rarity) || a.index - b.index)[0];
+      G.v1413Sel[safe.id] = 1;
+      G.v1413Focus = safe.id;
+      G.v1413Grade = null;
+    }
+    G.v1413Init = true;
+  }
+  const entries = [];
+  let total = 0, totalQty = 0;
+  for (const id in G.v1413Sel) {
+    if (!Object.prototype.hasOwnProperty.call(G.v1413Sel, id)) continue;
+    const def = ORB_BY_ID[id]; if (!def) continue;
+    const qty = G.v1413Sel[id];
+    const cr = qty * (V1398_PTS[def.rarity] || 0);
+    entries.push({
+      id: id, name: def.name, rarity: def.rarity, qty: qty, surplus: v1413DisSurplus(id),
+      owned: Math.floor(Number(orbStore.owned && orbStore.owned[id]) || 0), crystals: cr, def: def
+    });
+    total += cr; totalQty += qty;
+  }
+  entries.sort((a, b) => (orbRarityRank(b.rarity) - orbRarityRank(a.rarity)) || String(a.name).localeCompare(String(b.name), 'ko'));
+  let focus = G.v1413Focus;
+  if (!focus || !G.v1413Sel[focus]) focus = entries.length ? entries[0].id : null;
+  G.v1413Focus = focus;
+  if (entries.length === 1) { G.exchSel = focus; G.exchQty = G.v1413Sel[focus]; }
+  else if (entries.length > 1) { G.exchSel = focus; G.exchQty = G.v1413Sel[focus]; }
+  else { G.exchSel = null; G.exchQty = 0; }
+  /* 등급 빠른 선택 하이라이트 검증 */
+  if (G.v1413Grade) {
+    const gs = v1413DisGradeStats(G.v1413Grade);
+    const allSame = entries.length > 1 && entries.every(e => e.rarity === G.v1413Grade && e.qty === e.surplus);
+    if (!allSame || gs.kinds !== entries.length) G.v1413Grade = null;
+  }
+  const focusEntry = entries.find(e => e.id === focus) || null;
+  return {
+    sel: G.v1413Sel, entries: entries, kinds: entries.length, totalQty: totalQty,
+    total: total, focus: focus, focusEntry: focusEntry, focusDef: focusEntry ? focusEntry.def : null,
+    multi: entries.length > 1, grade: G.v1413Grade || null
+  };
+}
+function v1413DisPick(id) {
+  const s = v1413DisSurplus(id);
+  if (!id || !ORB_BY_ID[id] || s <= 0) return false;
+  if (!G.v1413Sel || typeof G.v1413Sel !== 'object') G.v1413Sel = {};
+  const keys = Object.keys(G.v1413Sel);
+  let q = 1;
+  if (keys.length === 1 && keys[0] === id) q = clamp(Math.floor(Number(G.v1413Sel[id]) || 1), 1, s);
+  G.v1413Sel = {}; G.v1413Sel[id] = q;
+  G.v1413Focus = id; G.v1413Grade = null; G.v1413Init = true;
+  G.exchSel = id; G.exchQty = q;
+  if (G.sound && typeof AU !== 'undefined' && AU.sfx) AU.sfx('select');
+  return true;
+}
+function v1413DisSelectGrade(grade) {
+  const gs = v1413DisGradeStats(grade);
+  if (!gs.kinds) return { ok: false, err: (ORB_RARITY[grade] ? ORB_RARITY[grade].label : grade) + ' 잉여 오브가 없어요.' };
+  const sel = {};
+  let focus = null;
+  for (const o of ORB_LIST_SORTED) {
+    if (o.rarity !== grade) continue;
+    const s = v1413DisSurplus(o.id);
+    if (s > 0) { sel[o.id] = s; if (!focus) focus = o.id; }
+  }
+  G.v1413Sel = sel; G.v1413Focus = focus; G.v1413Grade = grade; G.v1413Init = true;
+  G.exchSel = focus; G.exchQty = focus ? sel[focus] : 0;
+  if (G.sound && typeof AU !== 'undefined' && AU.sfx) AU.sfx('select');
+  return { ok: true, grade: grade, kinds: gs.kinds, qty: gs.qty, crystals: gs.crystals };
+}
+function v1413DisClear() {
+  G.v1413Sel = {}; G.v1413Focus = null; G.v1413Grade = null; G.v1413Init = true;
+  G.exchSel = null; G.exchQty = 0;
+}
+function v1413DisSetQty(q) {
+  const st = v1413DisState(false);
+  if (st.kinds !== 1 || !st.focus) return 0;
+  const s = v1413DisSurplus(st.focus);
+  G.v1413Sel[st.focus] = clamp(Math.floor(Number(q) || 1), 1, Math.max(1, s));
+  G.exchSel = st.focus; G.exchQty = G.v1413Sel[st.focus];
+  return G.v1413Sel[st.focus];
+}
+
+/* ---------------------------------------------------------- 3) 진짜 분해 실행 */
+function v1413DisassembleSelected() {
+  const st = v1413DisState(false);
+  if (!st.entries.length) return { ok: false, err: '분해할 잉여 오브를 선택하세요.' };
+  const entries = [];
+  let total = 0, totalQty = 0;
+  for (const e of st.entries) {
+    const def = ORB_BY_ID[e.id];
+    if (!def || def.rarity === 'ultra') continue;
+    const surplus = v1413DisSurplus(e.id);
+    const qty = Math.min(surplus, Math.max(0, Math.floor(Number(e.qty) || 0)));
+    if (qty < 1) continue;
+    const before = Math.floor(Number(orbStore.owned && orbStore.owned[e.id]) || 0);
+    orbStore.owned[e.id] = Math.max(1, before - qty);   /* 최소 1개 무조건 보존 */
+    if (!orbStore.shards) orbStore.shards = {};
+    orbStore.shards[e.id] = Math.max(0, Math.floor(Number(orbStore.shards[e.id]) || 0) - qty);
+    orbStore.exchCount = Math.max(0, Math.floor(Number(orbStore.exchCount) || 0)) + qty;
+    const gain = qty * (V1398_PTS[def.rarity] || 0);
+    total += gain; totalQty += qty;
+    entries.push({ id: e.id, name: def.name, rarity: def.rarity, qty: qty, gain: gain, owned: orbStore.owned[e.id], shards: orbStore.shards[e.id] || 0 });
+  }
+  if (totalQty < 1) return { ok: false, err: '분해할 잉여 오브가 없어요.' };
+  orbStore.exchPts = Math.max(0, Math.floor(Number(orbStore.exchPts) || 0)) + total;
+  orbSave();
+  return {
+    ok: true, gain: total, crystals: orbStore.exchPts, orbCount: totalQty, kinds: entries.length,
+    entries: entries, msg: '잉여 오브 ' + totalQty + '개 분해 → 결정 +' + orbFmtK(total) + '!'
+  };
+}
+
+/* ---------------------------------------------------------- 4) 짧은 분해 VFX */
+function v1413DisAnchor(id) {
+  const rects = (typeof UI !== 'undefined' && UI.rects) ? UI.rects : [];
+  const r = id ? rects.find(x => x.id === 'exch_orb_' + id) : null;
+  if (r) return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+  const p = rects.find(x => x.id === 'dis_go');
+  if (p) return { x: p.x + p.w / 2, y: p.y - 8 };
+  return { x: W / 2, y: 500 };
+}
+function v1413StartDisFx(gain, entries, anchor) {
+  G.v1413Fx = {
+    start: G.t || 0, dur: 0.82, gain: gain, x: anchor ? anchor.x : W / 2, y: anchor ? anchor.y : 500,
+    cols: (entries || []).slice(0, 4).map(e => (ORB_RARITY[e.rarity] && ORB_RARITY[e.rarity].col) || '#9ff0ff')
+  };
+}
+function v1413DrawDisFx() {
+  const fx = G.v1413Fx; if (!fx) return;
+  const k = ((G.t || 0) - fx.start) / fx.dur;
+  if (k >= 1 || k < 0) { G.v1413Fx = null; return; }
+  const e = 1 - Math.pow(1 - k, 3);
+  const fade = Math.max(0, 1 - k);
+  const cx = fx.x, cy = fx.y;
+  ctx.save();
+  /* 파괴 섬광 + 퍼지는 링 */
+  const fl = Math.max(0, 1 - k / 0.34);
+  if (fl > 0) {
+    const rg = ctx.createRadialGradient(cx, cy, 1, cx, cy, 46);
+    rg.addColorStop(0, 'rgba(255,255,255,' + (0.88 * fl).toFixed(3) + ')');
+    rg.addColorStop(0.45, 'rgba(159,240,255,' + (0.42 * fl).toFixed(3) + ')');
+    rg.addColorStop(1, 'rgba(182,156,255,0)');
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(cx, cy, 46, 0, TAU); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = 'rgba(190,245,255,' + (0.72 * fade).toFixed(3) + ')';
+  ctx.lineWidth = Math.max(0.8, 3.2 * fade);
+  ctx.beginPath(); ctx.arc(cx, cy, 8 + 58 * e, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = 'rgba(182,156,255,' + (0.52 * fade).toFixed(3) + ')';
+  ctx.lineWidth = Math.max(0.6, 2.0 * fade);
+  ctx.beginPath(); ctx.arc(cx, cy, 4 + 42 * e, 0, TAU); ctx.stroke();
+  /* 부서진 오브 조각 18개 */
+  const cols = (fx.cols && fx.cols.length ? fx.cols : ['#9ff0ff', '#b69cff']);
+  for (let i = 0; i < 18; i++) {
+    const ang = (i / 18) * TAU + 0.17;
+    const spd = 34 + (i % 4) * 11;
+    const dist = 6 + spd * e;
+    const px = cx + Math.cos(ang) * dist;
+    const py = cy + Math.sin(ang) * dist - 8 * e * e;
+    const sz = 2.2 + (i % 3) * 1.25;
+    const rot = ang + k * (i % 2 ? 4.2 : -3.6);
+    ctx.save();
+    ctx.translate(px, py); ctx.rotate(rot);
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = (i % 5 === 0) ? '#ffffff' : ((i % 2 === 0) ? '#9ff0ff' : cols[i % cols.length]);
+    ctx.beginPath();
+    ctx.moveTo(0, -sz * 1.55); ctx.lineTo(sz, 0); ctx.lineTo(0, sz * 1.55); ctx.lineTo(-sz, 0);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  /* 플로팅 결정 획득 텍스트 */
+  const ty = cy - 18 - 24 * e;
+  ctx.fillStyle = 'rgba(0,0,0,0.65)';
+  setFont(15.0, true, { df: true });
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.fillText('+' + orbFmtK(fx.gain) + ' ' + V1413_CRYSTAL_DISP, cx + 1.2, ty + 1.8);
+  ctx.fillStyle = 'rgba(226,252,255,' + Math.min(1, fade * 1.5).toFixed(3) + ')';
+  ctx.fillText('+' + orbFmtK(fx.gain) + ' ' + V1413_CRYSTAL_DISP, cx, ty);
+  ctx.restore();
+}
+
+/* ---------------------------------------------------------- 5) 그리기 — 오브 분해 페이지 */
+function v1413DrawDisRow(def, x, y, w, h, selectedQty) {
+  const R = ORB_RARITY[def.rarity] || ORB_RARITY.common;
+  const n = Math.floor(Number(orbStore.owned && orbStore.owned[def.id]) || 0);
+  const surplus = Math.max(0, n - 1);
+  roundRect(x, y, w, h, 10);
+  const g = ctx.createLinearGradient(x, y, x + w, y + h);
+  if (selectedQty > 0) {
+    g.addColorStop(0, 'rgba(26,72,96,0.94)'); g.addColorStop(0.55, 'rgba(34,42,88,0.94)'); g.addColorStop(1, 'rgba(46,28,92,0.95)');
+  } else {
+    g.addColorStop(0, 'rgba(24,34,60,0.86)'); g.addColorStop(1, 'rgba(8,12,24,0.92)');
+  }
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = selectedQty > 0 ? '#9ff0ff' : 'rgba(150,200,255,0.28)';
+  ctx.lineWidth = selectedQty > 0 ? 1.7 : 1.05; ctx.stroke();
+  if (selectedQty > 0) { ctx.fillStyle = 'rgba(190,245,255,0.28)'; ctx.fillRect(x + 7, y + 1.2, w - 14, 0.9); }
+  drawOrbMini(x + 24, y + h / 2, 14.5, def, 1);
+  const avail = w - 43 - 34;
+  let ns = 9.3;
+  if (measure(def.name, ns, true, { df: true }) > avail) ns = Math.max(6.2, ns * avail / measure(def.name, ns, true, { df: true }));
+  txt(def.name, x + 42, y + 5.2, ns, selectedQty > 0 ? '#e8fcff' : '#ffffff', { kfont: true, df: true });
+  const sub = R.en + ' · 보유×' + n + ' · 잉여 ' + surplus;
+  let ss = 6.8;
+  if (measure(sub, ss, true, { kb: true }) > avail) ss = Math.max(5.2, ss * avail / measure(sub, ss, true, { kb: true }));
+  txt(sub, x + 42, y + 22.5, ss, selectedQty > 0 ? 'rgba(205,242,255,0.90)' : 'rgba(195,218,248,0.74)', { kfont: true, kb: true });
+  if (selectedQty > 0) {
+    roundRect(x + w - 36, y + 13, 30, 19, 7);
+    const bg = ctx.createLinearGradient(x + w - 36, y + 13, x + w - 6, y + 32);
+    bg.addColorStop(0, '#bff6ff'); bg.addColorStop(1, '#b69cff');
+    ctx.fillStyle = bg; ctx.fill();
+    ctx.strokeStyle = 'rgba(240,252,255,0.82)'; ctx.lineWidth = 0.9; ctx.stroke();
+    txt('×' + selectedQty, x + w - 21, y + 16.6, 8.6, '#101a34', { align: 'center', kfont: true, df: true });
+  } else {
+    v1413DrawCrystalIcon(x + w - 28, y + 22, 4.5, { glow: false });
+    txt('+' + (V1398_PTS[def.rarity] * surplus), x + w - 8, y + 14.8, 8.4, 'rgba(190,242,255,0.86)', { align: 'right', kfont: true, df: true });
+  }
+  const y0 = Math.max(y, V1413_DIS_L.listTop), y1 = Math.min(y + h, V1413_DIS_L.listBot);
+  if (y1 > y0 + 0.01) uiRect('exch_orb_' + def.id, x, y0, w, y1 - y0);
+}
+function v1413DrawSmallBtn(id, label, x, y, w, h, enabled, accent) {
+  roundRect(x, y, w, h, 8);
+  const g = ctx.createLinearGradient(x, y, x, y + h);
+  if (enabled) { g.addColorStop(0, 'rgba(40,78,118,0.95)'); g.addColorStop(1, 'rgba(16,28,56,0.96)'); }
+  else { g.addColorStop(0, 'rgba(30,38,62,0.58)'); g.addColorStop(1, 'rgba(12,16,28,0.68)'); }
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = enabled ? (accent || 'rgba(150,225,255,0.72)') : 'rgba(150,180,225,0.2)';
+  ctx.lineWidth = enabled ? 1.3 : 1.0; ctx.stroke();
+  if (enabled) { ctx.fillStyle = 'rgba(255,255,255,0.20)'; ctx.fillRect(x + 5, y + 1.2, w - 10, 0.8); }
+  txt(label, x + w / 2, y + (h - 9.8) / 2 - 0.6, 9.8, enabled ? '#e8fbff' : 'rgba(200,215,240,0.38)', { align: 'center', kfont: false, df: true });
+  uiRect(id, x, y, w, h);
+}
+function v1413DrawDisassemblePage() {
+  const L = V1413_DIS_L, padX = L.padX;
+  const st = v1413DisState(true);
+  const cands = v1398Candidates();
+  const totalSur = cands.reduce((a, o) => a + v1413DisSurplus(o.id), 0);
+  const selMap = G.v1413Sel || {};
+
+  /* 헤더 */
+  txt('오브 분해', padX + 2, L.headY, 13.4, '#f2fbff', { kfont: true, df: true });
+  const hw0 = measure('오브 분해', 13.4, true, { df: true });
+  v1398FitTxt('잉여 오브를 골라 결정으로 분해', padX + 2 + hw0 + 8, L.headY + 4.2, 7.8, 6.0, W - padX * 2 - hw0 - 14, 'rgba(190,225,252,0.74)', { kfont: true });
+
+  /* 등급별 빠른 선택 (커먼 전부 / 레어 전부 / 에픽 전부) */
+  const gW = Math.floor((W - padX * 2 - L.gradeGap * 2) / 3);
+  for (let i = 0; i < V1413_DIS_GRADES.length; i++) {
+    const G0 = V1413_DIS_GRADES[i], gs = v1413DisGradeStats(G0.key);
+    const x = padX + i * (gW + L.gradeGap), y = L.gradeY, h = L.gradeH;
+    const on = G.v1413Grade === G0.key && gs.kinds > 0;
+    const can = gs.kinds > 0;
+    roundRect(x, y, gW, h, 9);
+    const bg = ctx.createLinearGradient(x, y, x, y + h);
+    if (on) {
+      bg.addColorStop(0, 'rgba(207,248,255,0.99)'); bg.addColorStop(0.55, 'rgba(143,226,255,0.99)'); bg.addColorStop(1, 'rgba(182,156,255,0.99)');
+      ctx.fillStyle = bg; ctx.fill();
+      ctx.strokeStyle = '#f0fcff'; ctx.lineWidth = 1.6; ctx.stroke();
+    } else if (can) {
+      bg.addColorStop(0, 'rgba(28,48,82,0.94)'); bg.addColorStop(1, 'rgba(10,16,34,0.96)');
+      ctx.fillStyle = bg; ctx.fill();
+      ctx.strokeStyle = 'rgba(150,220,255,0.46)'; ctx.lineWidth = 1.2; ctx.stroke();
+    } else {
+      bg.addColorStop(0, 'rgba(28,34,54,0.62)'); bg.addColorStop(1, 'rgba(10,14,26,0.7)');
+      ctx.fillStyle = bg; ctx.fill();
+      ctx.strokeStyle = 'rgba(150,180,225,0.18)'; ctx.lineWidth = 1.0; ctx.stroke();
+    }
+    txt(G0.label + ' 전부', x + gW / 2, y + 4.8, 9.8, on ? '#0d1a34' : (can ? '#e2f4ff' : 'rgba(190,205,230,0.42)'), { align: 'center', kfont: true, df: true });
+    txt(can ? (gs.kinds + '종 · ' + gs.qty + '개') : '잉여 없음', x + gW / 2, y + 20.2, 6.9, on ? 'rgba(10,26,54,0.82)' : (can ? 'rgba(182,234,255,0.78)' : 'rgba(170,190,220,0.36)'), { align: 'center', kfont: true, kb: true });
+    uiRect('dis_grade_' + G0.key, x, y, gW, h);
+  }
+
+  /* 잉여 오브 목록 */
+  txt('잉여 오브', padX + 2, L.listHeadY, 10.8, '#ffffff', { kfont: true, df: true });
+  const hw = measure('잉여 오브', 10.8, true, { df: true });
+  txt(cands.length + '종 · 잉여 ' + totalSur + '개', padX + 2 + hw + 8, L.listHeadY + 1.6, 8.2, '#ffe58a', { kfont: true, kb: true });
+  if (st.kinds > 0) txt('선택 ' + st.kinds + '종 · ' + st.totalQty + '개', W - padX, L.listHeadY + 2.2, 8.2, '#b8f4ff', { align: 'right', kfont: true, kb: true });
+  else txt('탭해서 선택 · 위아래로 스크롤', W - padX, L.listHeadY + 2.4, 7.4, 'rgba(170,195,230,0.62)', { align: 'right', kfont: true, kb: true });
+  const listH = L.listBot - L.listTop;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, L.listTop, W, listH); ctx.clip();
+  if (!cands.length) {
+    roundRect(padX, L.listTop + 4, W - padX * 2, listH - 8, 12);
+    const eg = ctx.createLinearGradient(0, L.listTop, 0, L.listBot);
+    eg.addColorStop(0, 'rgba(22,30,52,0.62)'); eg.addColorStop(1, 'rgba(8,12,22,0.74)');
+    ctx.fillStyle = eg; ctx.fill();
+    ctx.strokeStyle = 'rgba(150,200,255,0.24)'; ctx.lineWidth = 1.1; ctx.stroke();
+    v1413DrawCrystalIcon(W / 2, L.listTop + listH / 2 - 56, 15, { glow: false });
+    txt('분해할 잉여 오브가 없어요', W / 2, L.listTop + listH / 2 - 28, 12.6, 'rgba(230,240,255,0.88)', { align: 'center', kfont: true, df: true });
+    txt('같은 오브가 2개 이상이면 1개를 남기고 잉여만 분해할 수 있어요', W / 2, L.listTop + listH / 2 - 4, 7.8, 'rgba(190,210,240,0.68)', { align: 'center', kfont: true });
+    txt('오브 제작 · HIDDEN 합성으로 중복을 모아 보세요', W / 2, L.listTop + listH / 2 + 13, 7.8, 'rgba(190,210,240,0.52)', { align: 'center', kfont: true });
+  } else {
+    const colW = Math.floor((W - padX * 2 - L.colGap) / 2);
+    const step = L.rowH + L.rowGap;
+    const scroll = G.orbScroll || 0;
+    for (let i = 0; i < cands.length; i++) {
+      const col = i % 2, row = (i / 2) | 0;
+      const x = padX + col * (colW + L.colGap);
+      const y = L.listTop - scroll + row * step;
+      if (y + L.rowH < L.listTop - 2 || y > L.listBot + 2) continue;
+      v1413DrawDisRow(cands[i], x, y, colW, L.rowH, selMap[cands[i].id] || 0);
+    }
+  }
+  ctx.restore();
+  const maxS = v1398ExchScrollMax();
+  if (maxS > 0) {
+    const sx = W - 5, sy = L.listTop + 2, sh = listH - 6;
+    ctx.fillStyle = 'rgba(255,255,255,0.1)'; roundRect(sx, sy, 3, sh, 2); ctx.fill();
+    const rows = Math.ceil(cands.length / 2);
+    const totalH = rows * L.rowH + (rows - 1) * L.rowGap;
+    const th = Math.max(28, sh * listH / Math.max(1, totalH));
+    const ty = sy + (sh - th) * ((G.orbScroll || 0) / Math.max(1, maxS));
+    ctx.fillStyle = 'rgba(159,240,255,0.74)'; roundRect(sx, ty, 3, th, 2); ctx.fill();
+  } else if (G.orbScroll) G.orbScroll = 0;
+
+  /* 선택 패널 — 단일 선택(수량 −/+/MAX) 또는 등급 일괄 선택 요약 */
+  const sx = padX, sy = L.selY, sw = W - padX * 2, sh = L.selH;
+  roundRect(sx, sy, sw, sh, 12);
+  const sg = ctx.createLinearGradient(sx, sy, sx + sw, sy + sh);
+  sg.addColorStop(0, 'rgba(24,48,82,0.92)'); sg.addColorStop(0.55, 'rgba(18,26,60,0.94)'); sg.addColorStop(1, 'rgba(34,20,72,0.94)');
+  ctx.fillStyle = sg; ctx.fill();
+  ctx.strokeStyle = st.kinds > 0 ? 'rgba(159,240,255,0.66)' : 'rgba(150,200,255,0.26)'; ctx.lineWidth = 1.3; ctx.stroke();
+  if (st.kinds > 0) { ctx.fillStyle = 'rgba(190,245,255,0.34)'; ctx.fillRect(sx + 8, sy + 1.2, sw - 16, 0.9); }
+  if (st.kinds === 0) {
+    txt('선택된 오브가 없어요', sx + 16, sy + 16, 12.4, 'rgba(230,240,255,0.86)', { kfont: true, df: true });
+    txt('위 목록에서 잉여 오브를 탭하거나 등급 버튼으로 한 번에 선택하세요', sx + 16, sy + 39, 7.8, 'rgba(190,210,240,0.64)', { kfont: true });
+    txt('같은 오브 2개 이상부터 1개를 남기고 잉여를 분해할 수 있어요', sx + 16, sy + 57, 7.4, 'rgba(190,210,240,0.50)', { kfont: true });
+  } else if (st.multi) {
+    v1413DrawCrystalIcon(sx + 34, sy + 32, 15, { glow: true });
+    txt(st.kinds + '종 ' + st.totalQty + '개 선택됨', sx + 62, sy + 7, 13.0, '#ffffff', { kfont: true, df: true });
+    const parts = [];
+    for (const gr of ['common', 'rare', 'epic', 'legendary', 'hidden']) {
+      let n = 0; for (const e of st.entries) if (e.rarity === gr) n += e.qty;
+      if (n > 0) parts.push((ORB_RARITY[gr] ? ORB_RARITY[gr].label : gr) + ' ' + n + '개');
+    }
+    v1398FitTxt(parts.join(' · '), sx + 62, sy + 30, 8.2, 6.4, sw - 62 - 64, 'rgba(184,240,255,0.92)', { kfont: true });
+    v1398FitTxt('분해하기를 누르면 선택한 잉여 오브만 한 번에 분해돼요', sx + 62, sy + 48, 7.4, 5.8, sw - 62 - 16, 'rgba(195,220,250,0.68)', { kfont: true });
+    roundRect(sx + sw - 56, sy + 8, 46, 22, 7);
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(150,220,255,0.5)'; ctx.lineWidth = 1.1; ctx.stroke();
+    txt('초기화', sx + sw - 33, sy + 12.8, 8.4, '#d8f4ff', { align: 'center', kfont: true, df: true });
+    uiRect('dis_clear', sx + sw - 56, sy + 8, 46, 22);
+  } else if (st.focusEntry) {
+    const fe = st.focusEntry, def = fe.def, R = ORB_RARITY[def.rarity] || ORB_RARITY.common;
+    drawOrbMini(sx + 34, sy + 29, 19.5, def, 1);
+    v1398FitTxt(def.name, sx + 62, sy + 5.5, 13.2, 8.6, sw - 62 - 14, '#ffffff', { kfont: true, df: true });
+    txt(R.label + '  ·  보유 ×' + fe.owned + '  ·  잉여 ' + fe.surplus + '개', sx + 62, sy + 25.5, 8.4, R.col, { kfont: true, kb: true });
+    const qy = sy + 54, qh = 30, qty = fe.qty, sur = fe.surplus;
+    txt('수량', sx + 12, qy + 8.6, 8.4, 'rgba(200,222,250,0.76)', { kfont: true, kb: true });
+    const decX = sx + 40, decW = 34;
+    v1413DrawSmallBtn('dis_qty_dec', '−1', decX, qy, decW, qh, qty > 1);
+    const qvX = decX + decW + 6, qvW = 54;
+    roundRect(qvX, qy, qvW, qh, 8);
+    ctx.fillStyle = 'rgba(6,10,20,0.86)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(159,240,255,0.60)'; ctx.lineWidth = 1.2; ctx.stroke();
+    txt(String(qty), qvX + qvW / 2, qy + 6.0, 14.6, '#ffffff', { align: 'center', kfont: false, df: true });
+    const incX = qvX + qvW + 6;
+    v1413DrawSmallBtn('dis_qty_inc', '+1', incX, qy, decW, qh, qty < sur);
+    const mxX = incX + decW + 6, mxW = 46;
+    v1413DrawSmallBtn('dis_qty_max', 'MAX', mxX, qy, mxW, qh, qty < sur, 'rgba(159,240,255,0.82)');
+    txt('잉여 ' + sur + '개 중 ' + qty + '개 선택', sx + sw - 12, qy + 9.2, 8.0, 'rgba(200,226,252,0.82)', { align: 'right', kfont: true, kb: true });
+  }
+
+  /* 분해 예상: +N 결정 */
+  const py = L.prevY, ph = L.prevH, px = padX, pw = W - padX * 2;
+  roundRect(px, py, pw, ph, 12);
+  const pg = ctx.createLinearGradient(px, py, px + pw, py + ph);
+  if (st.total > 0) { pg.addColorStop(0, 'rgba(22,68,92,0.94)'); pg.addColorStop(0.55, 'rgba(22,34,80,0.94)'); pg.addColorStop(1, 'rgba(50,28,104,0.94)'); }
+  else { pg.addColorStop(0, 'rgba(22,28,48,0.78)'); pg.addColorStop(1, 'rgba(10,14,26,0.84)'); }
+  ctx.fillStyle = pg; ctx.fill();
+  ctx.strokeStyle = st.total > 0 ? 'rgba(159,240,255,0.78)' : 'rgba(150,190,235,0.24)'; ctx.lineWidth = st.total > 0 ? 1.5 : 1.0; ctx.stroke();
+  if (st.total > 0) { ctx.fillStyle = 'rgba(200,248,255,0.28)'; ctx.fillRect(px + 9, py + 1.2, pw - 18, 0.9); }
+  v1413DrawCrystalIcon(px + 28, py + ph / 2, 12.5, { glow: st.total > 0 });
+  txt('분해 예상:', px + 48, py + 7, 8.5, st.total > 0 ? 'rgba(196,242,255,0.90)' : 'rgba(180,200,230,0.55)', { kfont: true });
+  txt('+' + orbFmtK(st.total) + ' ' + V1413_CRYSTAL_DISP, px + 48, py + 20.5, 21.5, st.total > 0 ? '#e4fcff' : 'rgba(190,210,235,0.50)', { kfont: true, df: true });
+  txt(st.kinds > 0 ? (st.kinds + '종 · 잉여 ' + st.totalQty + '개') : '선택 없음', px + pw - 12, py + 32, 8.6, st.kinds > 0 ? 'rgba(214,238,255,0.82)' : 'rgba(170,190,220,0.45)', { align: 'right', kfont: true, kb: true });
+
+  /* 분해하기 */
+  const ay = L.actY, ah = L.actH, ax = padX, aw = W - padX * 2;
+  const canGo = st.total > 0;
+  roundRect(ax, ay, aw, ah, 14);
+  if (canGo) {
+    const pul = 0.5 + 0.5 * Math.sin((G.t || 0) * 4.4);
+    ctx.save();
+    ctx.shadowColor = 'rgba(140,235,255,' + (0.34 + 0.28 * pul).toFixed(2) + ')'; ctx.shadowBlur = 7 + 7 * pul;
+    roundRect(ax, ay, aw, ah, 14);
+    const ag = ctx.createLinearGradient(ax, ay, ax + aw, ay + ah);
+    ag.addColorStop(0, 'rgba(212,250,255,0.99)'); ag.addColorStop(0.46, 'rgba(140,228,255,0.99)'); ag.addColorStop(1, 'rgba(182,156,255,0.99)');
+    ctx.fillStyle = ag; ctx.fill();
+    ctx.strokeStyle = 'rgba(244,253,255,' + (0.76 + 0.24 * pul).toFixed(2) + ')'; ctx.lineWidth = 1.5 + 0.4 * pul; ctx.stroke();
+    ctx.restore();
+    txt('분해하기', ax + aw / 2, ay + 7.4, 15.2, '#0b1830', { align: 'center', kfont: true, df: true });
+    txt('잉여 ' + st.totalQty + '개 분해  →  결정 +' + orbFmtK(st.total), ax + aw / 2, ay + 30.5, 8.4, 'rgba(12,28,54,0.86)', { align: 'center', kfont: true, kb: true });
+  } else {
+    const dg = ctx.createLinearGradient(ax, ay, ax, ay + ah);
+    dg.addColorStop(0, 'rgba(34,42,66,0.66)'); dg.addColorStop(1, 'rgba(12,16,30,0.76)');
+    ctx.fillStyle = dg; ctx.fill();
+    ctx.strokeStyle = 'rgba(150,190,235,0.22)'; ctx.lineWidth = 1.1; ctx.stroke();
+    txt('분해하기', ax + aw / 2, ay + 7.4, 15.2, 'rgba(195,212,238,0.44)', { align: 'center', kfont: true, df: true });
+    txt('분해할 잉여 오브를 선택하세요', ax + aw / 2, ay + 30.5, 8.2, 'rgba(185,205,235,0.46)', { align: 'center', kfont: true, kb: true });
+  }
+  uiRect('dis_go', ax, ay, aw, ah);
+
+  /* 안내 패널 */
+  const hy = L.helpY, hh = L.helpH;
+  roundRect(padX, hy, W - padX * 2, hh, 11);
+  ctx.fillStyle = 'rgba(14,20,38,0.74)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(150,200,255,0.22)'; ctx.lineWidth = 1.0; ctx.stroke();
+  const lines = [
+    ['• 보유 1개는 절대 보존 — 잉여(보유 − 1)만 분해할 수 있어요', 'rgba(196,224,250,0.78)'],
+    ['• 분해 결정 — 커먼 ' + V1398_PTS.common + ' · 레어 ' + V1398_PTS.rare + ' · 에픽 ' + V1398_PTS.epic + ' · 레전더리 ' + V1398_PTS.legendary + ' · HIDDEN ' + V1398_PTS.hidden, 'rgba(196,242,255,0.86)'],
+    ['• 등급 버튼으로 커먼 / 레어 / 에픽 잉여 오브를 한 번에 선택', 'rgba(196,224,250,0.70)'],
+    ['• ULTRA 「제네시스 에너지」는 영구 보호 — 분해 불가', 'rgba(255,196,214,0.78)'],
+    ['• 분해한 중복은 승급 재료(shards)에서도 함께 차감 — 이중 사용 불가', 'rgba(196,224,250,0.66)']
+  ];
+  for (let i = 0; i < lines.length; i++) {
+    v1398FitTxt(lines[i][0], padX + 10, hy + 9.5 + i * 14.8, 7.6, 5.7, W - padX * 2 - 20, lines[i][1], { kfont: true });
+  }
+}
+
+/* ---------------------------------------------------------- 6) 탭 처리 */
+function v1413DisTap(id) {
+  if (!id || id.indexOf('dis_') !== 0) return false;
+  const sfx = (n) => { if (G.sound && typeof AU !== 'undefined' && AU.sfx) AU.sfx(n); };
+  if (id.indexOf('dis_grade_') === 0) {
+    const g = id.slice(10);
+    const r = v1413DisSelectGrade(g);
+    if (!r.ok) { orbToast(r.err || '선택할 잉여 오브가 없어요'); sfx('cancel'); }
+    return true;
+  }
+  if (id === 'dis_qty_dec' || id === 'dis_qty_inc' || id === 'dis_qty_max') {
+    const st = v1413DisState(false);
+    if (st.kinds !== 1 || !st.focus) return true;
+    const sur = v1413DisSurplus(st.focus), cur = G.v1413Sel[st.focus] || 1;
+    if (id === 'dis_qty_dec') G.v1413Sel[st.focus] = Math.max(1, cur - 1);
+    else if (id === 'dis_qty_inc') G.v1413Sel[st.focus] = Math.min(sur, cur + 1);
+    else G.v1413Sel[st.focus] = Math.max(1, sur);
+    G.exchSel = st.focus; G.exchQty = G.v1413Sel[st.focus];
+    sfx('select');
+    return true;
+  }
+  if (id === 'dis_clear') {
+    v1413DisClear(); sfx('cancel'); return true;
+  }
+  if (id === 'dis_go') {
+    const st = v1413DisState(false);
+    if (!st.kinds) { orbToast('분해할 잉여 오브를 선택하세요'); sfx('cancel'); return true; }
+    if (G.v1413Fx && (G.t || 0) - G.v1413Fx.start < 0.26) return true;   /* 연타로 추가 분해 방지 */
+    const anchor = v1413DisAnchor(st.focus);
+    const r = v1413DisassembleSelected();
+    if (!r.ok) { orbToast(r.err || '분해할 수 없어요'); sfx('cancel'); return true; }
+    v1413DisClear();
+    G.orbScroll = clamp(G.orbScroll || 0, 0, v1398ExchScrollMax());
+    orbToast(r.msg);
+    v1413StartDisFx(r.gain, r.entries, anchor);
+    sfx('shatter');
+    if (G.sound && typeof AU !== 'undefined' && AU.sfx) setTimeout(() => { try { if (G.sound) AU.sfx('crystal'); } catch (e) { } }, 120);
+    return true;
+  }
+  return false;
+}
+
+/* ---------------------------------------------------------- 7) 검증용 훅 */
+const V1413_DEBUG = {
+  tag() { return BUILD_TAG; },
+  currency() { return V1413_CRYSTAL_DISP; },
+  layout() { return Object.assign({}, V1413_DIS_L); },
+  rates() { return Object.assign({}, V1398_PTS); },
+  state() {
+    const st = v1413DisState(false);
+    return {
+      sel: Object.assign({}, G.v1413Sel || {}), focus: st.focus, grade: st.grade, multi: st.multi,
+      kinds: st.kinds, totalQty: st.totalQty, total: st.total,
+      entries: st.entries.map(e => ({ id: e.id, name: e.name, rarity: e.rarity, qty: e.qty, surplus: e.surplus, crystals: e.crystals })),
+      crystals: Math.max(0, Math.floor(Number(orbStore.exchPts) || 0)),
+      fx: G.v1413Fx ? { active: true, start: G.v1413Fx.start, gain: G.v1413Fx.gain, dur: G.v1413Fx.dur } : { active: false },
+      toast: G.orbToast ? G.orbToast.text : null
+    };
+  },
+  pick(id) { return v1413DisPick(id); },
+  selectGrade(g) { return v1413DisSelectGrade(g); },
+  setQty(q) { return v1413DisSetQty(q); },
+  clear() { v1413DisClear(); return true; },
+  gradeStats(g) { return v1413DisGradeStats(g); },
+  disassemble() { return v1413DisassembleSelected(); },
+  go() {
+    const st = v1413DisState(false);
+    if (!st.kinds) return { ok: false, err: '분해할 잉여 오브를 선택하세요.' };
+    const anchor = v1413DisAnchor(st.focus);
+    const r = v1413DisassembleSelected();
+    if (r.ok) {
+      v1413DisClear();
+      G.orbScroll = clamp(G.orbScroll || 0, 0, v1398ExchScrollMax());
+      orbToast(r.msg);
+      v1413StartDisFx(r.gain, r.entries, anchor);
+      if (G.sound && typeof AU !== 'undefined' && AU.sfx) AU.sfx('shatter');
+    }
+    return r;
+  },
+  rectIds() { return UI.rects.map(r => r.id).filter(x => x.indexOf('dis_') === 0 || x.indexOf('exch_orb_') === 0); }
 };
 
 /* =====================================================================
@@ -30121,7 +30504,7 @@ const V1410_DEBUG = {
    v14.1.2 — 🔐 4자리 PIN 잠금 백업 / 복구 (100% 오프라인 · 서버 없음)
    ---------------------------------------------------------------------
    · 백업 대상 — localStorage 의 모든 게임 관련 키(ut_*)를 자동 수집:
-       ut_orbs_v1              오브 · 별가루 · 덱(25) · 제작권 · 승급/강화 · 환전 P · 만능 승급석 · 인연 단계
+       ut_orbs_v1              오브 · 별가루 · 덱(25) · 제작권 · 승급/강화 · 결정 · 만능 승급석 · 인연 단계
        ut_profile_v1           프로필(닉네임·레벨·XP·전적·클리어·마스터 클리어·업데이트 보상 기록)
        ut_profile_code_v1      전용 8자리 코드 (ADMIN 코드 QTRNMMFR 포함)
        ut_profile_avatar_v1    프로필 이미지 (WebP data URL)
@@ -30152,7 +30535,7 @@ const V1412_KNOWN_KEYS = [
   'ut_difficulty_v1', 'ut_voidheart_cleared_v1', 'ut_compete_v1', 'ut_last_backup_at'
 ];
 const V1412_KEY_LABELS = {
-  'ut_orbs_v1': '오브·별가루·덱·환전 P',
+  'ut_orbs_v1': '오브·별가루·덱·결정',
   'ut_profile_v1': '프로필·레벨·클리어',
   'ut_profile_code_v1': '전용 코드',
   'ut_profile_avatar_v1': '프로필 이미지',
@@ -30526,7 +30909,7 @@ function v1412HtmlBackupMain() {
   return v1412HtmlHead() + v1412HtmlTabs() +
     '<div class="v1412-sec">' +
     '<div class="v1412-sec-title">이 기기의 모든 게임 기록을 잠가서 백업</div>' +
-    '<div class="v1412-note">오브 · 별가루 · 환전 P · 덱 · 프로필 · 이미지 · 전용 코드 · 난이도 · 경쟁 티어 · 클리어 기록을 <b>4자리 PIN</b>으로 암호화해요. <b>서버 없이</b> 이 기기 안에서만 처리돼요.</div>' +
+    '<div class="v1412-note">오브 · 별가루 · 결정 · 덱 · 프로필 · 이미지 · 전용 코드 · 난이도 · 경쟁 티어 · 클리어 기록을 <b>4자리 PIN</b>으로 암호화해요. <b>서버 없이</b> 이 기기 안에서만 처리돼요.</div>' +
     '<div class="v1412-last"><span>마지막 백업</span><b id="v1412LastBackup">' + v1412Esc(lastTxt) + '</b></div>' +
     '<label class="v1412-label" for="v1412BakPin">4자리 PIN (숫자 4개 · 잃어버리면 복구할 수 없어요!)</label>' +
     '<input id="v1412BakPin" class="v1412-pin" type="text" inputmode="numeric" pattern="\\d*" maxlength="4" autocomplete="off" placeholder="••••" value="' + v1412Esc(V1412.bakPin || '') + '" />' +
@@ -33335,14 +33718,16 @@ const G = {
   profileOpen: false, ticketVault: false, updateReward: null, profResult: null, profBattle: null, v117Toast: null,
   // v13.1.1 — 승급 축하 연출(VFX) 오버레이 상태
   promoteVfx: null,
-  // v13.9.8 — 오브 환전소 UI 상태 (선택 오브 · 수량 · 환전 대상 · 원소/제작권 선택)
+  // v13.9.8 — 오브 상점 UI 상태 (선택 오브 · 수량 · 분해 대상 · 원소/제작권 선택)
   exchSel: null, exchQty: 1, exchReward: 'dust', exchFrag: 'flame', exchTicket: 'basic',
-  // v13.9.10 — 상점 탭 (3 서브탭: 오브 분해 / 별가루 상점 / 포인트 상점) · 오브 선택 모달 · 속성 파편 선택
+  // v13.9.10 — 상점 탭 (3 서브탭: 오브 분해 / 별가루 상점 / 결정 상점) · 오브 선택 모달 · 속성 파편 선택
   shopSub: 'disassemble', shopPick: null, shopFragPick: null,
   // v14.0.0 — 『경쟁』 (AI 매칭 · 친구 코드 배틀) 런타임 상태 (13a-v1400-compete.js 가 지연 초기화)
   compete: null,
   // v14.1.0 — 오브 인연(세트) 모달 · 스크롤/드래그 (13b-v1410-bonds.js)
-  v1410BondOpen: false, v1410BondScroll: 0, v1410BondDrag: null, v1410BondMomentum: 0
+  v1410BondOpen: false, v1410BondScroll: 0, v1410BondDrag: null, v1410BondMomentum: 0,
+  // v14.1.3 — 진짜 오브 분해(선택 맵 · 포커스 · 등급 · 초기화 여부 · VFX)
+  v1413Sel: {}, v1413Focus: null, v1413Grade: null, v1413Init: false, v1413Fx: null
 };
 
 /* --------------------------------------------------------- 보스 정의 */
@@ -73408,7 +73793,7 @@ function drawTitle() {
     ctx.globalAlpha = 1;
   }
 
-  txt('FAN  MADE  ·  UNDERTALE  BY  TOBY  FOX', TCX, 818, 8, 'rgba(255,255,255,0.28)', { align: 'center' });
+  txt('FAN  MADE  ·  UNDERTALE  BY  TOBY  FOX', TCX, 818, 7.4, 'rgba(255,255,255,0.28)', { align: 'center' });
   txt(BUILD_TAG, TCX, 832, 8, 'rgba(255,255,255,0.22)', { align: 'center' });   // v14.1.2 — 우하단 「백업」 버튼 자리를 위해 중앙 정렬
   if (typeof v13910DrawUpdateButton === 'function') v13910DrawUpdateButton();   // v13.9.10 — 수동 업데이트 버튼 (NEW 뱃지 · 진행률 % · 적용 & 재시작)
   if (typeof v1412DrawTitleButton === 'function') v1412DrawTitleButton();   // v14.1.2 — 🔐 백업 / 복구 (우하단 작은 「백업」 버튼)
@@ -92225,13 +92610,14 @@ if (typeof ORB_DEBUG !== 'undefined') {
 /* v13.3 — HIDDEN 오브 · 골렘 원정 검증용 훅 */
 if (typeof V133_HIDDEN_DEBUG !== 'undefined') window.__ut.v133h = V133_HIDDEN_DEBUG;
 if (typeof V138_DEBUG !== 'undefined') window.__ut.v138 = V138_DEBUG;   // v13.8.0 — HIDDEN 초월 검증 훅
-if (typeof V1398_DEBUG !== 'undefined') window.__ut.v1398 = V1398_DEBUG;   // v13.9.8 — 오브 환전소 · 만능 승급석 검증 훅
+if (typeof V1398_DEBUG !== 'undefined') window.__ut.v1398 = V1398_DEBUG;   // v13.9.8 — 오브 상점 · 만능 승급석 검증 훅
 if (typeof V1399_DEBUG !== 'undefined') window.__ut.v1399 = V1399_DEBUG;   // v13.9.9 — ULTRA 제네시스 에너지 · 리본 · ADMIN · 데미지 밸런스 검증 훅
-if (typeof V13910_SHOP_DEBUG !== 'undefined') window.__ut.v13910shop = V13910_SHOP_DEBUG;   // v13.9.10 — 상점 3서브탭 · 별가루/포인트 상점 · 무한 복사 차단 증명
+if (typeof V13910_SHOP_DEBUG !== 'undefined') window.__ut.v13910shop = V13910_SHOP_DEBUG;   // v13.9.10 — 상점 3서브탭 · 별가루/결정 상점 · 무한 복사 차단 증명
 if (typeof V13910_UPDATE_DEBUG !== 'undefined') window.__ut.v13910upd = V13910_UPDATE_DEBUG;   // v13.9.10 — 수동 업데이트(version.json · 진행률 · 적용 & 재시작)
 if (typeof V1400_DEBUG !== 'undefined') window.__ut.v1400 = V1400_DEBUG;   // v14.0.0 — 『경쟁』 (AI 매칭 · 공유 코드 배틀 · 티어/LP)
 if (typeof V1410_DEBUG !== 'undefined') window.__ut.v1410 = V1410_DEBUG;   // v14.1.0 — 오브 인연(세트) · 승급 별가루 100 검증 훅
 if (typeof V1412_DEBUG !== 'undefined') window.__ut.v1412 = V1412_DEBUG;   // v14.1.2 — 🔐 4자리 PIN 백업 / 복구 검증 훅
+if (typeof V1413_DEBUG !== 'undefined') window.__ut.v1413 = V1413_DEBUG;   // v14.1.3 — 💎 진짜 오브 분해 · 결정 재화 검증 훅
 if (typeof V133_GOLEM_DEBUG !== 'undefined') window.__ut.v133g = V133_GOLEM_DEBUG;
 window.__ut.v133HiddenPass = function () {
   return {

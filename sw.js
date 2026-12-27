@@ -25,7 +25,7 @@
    · index.html?dl=1 요청(수동 업데이트 다운로드)은 가로채지 않고 네트워크로 통과시킨다.
    · CACHE_VERSION 은 build.py 가 src/00-core.js 의 BUILD_TAG 로 자동 동기화한다.
    ===================================================================== */
-const CACHE_VERSION = 'v14.1.2 · 2026-12-28';
+const CACHE_VERSION = 'v14.1.3 · 2026-12-28';
 const LEGACY_PREFIX = 'undertale-boss-';
 const SHELL_CACHE = 'undertale-boss-shell';   // 안정 앱 셸 캐시 (버전과 무관하게 유지)
 const META_CACHE = 'undertale-boss-meta';     // 작은 정적 자산
