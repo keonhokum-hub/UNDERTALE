@@ -27199,7 +27199,9 @@ function v13910DownloadUpdate() {
       const res = await fetch(url, { cache: 'no-store' });
       if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : '0'));
       const cl = Number(res.headers.get('content-length')) || 0;
-      const len = cl > 0 ? cl : (U.latestSize || 0);
+      /* GitHub Pages 는 gzip 으로 보내 content-length(전송 크기 ~5.7MB)와 실제 HTML 바이트 수(11.3MB)가 다르다.
+         진행률은 version.json 이 알려 준 원본 크기(latestSize = 비압축 바이트)를 우선 사용한다. */
+      const len = (U.latestSize > 0) ? U.latestSize : cl;
       U.total = len;
       let buf = null;
       if (res.body && typeof res.body.getReader === 'function') {
