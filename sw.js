@@ -13,7 +13,7 @@
        (설치가 실패/중단되면 구버전 캐시를 절대 날리지 않는다)
    · CACHE_VERSION 은 build.py 가 src/00-core.js 의 BUILD_TAG 로 자동 동기화한다.
    ===================================================================== */
-const CACHE_VERSION = 'v13.9.5 · 2026-12-27';
+const CACHE_VERSION = 'v13.9.6 · 2026-12-27';
 const CACHE_PREFIX = 'undertale-boss-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION.replace(/[^\w.-]+/g, '_');
 const PRECACHE_URLS = [
