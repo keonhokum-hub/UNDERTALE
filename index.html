@@ -52,7 +52,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v14.1.1 · 2026-12-28';
+const BUILD_TAG = 'v14.1.2 · 2026-12-28';
 
 /* ------------------------------------------------------------------
    v13.7 — 난이도 3단: normal(일반) / hardcore(하드코어) / master(마스터)
@@ -9834,6 +9834,9 @@ function drawProfileModal() {
     }
   }
 
+  // ---- v14.1.2 — 🔐 백업 / 복구 버튼 (기록 6칸 그리드 아래 · 기기 저장 안내 위)
+  if (typeof v1412DrawProfileButton === 'function') v1412DrawProfileButton(px, pw, py + 501);
+
   // ---- 기기 저장 안내
   txt('※ 이 기록과 이미지는 이 기기·브라우저(localStorage)에만 저장돼요.', px + pw / 2, py + ph - 76, 7.6, 'rgba(255,255,255,0.5)', { align: 'center', kfont: true });
   txt('다른 기기나 브라우저에서는 따로 쌓여요.', px + pw / 2, py + ph - 63, 7.2, 'rgba(255,255,255,0.36)', { align: 'center', kfont: true });
@@ -10178,6 +10181,7 @@ function v117CloseOverlays(p) {
     else if (id === 'prof_code_copy') { profCopyCode(); }               // v13.9.7 — 8자리 전용 코드 복사
     else if (id === 'prof_avatar_pick') { profPickAvatar(); }           // v13.9.7 — 프로필 이미지 변경
     else if (id === 'prof_avatar_reset') { profResetAvatar(); }         // v13.9.7 — 기본 아이콘 복구
+    else if (id === 'prof_backup') { if (typeof v1412OpenModal === 'function') v1412OpenModal('backup'); }   // v14.1.2 — 🔐 백업 / 복구 모달
     return true;
   }
   if (G.ticketVault) {
@@ -15761,6 +15765,7 @@ function utNavLayers() {
   if (typeof orbDeckInputFocused === 'function' && orbDeckInputFocused()) L.push('deckrename');
   if (typeof profNickInputFocused === 'function' && profNickInputFocused()) L.push('profnick');
   if (typeof v1400CodeInputFocused === 'function' && v1400CodeInputFocused()) L.push('cmpcode');   // v14.0.0 — 대결 코드 입력 DOM 모달
+  if (typeof v1412ModalOpen === 'function' && v1412ModalOpen()) L.push('v1412bak');   // v14.1.2 — 🔐 백업 / 복구 모달
   return L;
 }
 
@@ -15845,6 +15850,7 @@ function utNavCloseToken(token, below) {
   if (token === 'compete') { if (typeof v1400CloseModal === 'function') v1400CloseModal(); return true; }        // v14.0.0
   if (token === 'cmpresult') { if (typeof v1400DismissResult === 'function') v1400DismissResult(); return true; }   // v14.0.0
   if (token === 'cmpcode') { if (typeof v1400CloseCodeInput === 'function') v1400CloseCodeInput(); return true; }   // v14.0.0
+  if (token === 'v1412bak') { if (typeof v1412CloseModal === 'function') v1412CloseModal(); return true; }   // v14.1.2 — 🔐 백업 / 복구 모달
   if (token === 'bonds') { if (typeof v1410CloseBondModal === 'function') v1410CloseBondModal(); return true; }      // v14.1.0
   return true;
 }
@@ -30109,6 +30115,820 @@ const V1410_DEBUG = {
       dustApplyBase100: v1410BondDustApply(100)
     };
   }
+};
+
+/* =====================================================================
+   v14.1.2 — 🔐 4자리 PIN 잠금 백업 / 복구 (100% 오프라인 · 서버 없음)
+   ---------------------------------------------------------------------
+   · 백업 대상 — localStorage 의 모든 게임 관련 키(ut_*)를 자동 수집:
+       ut_orbs_v1              오브 · 별가루 · 덱(25) · 제작권 · 승급/강화 · 환전 P · 만능 승급석 · 인연 단계
+       ut_profile_v1           프로필(닉네임·레벨·XP·전적·클리어·마스터 클리어·업데이트 보상 기록)
+       ut_profile_code_v1      전용 8자리 코드 (ADMIN 코드 QTRNMMFR 포함)
+       ut_profile_avatar_v1    프로필 이미지 (WebP data URL)
+       ut_difficulty_v1        난이도 (normal / hardcore / master)
+       ut_voidheart_cleared_v1 〈화염의 원천〉 격파 해금 플래그
+       ut_compete_v1           경쟁 티어 · LP · 승/패 · 연승 · 클리어 기록
+       ut_last_backup_at       마지막 백업 시각 (이 모듈이 기록)
+     → src/ 전체의 localStorage 사용처를 전수 검색해 확인한 목록 (+ ut_* 동적 수집으로 미래 키도 자동 포함).
+   · 암호화 — 4자리 PIN(^\d{4}$) → PBKDF2-HMAC-SHA-256 (salt 16B 랜덤 · 100,000회)
+              → AES-GCM 256-bit (IV 12B 랜덤 · tagLength 128)
+   · 포맷   — 'UTBAK1.' + base64url(JSON { v:1, ts, tag, salt, iv, ct })
+   · 백업   — ① .utsave 파일 저장(undertale-backup-YYYYMMDD-HHMM.utsave) ② UTBAK1… 코드 복사
+              완료 시 마지막 백업 시각(ut_last_backup_at) 표시
+   · 복구   — .utsave 파일 선택 또는 UTBAK1… 코드 붙여넣기 + 4자리 PIN
+              → 복구 미리보기 카드(저장 시각 · 프로필 코드 · 레벨 · 보유 오브 · 별가루 · 경쟁 티어)
+              → [복구 확정] 시에만 localStorage 일괄 덮어쓰기 → 자동 새로고침(location.reload)
+              틀린 PIN / 손상 코드는 기존 세이브를 절대 건드리지 않는다.
+   · crypto.subtle 미지원 환경(비보안 HTTP 등)은 명확한 안내만 표시(약화된 암호화로 대체하지 않음).
+   ===================================================================== */
+
+const V1412_PREFIX = 'UTBAK1.';
+const V1412_LAST_KEY = 'ut_last_backup_at';
+const V1412_PBKDF2_ITER = 100000;
+const V1412_SALT_LEN = 16;
+const V1412_IV_LEN = 12;
+const V1412_KNOWN_KEYS = [
+  'ut_orbs_v1', 'ut_profile_v1', 'ut_profile_code_v1', 'ut_profile_avatar_v1',
+  'ut_difficulty_v1', 'ut_voidheart_cleared_v1', 'ut_compete_v1', 'ut_last_backup_at'
+];
+const V1412_KEY_LABELS = {
+  'ut_orbs_v1': '오브·별가루·덱·환전 P',
+  'ut_profile_v1': '프로필·레벨·클리어',
+  'ut_profile_code_v1': '전용 코드',
+  'ut_profile_avatar_v1': '프로필 이미지',
+  'ut_difficulty_v1': '난이도',
+  'ut_voidheart_cleared_v1': '각성 해금',
+  'ut_compete_v1': '경쟁 티어·LP',
+  'ut_last_backup_at': '마지막 백업 시각',
+  'ut_orbs_v1_legacy': '오브(구)'
+};
+
+const V1412 = {
+  open: false, tab: 'backup', view: 'main',
+  bakPin: '', resPin: '',
+  restoreText: '', restoreCode: '', restoreFileName: '', restoreFileSize: 0,
+  lastCode: '', lastTs: 0, lastFile: '', lastKeys: 0,
+  copyOk: false, busy: false, applied: false,
+  preview: null, err: ''
+};
+
+let _v1412Overlay = null, _v1412Card = null, _v1412FileInput = null, _v1412Style = null;
+
+/* ------------------------------------------------------------------ 유틸 */
+function v1412Sfx(name) {
+  try { if (typeof G !== 'undefined' && G.sound && typeof AU !== 'undefined' && AU && typeof AU.sfx === 'function') AU.sfx(name); } catch (e) { }
+}
+function v1412Esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function v1412Pad2(n) { return (n < 10 ? '0' : '') + n; }
+function v1412FmtDate(ms) {
+  const t = Number(ms) || 0; if (!t) return '-';
+  const d = new Date(t);
+  return d.getFullYear() + '-' + v1412Pad2(d.getMonth() + 1) + '-' + v1412Pad2(d.getDate()) + ' ' +
+    v1412Pad2(d.getHours()) + ':' + v1412Pad2(d.getMinutes()) + ':' + v1412Pad2(d.getSeconds());
+}
+function v1412FileName(ts) {
+  const d = new Date(Number(ts) || Date.now());
+  return 'undertale-backup-' + d.getFullYear() + v1412Pad2(d.getMonth() + 1) + v1412Pad2(d.getDate()) + '-' +
+    v1412Pad2(d.getHours()) + v1412Pad2(d.getMinutes()) + '.utsave';
+}
+function v1412PinOk(pin) { return typeof pin === 'string' && /^\d{4}$/.test(pin); }
+function v1412SubtleOk() {
+  try {
+    return typeof crypto !== 'undefined' && !!crypto && !!crypto.subtle &&
+      typeof crypto.subtle.encrypt === 'function' && typeof crypto.subtle.decrypt === 'function' &&
+      typeof crypto.subtle.deriveKey === 'function' && typeof crypto.getRandomValues === 'function' &&
+      typeof TextEncoder !== 'undefined' && typeof TextDecoder !== 'undefined';
+  } catch (e) { return false; }
+}
+
+/* base64url <-> bytes (큰 데이터도 스택 오버플로 없이) */
+function v1412BytesToB64Url(u8) {
+  let s = '';
+  const CH = 0x8000;
+  for (let i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function v1412B64UrlToBytes(str) {
+  let t = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+  while (t.length % 4) t += '=';
+  const bin = atob(t);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function v1412Utf8Bytes(s) { return new TextEncoder().encode(String(s)); }
+function v1412Utf8Decode(u8) { return new TextDecoder('utf-8').decode(u8); }
+
+/* ------------------------------------------------------------ 암호화 */
+async function v1412DeriveKey(pin, salt) {
+  const base = await crypto.subtle.importKey('raw', v1412Utf8Bytes(pin), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: salt, iterations: V1412_PBKDF2_ITER, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+/* ----------------------------------------------------- 백업 대상 수집 */
+function v1412CollectKeys() {
+  const out = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.indexOf('ut_') === 0) {
+        const v = localStorage.getItem(k);
+        if (v != null) out[k] = v;
+      }
+    }
+  } catch (e) { /* 저장소 접근 불가 환경 무시 */ }
+  return out;
+}
+function v1412GetLastBackupAt() {
+  try { const v = parseInt(localStorage.getItem(V1412_LAST_KEY) || '', 10); return (isFinite(v) && v > 0) ? v : 0; } catch (e) { return 0; }
+}
+function v1412SafeJson(raw) { try { return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
+
+/* 백업 키에서 미리보기 정보를 계산 (복호화된 payload.keys 만 사용) */
+function v1412MetaFromKeys(keys, ts, tag) {
+  keys = keys || {};
+  const prof = v1412SafeJson(keys['ut_profile_v1']) || {};
+  const orbs = v1412SafeJson(keys['ut_orbs_v1']) || {};
+  const comp = v1412SafeJson(keys['ut_compete_v1']) || {};
+  const owned = (orbs.owned && typeof orbs.owned === 'object') ? orbs.owned : {};
+  let ownedKinds = 0, ownedTotal = 0;
+  for (const id in owned) {
+    if (!Object.prototype.hasOwnProperty.call(owned, id)) continue;
+    const n = Math.floor(Number(owned[id]) || 0);
+    if (n > 0) { ownedKinds++; ownedTotal += n; }
+  }
+  const lp = Math.max(0, Math.floor(Number(comp.lp) || 0));
+  let tier = '브론즈', tierKey = 'bronze';
+  try {
+    if (typeof V1400_TIERS !== 'undefined' && typeof v1400TierIdx === 'function') {
+      const ti = v1400TierIdx(lp);
+      tier = V1400_TIERS[ti].name; tierKey = V1400_TIERS[ti].key;
+    }
+  } catch (e) { }
+  const code = (typeof keys['ut_profile_code_v1'] === 'string') ? keys['ut_profile_code_v1'] : '';
+  const adminCode = (typeof V1399_ADMIN_CODE !== 'undefined') ? V1399_ADMIN_CODE : 'QTRNMMFR';
+  const dust = Math.max(0, Math.floor(Number(orbs.dust) || 0));
+  const exchPts = Math.max(0, Math.floor(Number(orbs.exchPts) || 0));
+  const level = Math.max(1, Math.floor(Number(prof.level) || 1));
+  const nickname = (typeof prof.nickname === 'string' && prof.nickname) ? prof.nickname : '도전자';
+  const wins = Math.max(0, Math.floor(Number(prof.wins) || 0));
+  const losses = Math.max(0, Math.floor(Number(prof.losses) || 0));
+  const clears = (prof.clears && typeof prof.clears === 'object') ? Object.keys(prof.clears).length : 0;
+  const diff = keys['ut_difficulty_v1'] || 'normal';
+  const keyList = Object.keys(keys).sort();
+  return {
+    ts: Number(ts) || 0, tag: String(tag || ''), keysCount: keyList.length, keyList: keyList,
+    profileCode: code, admin: code === adminCode, nickname: nickname, level: level,
+    ownedKinds: ownedKinds, ownedTotal: ownedTotal,
+    dust: dust, exchPts: exchPts, tier: tier, tierKey: tierKey, lp: lp,
+    wins: wins, losses: losses, clears: clears, difficulty: diff,
+    hasAvatar: typeof keys['ut_profile_avatar_v1'] === 'string' && keys['ut_profile_avatar_v1'].length > 0,
+    awUnlocked: keys['ut_voidheart_cleared_v1'] === '1'
+  };
+}
+
+/* ------------------------------------------------------- 백업 만들기 */
+async function v1412MakeBackup(pin) {
+  pin = String(pin == null ? '' : pin);
+  if (!v1412PinOk(pin)) return { ok: false, err: 'PIN은 숫자 4자리(0~9)로 입력해 주세요.' };
+  if (!v1412SubtleOk()) return { ok: false, err: '이 환경에서는 암호화(crypto.subtle)를 쓸 수 없어요 — https 주소(GitHub Pages)나 Pickle 앱에서 다시 열어 주세요.' };
+  const ts = Date.now();
+  try { localStorage.setItem(V1412_LAST_KEY, String(ts)); } catch (e) { /* 무시 */ }
+  const keys = v1412CollectKeys();
+  const payload = { app: 'undertale-battles', v: 1, ts: ts, build: BUILD_TAG, keys: keys };
+  const salt = crypto.getRandomValues(new Uint8Array(V1412_SALT_LEN));
+  const iv = crypto.getRandomValues(new Uint8Array(V1412_IV_LEN));
+  const key = await v1412DeriveKey(pin, salt);
+  const ctBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, tagLength: 128 }, key, v1412Utf8Bytes(JSON.stringify(payload)));
+  const ct = new Uint8Array(ctBuf);
+  const env = {
+    v: 1, ts: ts, tag: BUILD_TAG,
+    salt: v1412BytesToB64Url(salt), iv: v1412BytesToB64Url(iv), ct: v1412BytesToB64Url(ct)
+  };
+  const code = V1412_PREFIX + v1412BytesToB64Url(v1412Utf8Bytes(JSON.stringify(env)));
+  const meta = v1412MetaFromKeys(keys, ts, BUILD_TAG);
+  return { ok: true, code: code, ts: ts, file: v1412FileName(ts), keysCount: meta.keysCount, keyList: meta.keyList, meta: meta };
+}
+
+/* ------------------------------------------- 백업 코드 정리·파싱·복호화 */
+function v1412NormalizeCode(raw) {
+  let s = String(raw == null ? '' : raw);
+  s = s.replace(/^\uFEFF/, '').replace(/[\u200B-\u200D\u2060]/g, '').trim();
+  if (!s) return '';
+  if (s.charAt(0) === '{') {
+    try {
+      const o = JSON.parse(s);
+      if (o && o.salt && o.iv && o.ct) s = V1412_PREFIX + v1412BytesToB64Url(v1412Utf8Bytes(JSON.stringify(o)));
+    } catch (e) { /* 그대로 진행 */ }
+  }
+  s = s.replace(/\s+/g, '');
+  if (/^utbak1\./i.test(s)) s = V1412_PREFIX + s.slice(V1412_PREFIX.length);
+  return s;
+}
+async function v1412ParseBackup(raw) {
+  const code = v1412NormalizeCode(raw);
+  if (!code) return { ok: false, errEmpty: true, err: '먼저 .utsave 파일을 고르거나 UTBAK1… 백업 코드를 붙여넣어 주세요.' };
+  if (code.indexOf(V1412_PREFIX) !== 0) return { ok: false, err: '백업 코드 형식이 아니에요. UTBAK1. 으로 시작하는 코드나 .utsave 파일을 넣어 주세요.' };
+  let env = null;
+  try {
+    env = JSON.parse(v1412Utf8Decode(v1412B64UrlToBytes(code.slice(V1412_PREFIX.length))));
+  } catch (e) {
+    return { ok: false, err: '백업 코드가 손상됐어요 — 코드가 잘리거나 바뀌지 않았는지 확인해 주세요.' };
+  }
+  if (!env || typeof env !== 'object' || env.v !== 1 || !env.salt || !env.iv || !env.ct || !env.ts) {
+    return { ok: false, err: '지원하지 않는 백업 형식이에요.' };
+  }
+  let salt, iv, ct;
+  try {
+    salt = v1412B64UrlToBytes(env.salt);
+    iv = v1412B64UrlToBytes(env.iv);
+    ct = v1412B64UrlToBytes(env.ct);
+  } catch (e) { return { ok: false, err: '백업 데이터가 손상됐어요.' }; }
+  if (salt.length !== V1412_SALT_LEN || iv.length !== V1412_IV_LEN || ct.length < 17) {
+    return { ok: false, err: '백업 데이터가 손상됐어요.' };
+  }
+  return { ok: true, code: code, env: env, salt: salt, iv: iv, ct: ct };
+}
+async function v1412OpenBackup(raw, pin) {
+  pin = String(pin == null ? '' : pin);
+  if (!v1412PinOk(pin)) return { ok: false, err: 'PIN은 숫자 4자리(0~9)로 입력해 주세요.' };
+  if (!v1412SubtleOk()) return { ok: false, err: '이 환경에서는 암호화(crypto.subtle)를 쓸 수 없어요 — https 주소(GitHub Pages)나 Pickle 앱에서 다시 열어 주세요.' };
+  const parsed = await v1412ParseBackup(raw);
+  if (!parsed.ok) return parsed;
+  let payload = null;
+  try {
+    const key = await v1412DeriveKey(pin, parsed.salt);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: parsed.iv, tagLength: 128 }, key, parsed.ct);
+    payload = JSON.parse(v1412Utf8Decode(new Uint8Array(pt)));
+  } catch (e) {
+    return { ok: false, authFail: true, err: 'PIN이 올바르지 않거나 백업이 손상됐어요. (기존 세이브는 그대로예요)' };
+  }
+  if (!payload || payload.v !== 1 || !payload.keys || typeof payload.keys !== 'object' || Array.isArray(payload.keys)) {
+    return { ok: false, err: '백업 내용을 읽을 수 없어요.' };
+  }
+  const ts = Number(payload.ts || parsed.env.ts) || 0;
+  const tag = String(payload.build || parsed.env.tag || '');
+  const meta = v1412MetaFromKeys(payload.keys, ts, tag);
+  return { ok: true, code: parsed.code, env: parsed.env, payload: payload, meta: meta };
+}
+
+/* ------------------------------------------------- localStorage 복구 */
+function v1412ApplyRestore(payload) {
+  const snap = (payload && payload.keys) ? payload.keys : null;
+  if (!snap) return { ok: false, err: '복구할 백업 데이터가 없어요.' };
+  const before = {}, cur = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.indexOf('ut_') === 0) { cur.push(k); before[k] = localStorage.getItem(k); }
+    }
+  } catch (e) { return { ok: false, err: '저장소(localStorage)에 접근할 수 없어요.' }; }
+  try {
+    for (const k in snap) {
+      if (!Object.prototype.hasOwnProperty.call(snap, k)) continue;
+      if (typeof snap[k] !== 'string') continue;
+      localStorage.setItem(k, snap[k]);
+    }
+    for (let i = 0; i < cur.length; i++) {
+      const k = cur[i];
+      if (!Object.prototype.hasOwnProperty.call(snap, k)) localStorage.removeItem(k);
+    }
+    return { ok: true, n: Object.keys(snap).length };
+  } catch (e) {
+    /* 쓰다가 실패(용량 부족 등)하면 원래 상태로 되돌린다 */
+    try {
+      for (let i = 0; i < cur.length; i++) { const k = cur[i]; if (before[k] != null) localStorage.setItem(k, before[k]); }
+      for (const k in snap) if (Object.prototype.hasOwnProperty.call(snap, k) && !Object.prototype.hasOwnProperty.call(before, k)) localStorage.removeItem(k);
+    } catch (e2) { }
+    return { ok: false, err: '저장 공간이 부족해 복구하지 못했어요. 기존 세이브를 되돌렸어요.' };
+  }
+}
+
+/* ------------------------------------------------------------ 파일 저장 */
+function v1412TriggerDownload(code, filename) {
+  try {
+    const blob = new Blob([String(code) + '\n'], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { try { a.remove(); URL.revokeObjectURL(url); } catch (e) { } }, 4000);
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ================================================================== DOM UI */
+const V1412_CSS =
+  '#v1412Overlay{position:fixed;inset:0;z-index:9998;display:none;align-items:center;justify-content:center;padding:10px;background:rgba(2,4,10,0.86);font-family:"Gmarket Sans M","Do Hyeon",system-ui,sans-serif;color:#fff;box-sizing:border-box;touch-action:pan-y;overscroll-behavior:contain;}' +
+  '#v1412Overlay.v1412-on{display:flex;}' +
+  '#v1412Card{position:relative;width:min(366px,calc(100vw - 20px));max-height:calc(100vh - 20px);overflow-y:auto;overscroll-behavior:contain;border-radius:16px;border:1.6px solid rgba(150,235,255,0.78);background:linear-gradient(155deg,#0d1424 0%,#121a2e 48%,#080c16 100%);box-shadow:0 12px 44px rgba(0,0,0,0.78),inset 0 1px 0 rgba(255,225,130,0.28);padding:13px 14px 12px;box-sizing:border-box;color:#fff;}' +
+  '#v1412Card *{box-sizing:border-box;}' +
+  '.v1412-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}' +
+  '.v1412-title{font-family:"Do Hyeon","Gmarket Sans B",sans-serif;font-size:19px;line-height:1.15;color:#ffe58a;letter-spacing:0.4px;}' +
+  '.v1412-sub{font-size:9.5px;color:rgba(200,235,255,0.7);margin-top:3px;line-height:1.4;}' +
+  '.v1412-x{flex:0 0 auto;width:30px;height:30px;border-radius:8px;border:1.2px solid rgba(160,230,255,0.42);background:rgba(255,255,255,0.07);color:#fff;font-size:13px;cursor:pointer;font-family:inherit;line-height:1;padding:0;}' +
+  '.v1412-tabs{display:flex;gap:6px;margin-top:10px;}' +
+  '.v1412-tab{flex:1;padding:9px 0;border-radius:9px;border:1.2px solid rgba(150,205,255,0.34);background:rgba(255,255,255,0.05);color:rgba(220,240,255,0.72);font-size:11.5px;font-weight:700;font-family:"Gmarket Sans B",sans-serif;cursor:pointer;touch-action:manipulation;}' +
+  '.v1412-tab.on{border-color:#ffe58a;background:linear-gradient(180deg,rgba(255,232,120,0.24),rgba(255,190,40,0.12));color:#ffe58a;box-shadow:0 0 12px rgba(255,220,110,0.18);}' +
+  '.v1412-sec{margin-top:10px;border-radius:11px;border:1.1px solid rgba(150,205,255,0.26);background:linear-gradient(160deg,rgba(28,42,76,0.55),rgba(10,16,32,0.6));padding:10px;}' +
+  '.v1412-sec-title{font-size:11px;font-weight:700;color:#9ff0ff;letter-spacing:0.2px;margin-bottom:5px;font-family:"Gmarket Sans B",sans-serif;}' +
+  '.v1412-note{font-size:10.2px;line-height:1.5;color:rgba(214,235,255,0.8);}' +
+  '.v1412-note b{color:#ffe58a;font-weight:700;}' +
+  '.v1412-last{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;padding:7px 9px;border-radius:8px;background:rgba(127,230,255,0.08);border:1px solid rgba(127,230,255,0.28);font-size:10.2px;color:#c8f2ff;}' +
+  '.v1412-last b{color:#ffe58a;font-family:"Chakra Petch B","Gmarket Sans B",sans-serif;font-weight:700;font-size:11px;text-align:right;}' +
+  '.v1412-label{display:block;font-size:10.2px;color:rgba(200,235,255,0.74);margin:9px 0 5px;}' +
+  '.v1412-pin{width:100%;padding:9px 12px;border-radius:10px;border:1.5px solid rgba(255,229,138,0.85);background:rgba(0,0,0,0.55);color:#fff;font-size:24px;line-height:1.15;letter-spacing:14px;text-align:center;font-family:"Chakra Petch B","Gmarket Sans B",monospace;outline:none;user-select:text;-webkit-user-select:text;touch-action:manipulation;}' +
+  '.v1412-pin::placeholder{font-size:14px;letter-spacing:3px;color:rgba(255,255,255,0.35);}' +
+  '.v1412-code{width:100%;padding:9px 10px;border-radius:9px;border:1.5px solid rgba(127,230,255,0.6);background:rgba(0,0,0,0.55);color:#c8f2ff;font-size:10.5px;line-height:1.45;font-family:"Chakra Petch SB","Gmarket Sans M",monospace;outline:none;resize:none;word-break:break-all;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;touch-action:manipulation;display:block;}' +
+  '.v1412-btn{display:block;width:100%;margin-top:8px;padding:11px 0;border-radius:10px;border:1.5px solid rgba(160,220,255,0.55);background:rgba(255,255,255,0.06);color:#eaf6ff;font-size:13.5px;font-weight:700;font-family:"Gmarket Sans B",sans-serif;cursor:pointer;touch-action:manipulation;letter-spacing:0.2px;}' +
+  '.v1412-btn:active{transform:scale(0.985);filter:brightness(1.15);}' +
+  '.v1412-btn.gold{border-color:#fff6c8;background:linear-gradient(180deg,#ffe875,#ffbe28);color:#231a00;}' +
+  '.v1412-btn.cyan{border-color:rgba(127,230,255,0.85);background:linear-gradient(180deg,rgba(127,230,255,0.22),rgba(47,143,224,0.28));color:#c8f2ff;}' +
+  '.v1412-btn.ghost{background:rgba(255,255,255,0.06);}' +
+  '.v1412-btn:disabled{opacity:0.5;cursor:default;}' +
+  '.v1412-row{display:flex;gap:8px;margin-top:8px;}' +
+  '.v1412-row .v1412-btn{flex:1;margin-top:0;}' +
+  '.v1412-row .v1412-btn.grow{flex:1.6;}' +
+  '.v1412-err{margin-top:8px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,120,133,0.65);background:rgba(90,14,24,0.55);color:#ffc4ca;font-size:10.6px;line-height:1.45;display:none;}' +
+  '.v1412-err.on{display:block;}' +
+  '.v1412-ok{margin-top:10px;padding:9px 10px;border-radius:10px;border:1px solid rgba(120,255,190,0.55);background:rgba(16,70,52,0.45);color:#b8ffdf;font-size:12px;font-weight:700;line-height:1.4;}' +
+  '.v1412-done-time{font-family:"Chakra Petch B","Gmarket Sans B",sans-serif;font-size:18px;color:#ffe58a;margin-top:4px;letter-spacing:0.4px;}' +
+  '.v1412-file{margin-top:8px;font-size:10.2px;color:#c8f2ff;line-height:1.5;word-break:break-all;padding:7px 9px;border-radius:8px;background:rgba(127,230,255,0.08);border:1px solid rgba(127,230,255,0.25);}' +
+  '.v1412-file b{color:#fff;}' +
+  '.v1412-small{font-size:9.8px;color:rgba(200,235,255,0.68);margin-top:5px;line-height:1.45;word-break:break-all;}' +
+  '.v1412-preview{margin-top:8px;border-radius:11px;border:1.2px solid rgba(150,235,255,0.45);background:linear-gradient(160deg,rgba(16,54,84,0.72),rgba(12,26,54,0.82));padding:7px 10px;}' +
+  '.v1412-prow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5.5px 0;border-bottom:1px solid rgba(150,205,255,0.14);}' +
+  '.v1412-prow:last-child{border-bottom:none;}' +
+  '.v1412-pk{font-size:10.2px;color:rgba(200,232,255,0.72);white-space:nowrap;}' +
+  '.v1412-pv{font-size:11.6px;font-weight:700;color:#fff;text-align:right;word-break:break-all;font-family:"Chakra Petch B","Gmarket Sans B",sans-serif;}' +
+  '.v1412-pv.gold{color:#ffe58a;}.v1412-pv.cyan{color:#9ff0ff;}.v1412-pv.green{color:#b6ff9e;}' +
+  '.v1412-warn{margin-top:9px;padding:8px 10px;border-radius:9px;border:1px solid rgba(255,190,90,0.55);background:rgba(84,52,8,0.45);color:#ffe0a8;font-size:10.2px;line-height:1.45;}' +
+  '.v1412-warn b{color:#fff;}' +
+  '.v1412-keys{margin-top:6px;font-size:9.8px;line-height:1.5;color:rgba(200,235,255,0.7);word-break:break-all;}';
+
+function v1412BuildDom() {
+  if (_v1412Overlay) return;
+  try {
+    if (!_v1412Style) {
+      const st = document.createElement('style');
+      st.id = 'v1412Style'; st.textContent = V1412_CSS;
+      document.head.appendChild(st); _v1412Style = st;
+    }
+    const ov = document.createElement('div');
+    ov.id = 'v1412Overlay';
+    const card = document.createElement('div');
+    card.id = 'v1412Card';
+    ov.appendChild(card);
+    const fi = document.createElement('input');
+    fi.id = 'v1412FileInput'; fi.type = 'file'; fi.accept = '.utsave,text/plain,application/json';
+    fi.setAttribute('aria-label', '백업 파일(.utsave) 선택');
+    fi.style.cssText = 'position:absolute;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+    fi.addEventListener('change', function () {
+      const f = fi.files && fi.files[0];
+      if (f) v1412OnFilePicked(f);
+      try { fi.value = ''; } catch (e) { }
+    });
+    ov.appendChild(fi);
+    document.body.appendChild(ov);
+    _v1412Overlay = ov; _v1412Card = card; _v1412FileInput = fi;
+    const stopEv = function (e) { e.stopPropagation(); };
+    ov.addEventListener('pointerdown', function (e) { if (e.target === ov) { e.preventDefault(); v1412CloseModal(); } else e.stopPropagation(); });
+    ov.addEventListener('pointerup', stopEv);
+    ov.addEventListener('mousedown', stopEv);
+    ov.addEventListener('touchstart', function (e) { if (e.target === ov) stopEv(e); }, { passive: true });
+    ov.addEventListener('click', function (e) { if (e.target === ov) e.stopPropagation(); });
+  } catch (e) { /* DOM 불가 환경 무시 */ }
+}
+
+/* ---------------- HTML 조각 ---------------- */
+function v1412HtmlHead() {
+  return '<div class="v1412-head"><div><div class="v1412-title">🔐 백업 / 복구</div>' +
+    '<div class="v1412-sub">4자리 PIN · AES-256 암호화 · 서버 없이 이 기기에서만</div></div>' +
+    '<button id="v1412Close" class="v1412-x" type="button" aria-label="닫기">✕</button></div>';
+}
+function v1412HtmlTabs() {
+  return '<div class="v1412-tabs">' +
+    '<button id="v1412TabBackup" type="button" class="v1412-tab' + (V1412.tab === 'backup' ? ' on' : '') + '">① 백업 만들기</button>' +
+    '<button id="v1412TabRestore" type="button" class="v1412-tab' + (V1412.tab === 'restore' ? ' on' : '') + '">② 백업으로 복구</button>' +
+    '</div>';
+}
+function v1412ErrHtml() {
+  return '<div id="v1412Err" class="v1412-err' + (V1412.err ? ' on' : '') + '" role="alert">' + v1412Esc(V1412.err || '') + '</div>';
+}
+function v1412HtmlBackupMain() {
+  const last = v1412GetLastBackupAt();
+  const lastTxt = last ? v1412FmtDate(last) : '아직 백업한 적 없어요';
+  return v1412HtmlHead() + v1412HtmlTabs() +
+    '<div class="v1412-sec">' +
+    '<div class="v1412-sec-title">이 기기의 모든 게임 기록을 잠가서 백업</div>' +
+    '<div class="v1412-note">오브 · 별가루 · 환전 P · 덱 · 프로필 · 이미지 · 전용 코드 · 난이도 · 경쟁 티어 · 클리어 기록을 <b>4자리 PIN</b>으로 암호화해요. <b>서버 없이</b> 이 기기 안에서만 처리돼요.</div>' +
+    '<div class="v1412-last"><span>마지막 백업</span><b id="v1412LastBackup">' + v1412Esc(lastTxt) + '</b></div>' +
+    '<label class="v1412-label" for="v1412BakPin">4자리 PIN (숫자 4개 · 잃어버리면 복구할 수 없어요!)</label>' +
+    '<input id="v1412BakPin" class="v1412-pin" type="text" inputmode="numeric" pattern="\\d*" maxlength="4" autocomplete="off" placeholder="••••" value="' + v1412Esc(V1412.bakPin || '') + '" />' +
+    '<button id="v1412BakGo" type="button" class="v1412-btn gold">🔐 백업 만들기</button>' +
+    v1412ErrHtml() +
+    '</div>' +
+    '<div class="v1412-row"><button id="v1412Close2" type="button" class="v1412-btn ghost">닫기</button></div>';
+}
+function v1412HtmlBackupDone() {
+  const ts = V1412.lastTs, code = V1412.lastCode || '', file = V1412.lastFile || '';
+  return v1412HtmlHead() +
+    '<div class="v1412-ok">✓ 백업 완료 — PIN으로 잠근 백업을 만들었어요</div>' +
+    '<div class="v1412-done-time" id="v1412DoneTime">저장 시각 · ' + v1412Esc(v1412FmtDate(ts)) + '</div>' +
+    '<div class="v1412-note" style="margin-top:6px">아래 <b>.utsave 파일</b>을 보관하거나 <b>백업 코드</b>를 복사해 두세요. 둘 중 아무거나와 그때 정한 <b>4자리 PIN</b>으로 언제든 되돌릴 수 있어요.</div>' +
+    '<div class="v1412-file">📄 <b>' + v1412Esc(file) + '</b><br>' + code.length + '자 · ' + V1412.lastKeys + '개 항목 · PIN 4자리로 암호화됨</div>' +
+    '<button id="v1412DlFile" type="button" class="v1412-btn cyan">📄 .utsave 파일 다시 저장</button>' +
+    '<button id="v1412CopyCode" type="button" class="v1412-btn' + (V1412.copyOk ? ' cyan' : '') + '">' + (V1412.copyOk ? '✓ 복사됨!' : '📋 백업 코드 복사') + '</button>' +
+    '<textarea id="v1412Code" class="v1412-code" rows="3" readonly spellcheck="false" aria-label="백업 코드">' + v1412Esc(code) + '</textarea>' +
+    v1412ErrHtml() +
+    '<div class="v1412-row"><button id="v1412Again" type="button" class="v1412-btn ghost">다시 만들기</button><button id="v1412Done" type="button" class="v1412-btn gold grow">확인</button></div>';
+}
+function v1412FileInfoText() {
+  if (!V1412.restoreFileName) return '선택된 파일 없음';
+  const kb = V1412.restoreFileSize ? (' · ' + Math.max(1, Math.round(V1412.restoreFileSize / 1024)) + ' KB') : '';
+  return '✓ 파일 선택됨 · ' + V1412.restoreFileName + kb;
+}
+function v1412HtmlRestoreMain() {
+  return v1412HtmlHead() + v1412HtmlTabs() +
+    '<div class="v1412-sec">' +
+    '<div class="v1412-sec-title">① 백업 가져오기 — .utsave 파일 또는 UTBAK1… 코드</div>' +
+    '<div class="v1412-note">파일을 고르거나 코드를 붙여넣으세요. <b>복구 미리보기</b>에서 내용을 확인하고 <b>복구 확정</b>을 누르기 전까지는 지금 세이브가 절대 바뀌지 않아요.</div>' +
+    '<button id="v1412PickFile" type="button" class="v1412-btn cyan">📄 .utsave 백업 파일 선택</button>' +
+    '<div id="v1412FileInfo" class="v1412-small">' + v1412Esc(v1412FileInfoText()) + '</div>' +
+    '<label class="v1412-label" for="v1412InCode">또는 백업 코드 붙여넣기</label>' +
+    '<textarea id="v1412InCode" class="v1412-code" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="UTBAK1...." aria-label="백업 코드">' + v1412Esc(V1412.restoreText || '') + '</textarea>' +
+    '<button id="v1412Paste" type="button" class="v1412-btn ghost">📋 클립보드에서 붙여넣기</button>' +
+    '<label class="v1412-label" for="v1412ResPin">② 백업할 때 정한 4자리 PIN</label>' +
+    '<input id="v1412ResPin" class="v1412-pin" type="text" inputmode="numeric" pattern="\\d*" maxlength="4" autocomplete="off" placeholder="••••" value="' + v1412Esc(V1412.resPin || '') + '" />' +
+    '<button id="v1412ResGo" type="button" class="v1412-btn gold">🔎 복구 미리보기</button>' +
+    v1412ErrHtml() +
+    '</div>' +
+    '<div class="v1412-row"><button id="v1412Close2" type="button" class="v1412-btn ghost">닫기</button></div>';
+}
+function v1412HtmlRestorePreview() {
+  const m = V1412.preview.meta;
+  const row = function (k, v, cls, id) {
+    return '<div class="v1412-prow"><span class="v1412-pk">' + k + '</span><span class="v1412-pv' + (cls ? ' ' + cls : '') + '"' + (id ? ' id="' + id + '"' : '') + '>' + v + '</span></div>';
+  };
+  const codeTxt = m.profileCode ? (v1412Esc(m.profileCode) + (m.admin ? ' · ADMIN' : '')) : '없음';
+  const tierTxt = v1412Esc(m.tier) + ' · ' + m.lp + ' LP';
+  const labels = m.keyList.map(function (k) { return V1412_KEY_LABELS[k] || k; }).join(' · ');
+  return v1412HtmlHead() +
+    '<div class="v1412-ok">🔎 복구 미리보기 — 아래 내용으로 되돌릴 수 있어요</div>' +
+    '<div class="v1412-preview">' +
+    row('저장 시각', v1412Esc(v1412FmtDate(m.ts)) + '', 'gold', 'v1412PrevTime') +
+    row('프로필 코드', codeTxt, 'cyan', 'v1412PrevCode') +
+    row('레벨', 'Lv.' + m.level + ' · ' + v1412Esc(m.nickname), '', 'v1412PrevLevel') +
+    row('보유 오브', m.ownedKinds + '종 · 총 ' + m.ownedTotal + '개', '', 'v1412PrevOrbs') +
+    row('별가루', m.dust.toLocaleString('en-US'), 'gold', 'v1412PrevDust') +
+    row('경쟁 티어', tierTxt, '', 'v1412PrevTier') +
+    row('백업 항목', m.keysCount + '개 키', '', 'v1412PrevKeysCount') +
+    '</div>' +
+    '<div class="v1412-keys" id="v1412PrevKeys">포함: ' + v1412Esc(labels) + '</div>' +
+    '<div class="v1412-warn">⚠ <b>복구 확정</b>을 누르면 이 기기의 현재 기록이 위 백업 시점으로 <b>덮어써지고</b> 자동으로 새로고침돼요. 지금 세이브는 사라져요.</div>' +
+    v1412ErrHtml() +
+    '<div class="v1412-row"><button id="v1412ResCancel" type="button" class="v1412-btn ghost">취소</button><button id="v1412ResConfirm" type="button" class="v1412-btn gold grow">복구 확정 · 덮어쓰기</button></div>';
+}
+function v1412HtmlRestored() {
+  return v1412HtmlHead() +
+    '<div class="v1412-ok">✓ 복구 완료!</div>' +
+    '<div class="v1412-done-time">새로고침 중…</div>' +
+    '<div class="v1412-note" style="margin-top:6px">백업 시점의 기록으로 되돌렸어요. 잠시 후 자동으로 새로고침돼요.</div>';
+}
+
+function v1412Render() {
+  if (!_v1412Card) return;
+  let html = '';
+  if (V1412.view === 'backup_done') html = v1412HtmlBackupDone();
+  else if (V1412.view === 'restore_preview') html = v1412HtmlRestorePreview();
+  else if (V1412.view === 'restored') html = v1412HtmlRestored();
+  else html = (V1412.tab === 'restore') ? v1412HtmlRestoreMain() : v1412HtmlBackupMain();
+  _v1412Card.innerHTML = html;
+  try { _v1412Card.scrollTop = 0; } catch (e) { }
+  v1412Bind();
+}
+
+/* ---------------- 이벤트 ---------------- */
+function v1412SetErr(msg) {
+  V1412.err = String(msg || '');
+  const el = document.getElementById('v1412Err');
+  if (el) { el.textContent = V1412.err; if (V1412.err) el.classList.add('on'); else el.classList.remove('on'); }
+}
+function v1412BindPin(id, key) {
+  const inp = document.getElementById(id);
+  if (!inp) return;
+  inp.addEventListener('input', function () {
+    const v = String(inp.value || '').replace(/\D+/g, '').slice(0, 4);
+    if (inp.value !== v) inp.value = v;
+    V1412[key] = v;
+  });
+  inp.addEventListener('keydown', function (e) {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); if (id === 'v1412BakPin') v1412OnBakGo(); else v1412OnResGo(); }
+  });
+  inp.addEventListener('keyup', function (e) { e.stopPropagation(); });
+}
+function v1412Bind() {
+  const $ = function (id) { return document.getElementById(id); };
+  const on = function (id, fn) { const el = $(id); if (el) el.onclick = function (e) { try { e.preventDefault(); e.stopPropagation(); } catch (err) { } fn(e); }; };
+  on('v1412Close', function () { v1412CloseModal(); });
+  on('v1412Close2', function () { v1412CloseModal(); });
+  on('v1412TabBackup', function () {
+    if (V1412.tab === 'backup' && V1412.view === 'main') return;
+    V1412.tab = 'backup'; V1412.view = 'main'; V1412.err = ''; V1412.copyOk = false; v1412Sfx('select'); v1412Render();
+  });
+  on('v1412TabRestore', function () {
+    if (V1412.tab === 'restore' && V1412.view === 'main') return;
+    V1412.tab = 'restore'; V1412.view = 'main'; V1412.err = ''; v1412Sfx('select'); v1412Render();
+  });
+  on('v1412BakGo', function () { v1412OnBakGo(); });
+  on('v1412DlFile', function () { if (V1412.lastCode) { v1412TriggerDownload(V1412.lastCode, V1412.lastFile); v1412Sfx('select'); } });
+  on('v1412CopyCode', function () { v1412CopyCode(); });
+  on('v1412Again', function () { V1412.view = 'main'; V1412.bakPin = ''; V1412.lastCode = ''; V1412.copyOk = false; V1412.err = ''; v1412Sfx('select'); v1412Render(); });
+  on('v1412Done', function () { v1412CloseModal(); });
+  on('v1412PickFile', function () { v1412PickFile(); });
+  on('v1412Paste', function () { v1412Paste(); });
+  on('v1412ResGo', function () { v1412OnResGo(); });
+  on('v1412ResCancel', function () { V1412.view = 'main'; V1412.preview = null; V1412.err = ''; v1412Sfx('cancel'); v1412Render(); });
+  on('v1412ResConfirm', function () { v1412OnResConfirm(); });
+
+  v1412BindPin('v1412BakPin', 'bakPin');
+  v1412BindPin('v1412ResPin', 'resPin');
+
+  const ta = $('v1412InCode');
+  if (ta) {
+    ta.addEventListener('input', function () { V1412.restoreText = ta.value; V1412.err = ''; v1412SetErr(''); });
+    ta.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); v1412CloseModal(); } });
+    ta.addEventListener('keyup', function (e) { e.stopPropagation(); });
+  }
+  const rd = $('v1412Code');
+  if (rd) { rd.addEventListener('keydown', function (e) { e.stopPropagation(); }); rd.addEventListener('keyup', function (e) { e.stopPropagation(); }); }
+}
+
+function v1412PickFile() {
+  if (_v1412FileInput) { try { _v1412FileInput.click(); } catch (e) { } }
+}
+function v1412OnFilePicked(file) {
+  if (!file) return;
+  V1412.restoreFileName = file.name || 'backup.utsave';
+  V1412.restoreFileSize = file.size || 0;
+  V1412.restoreCode = '';
+  V1412.err = '';
+  const info = document.getElementById('v1412FileInfo');
+  if (info) info.textContent = '읽는 중… · ' + V1412.restoreFileName;
+  const reader = new FileReader();
+  reader.onload = function () {
+    V1412.restoreCode = v1412NormalizeCode(String(reader.result || ''));
+    V1412.err = '';
+    const info2 = document.getElementById('v1412FileInfo');
+    if (info2) info2.textContent = v1412FileInfoText() + (V1412.restoreCode ? ' · 백업 코드 확인됨' : ' · 파일이 비어 있어요');
+    v1412SetErr('');
+    v1412Sfx('select');
+  };
+  reader.onerror = function () { v1412SetErr('파일을 읽지 못했어요.'); v1412Sfx('cancel'); };
+  reader.readAsText(file);
+}
+function v1412Paste() {
+  try {
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      navigator.clipboard.readText().then(function (txt) {
+        const ta = document.getElementById('v1412InCode');
+        const val = String(txt || '').trim();
+        if (ta) ta.value = val;
+        V1412.restoreText = val; V1412.err = ''; v1412SetErr('');
+        v1412Sfx('select');
+      }, function () { v1412SetErr('클립보드 읽기 권한이 없어요 — 코드 칸을 길게 눌러 직접 붙여넣어 주세요.'); });
+    } else v1412SetErr('이 브라우저는 자동 붙여넣기를 지원하지 않아요 — 코드 칸을 길게 눌러 직접 붙여넣어 주세요.');
+  } catch (e) { v1412SetErr('클립보드 읽기 권한이 없어요 — 코드 칸을 길게 눌러 직접 붙여넣어 주세요.'); }
+}
+
+function v1412CopyCode() {
+  const code = V1412.lastCode; if (!code) return false;
+  const done = function (ok) {
+    V1412.copyOk = !!ok;
+    const btn = document.getElementById('v1412CopyCode');
+    if (btn) { btn.textContent = ok ? '✓ 복사됨!' : '복사 실패 — 아래 코드를 길게 눌러 복사'; if (ok) btn.classList.add('cyan'); }
+    if (!ok) {
+      const ta = document.getElementById('v1412Code');
+      if (ta) { try { ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); } catch (e) { } }
+      v1412SetErr('클립보드 권한이 없어 자동 복사가 안 됐어요. 아래 코드 칸을 길게 눌러 직접 복사해 주세요.');
+    } else v1412SetErr('');
+  };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(function () { done(true); }, function () {
+        const ta = document.getElementById('v1412Code'); let ok = false;
+        if (ta) { try { ta.focus(); ta.select(); ok = document.execCommand('copy'); } catch (e) { } }
+        done(ok);
+      });
+      return true;
+    }
+  } catch (e) { /* 폴백 */ }
+  const ta = document.getElementById('v1412Code'); let ok = false;
+  if (ta) { try { ta.focus(); ta.select(); ok = document.execCommand('copy'); } catch (e) { } }
+  done(ok);
+  return true;
+}
+
+async function v1412OnBakGo() {
+  if (V1412.busy) return;
+  const pin = String(V1412.bakPin || '');
+  if (!v1412PinOk(pin)) { v1412SetErr('PIN은 숫자 4자리(0~9)로 입력해 주세요.'); v1412Sfx('cancel'); return; }
+  if (!v1412SubtleOk()) { v1412SetErr('이 환경에서는 암호화(crypto.subtle)를 쓸 수 없어요 — https 주소(GitHub Pages)나 Pickle 앱에서 다시 열어 주세요.'); v1412Sfx('cancel'); return; }
+  V1412.busy = true; V1412.err = ''; v1412SetErr('');
+  const btn = document.getElementById('v1412BakGo');
+  if (btn) { btn.disabled = true; btn.textContent = '암호화 중…'; }
+  let r = null;
+  try { r = await v1412MakeBackup(pin); }
+  catch (e) { r = { ok: false, err: '백업 중 오류가 났어요: ' + (e && e.message || e) }; }
+  V1412.busy = false;
+  if (!r.ok) {
+    const b2 = document.getElementById('v1412BakGo');
+    if (b2) { b2.disabled = false; b2.textContent = '🔐 백업 만들기'; }
+    v1412SetErr(r.err || '백업을 만들지 못했어요.');
+    v1412Sfx('cancel');
+    return;
+  }
+  V1412.lastCode = r.code; V1412.lastTs = r.ts; V1412.lastFile = r.file; V1412.lastKeys = r.keysCount;
+  V1412.copyOk = false; V1412.err = '';
+  V1412.view = 'backup_done';
+  v1412Sfx('save');
+  v1412Render();
+  v1412TriggerDownload(r.code, r.file);   /* .utsave 자동 저장 시도 (실패하면 [파일 다시 저장] 버튼) */
+}
+
+async function v1412OnResGo() {
+  if (V1412.busy) return;
+  const pin = String(V1412.resPin || '');
+  if (!v1412PinOk(pin)) { v1412SetErr('PIN은 숫자 4자리(0~9)로 입력해 주세요.'); v1412Sfx('cancel'); return; }
+  if (!v1412SubtleOk()) { v1412SetErr('이 환경에서는 암호화(crypto.subtle)를 쓸 수 없어요 — https 주소(GitHub Pages)나 Pickle 앱에서 다시 열어 주세요.'); v1412Sfx('cancel'); return; }
+  const typed = String(V1412.restoreText || '').trim();
+  const raw = typed ? typed : (V1412.restoreCode || '');
+  if (!raw) { v1412SetErr('먼저 .utsave 파일을 고르거나 UTBAK1… 백업 코드를 붙여넣어 주세요.'); v1412Sfx('cancel'); return; }
+  V1412.busy = true; V1412.err = ''; v1412SetErr('');
+  const btn = document.getElementById('v1412ResGo');
+  if (btn) { btn.disabled = true; btn.textContent = '확인 중…'; }
+  let r = null;
+  try { r = await v1412OpenBackup(raw, pin); }
+  catch (e) { r = { ok: false, err: '확인 중 오류가 났어요: ' + (e && e.message || e) }; }
+  V1412.busy = false;
+  if (!r.ok) {
+    const b2 = document.getElementById('v1412ResGo');
+    if (b2) { b2.disabled = false; b2.textContent = '🔎 복구 미리보기'; }
+    v1412SetErr(r.err || '복구 미리보기에 실패했어요. (기존 세이브는 그대로예요)');
+    v1412Sfx('cancel');
+    return;
+  }
+  V1412.preview = { code: r.code, payload: r.payload, meta: r.meta, env: r.env };
+  V1412.view = 'restore_preview'; V1412.err = '';
+  v1412Sfx('select');
+  v1412Render();
+}
+
+function v1412OnResConfirm() {
+  if (V1412.busy || !V1412.preview) return;
+  const r = v1412ApplyRestore(V1412.preview.payload);
+  if (!r.ok) { v1412SetErr(r.err || '복구하지 못했어요.'); v1412Sfx('cancel'); return; }
+  V1412.applied = true;
+  V1412.view = 'restored'; V1412.err = '';
+  v1412Sfx('save');
+  v1412Render();
+  setTimeout(function () { try { location.reload(); } catch (e) { } }, 180);
+}
+
+/* ============================================================ 열기 / 닫기 */
+function v1412ModalOpen() { return !!V1412.open; }
+function v1412InputFocused() {
+  if (!V1412.open || typeof document === 'undefined') return false;
+  try {
+    const a = document.activeElement;
+    if (!a || !a.closest) return false;
+    return !!(a.closest('#v1412Overlay') && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'));
+  } catch (e) { return false; }
+}
+function v1412OpenModal(tab) {
+  v1412BuildDom();
+  if (!_v1412Overlay) return false;
+  V1412.open = true;
+  V1412.tab = (tab === 'restore') ? 'restore' : 'backup';
+  V1412.view = 'main';
+  V1412.bakPin = ''; V1412.resPin = '';
+  V1412.restoreText = ''; V1412.restoreCode = ''; V1412.restoreFileName = ''; V1412.restoreFileSize = 0;
+  V1412.lastCode = ''; V1412.lastTs = 0; V1412.lastFile = ''; V1412.lastKeys = 0;
+  V1412.copyOk = false; V1412.busy = false; V1412.applied = false;
+  V1412.preview = null; V1412.err = '';
+  try { if (typeof G !== 'undefined' && G.titleDeckOpen) G.titleDeckOpen = false; } catch (e) { }
+  _v1412Overlay.classList.add('v1412-on');
+  v1412Render();
+  v1412Sfx('select');
+  return true;
+}
+function v1412CloseModal() {
+  if (!V1412.open) return false;
+  V1412.open = false;
+  V1412.busy = false;
+  try { _v1412Overlay.classList.remove('v1412-on'); } catch (e) { }
+  try { const a = document.activeElement; if (a && a.blur && a.closest && a.closest('#v1412Overlay')) a.blur(); } catch (e) { }
+  v1412Sfx('cancel');
+  return true;
+}
+function v1412KeyDown(c) {
+  if (!V1412.open) return false;
+  if (c === 'Escape') { v1412CloseModal(); return true; }
+  if (c === 'Enter' || c === 'KeyZ') {
+    /* 버튼 포커스가 아닐 때의 키보드 확정은 막지 않고 소비만 한다 */
+    return true;
+  }
+  return true;   /* 모달이 떠 있는 동안 게임 키 차단 */
+}
+
+/* ============================================== 캔버스 버튼 (타이틀 · 프로필) */
+function v1412DrawLockIcon(x, y, col) {
+  ctx.save();
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.25; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(x + 4.5, y + 4.2, 2.9, Math.PI, 0); ctx.stroke();
+  roundRect(x, y + 4.2, 9, 7.2, 1.8); ctx.fill();
+  ctx.restore();
+}
+/* 타이틀 우하단 작은 「백업」 버튼 — ↓ 업데이트 버튼과 같은 높이(y 812) · 우측 6px 여백 */
+function v1412DrawTitleButton() {
+  if (typeof ctx === 'undefined' || typeof uiRect !== 'function') return;
+  const w = 70, h = 22, x = W - 6 - w, y = 812;
+  ctx.save();
+  roundRect(x, y, w, h, 8);
+  const g = ctx.createLinearGradient(x, y, x, y + h);
+  g.addColorStop(0, 'rgba(20,34,60,0.9)'); g.addColorStop(1, 'rgba(8,14,28,0.94)');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(150,215,255,0.5)'; ctx.lineWidth = 1.1; ctx.stroke();
+  const label = '백업';
+  const tw = measure(label, 8.8, true, { df: true });
+  const total = 9 + 5 + tw;
+  const sx = x + Math.round((w - total) / 2);
+  v1412DrawLockIcon(sx, y + 5.4, '#a8e4ff');
+  txt(label, sx + 14, y + 6.4, 8.8, 'rgba(205,238,255,0.92)', { kfont: true, df: true });
+  ctx.restore();
+  uiRect('v1412_title_backup', x, y, w, h);
+}
+/* 프로필 창 안 「백업 / 복구」 버튼 — 기록 6칸 그리드와 기기 저장 안내 사이 */
+function v1412DrawProfileButton(px, pw, y) {
+  if (typeof ctx === 'undefined' || typeof uiRect !== 'function') return;
+  const bw = 190, bh = 25, bx = Math.round(px + (pw - bw) / 2), by = y;
+  ctx.save();
+  roundRect(bx, by, bw, bh, 8);
+  const g = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+  g.addColorStop(0, 'rgba(16,54,84,0.9)'); g.addColorStop(0.55, 'rgba(12,30,58,0.92)'); g.addColorStop(1, 'rgba(34,22,64,0.9)');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(120,225,255,0.72)'; ctx.lineWidth = 1.2; ctx.stroke();
+  const label = '백업 / 복구';
+  const tw = measure(label, 9.4, true, { df: true });
+  const total = 9 + 5 + tw;
+  const sx = Math.round(bx + (bw - total) / 2);
+  v1412DrawLockIcon(sx, by + 6.3, '#9ff0ff');
+  txt(label, sx + 14, by + 7.7, 9.4, '#d8f8ff', { kfont: true, df: true });
+  ctx.restore();
+  uiRect('prof_backup', bx, by, bw, bh);
+}
+
+/* ============================================================ 검증용 훅 */
+const V1412_DEBUG = {
+  tag() { return BUILD_TAG; },
+  prefix() { return V1412_PREFIX; },
+  lastKey() { return V1412_LAST_KEY; },
+  knownKeys() { return V1412_KNOWN_KEYS.slice(); },
+  keyLabels() { return Object.assign({}, V1412_KEY_LABELS); },
+  collect() { return Object.keys(v1412CollectKeys()).sort(); },
+  collectRaw() { return v1412CollectKeys(); },
+  subtleOk() { return v1412SubtleOk(); },
+  pinOk(p) { return v1412PinOk(p); },
+  iter() { return V1412_PBKDF2_ITER; },
+  state() {
+    return {
+      open: !!V1412.open, tab: V1412.tab, view: V1412.view, busy: V1412.busy, applied: !!V1412.applied,
+      modalOpen: v1412ModalOpen(), inputFocused: v1412InputFocused(),
+      lastBackupAt: v1412GetLastBackupAt(),
+      hasCode: !!V1412.lastCode, codeLen: V1412.lastCode.length, lastTs: V1412.lastTs, lastFile: V1412.lastFile,
+      restoreFileName: V1412.restoreFileName, restoreCodeLen: V1412.restoreCode.length, restoreTextLen: (V1412.restoreText || '').length,
+      copyOk: !!V1412.copyOk, err: V1412.err || '',
+      preview: V1412.preview ? Object.assign({}, V1412.preview.meta) : null,
+      overlayVisible: !!(_v1412Overlay && _v1412Overlay.classList.contains('v1412-on'))
+    };
+  },
+  open(tab) { return v1412OpenModal(tab || 'backup'); },
+  close() { return v1412CloseModal(); },
+  makeCode(pin) { return v1412MakeBackup(pin); },
+  openCode(raw, pin) { return v1412OpenBackup(raw, pin); },
+  apply(payload) { return v1412ApplyRestore(payload); },
+  normalize(raw) { return v1412NormalizeCode(raw); },
+  fileName(ts) { return v1412FileName(ts); },
+  fmtDate(ts) { return v1412FmtDate(ts); },
+  metaFromKeys(keys, ts, tag) { return v1412MetaFromKeys(keys, ts, tag); },
+  lastBackupAt() { return v1412GetLastBackupAt(); },
+  triggerDownload(code, name) { return v1412TriggerDownload(code, name); }
 };
 
 /* =====================================================================
@@ -72589,8 +73409,9 @@ function drawTitle() {
   }
 
   txt('FAN  MADE  ·  UNDERTALE  BY  TOBY  FOX', TCX, 818, 8, 'rgba(255,255,255,0.28)', { align: 'center' });
-  txt(BUILD_TAG, W - 8, 832, 8, 'rgba(255,255,255,0.22)', { align: 'right' });
+  txt(BUILD_TAG, TCX, 832, 8, 'rgba(255,255,255,0.22)', { align: 'center' });   // v14.1.2 — 우하단 「백업」 버튼 자리를 위해 중앙 정렬
   if (typeof v13910DrawUpdateButton === 'function') v13910DrawUpdateButton();   // v13.9.10 — 수동 업데이트 버튼 (NEW 뱃지 · 진행률 % · 적용 & 재시작)
+  if (typeof v1412DrawTitleButton === 'function') v1412DrawTitleButton();   // v14.1.2 — 🔐 백업 / 복구 (우하단 작은 「백업」 버튼)
 
   // 하드코어 전용 잠금 토스트 (기존과 동일)
   const lt = G.lockToast;
@@ -89934,7 +90755,9 @@ window.addEventListener('keydown', (e) => {
   if (typeof orbDeckInputFocused === 'function' && orbDeckInputFocused()) return;   // v11.6 — 덱 이름 입력 중 게임 키 무시
   if (typeof profNickInputFocused === 'function' && profNickInputFocused()) return;   // v11.7 — 닉네임 입력 중 게임 키 무시
   if (typeof v1400CodeInputFocused === 'function' && v1400CodeInputFocused()) return;   // v14.0.0 — 대결 코드 입력 중 게임 키 무시
+  if (typeof v1412InputFocused === 'function' && v1412InputFocused()) return;   // v14.1.2 — 🔐 백업 / 복구 입력 중 게임 키 무시
   const c = e.code;
+  if (typeof v1412KeyDown === 'function' && v1412KeyDown(c)) return;   // v14.1.2 — 🔐 백업 / 복구 모달 키 입력
   if (typeof v117KeyDown === 'function' && v117KeyDown(c)) return;   // v11.7 — 프로필/제작권 보관함/업데이트 보상 오버레이
   if (typeof v1400KeyDown === 'function' && v1400KeyDown(c)) return;   // v14.0.0 — 『경쟁』 모달 · 결과 모달 키 입력
   if (typeof v1410BondKeyDown === 'function' && v1410BondKeyDown(c)) return;   // v14.1.0 — 오브 인연 모달 키 입력 (Esc 닫기 · 위/아래 스크롤)
@@ -89965,6 +90788,7 @@ window.addEventListener('keyup', (e) => {
   if (typeof orbDeckInputFocused === 'function' && orbDeckInputFocused()) { IN.keys[e.code] = false; return; }
   if (typeof profNickInputFocused === 'function' && profNickInputFocused()) { IN.keys[e.code] = false; return; }
   if (typeof v1400CodeInputFocused === 'function' && v1400CodeInputFocused()) { IN.keys[e.code] = false; return; }
+  if (typeof v1412InputFocused === 'function' && v1412InputFocused()) { IN.keys[e.code] = false; return; }   // v14.1.2 — 🔐 백업 / 복구 입력 중
   IN.keys[e.code] = false;
   if (e.code === 'KeyZ' || e.code === 'Enter' || e.code === 'Space') IN.heldZ = false;
 });
@@ -90050,6 +90874,7 @@ cvs.addEventListener('pointerdown', (e) => {
   if (typeof orbDeckInputFocused === 'function' && orbDeckInputFocused()) return;   // v11.6 — 덱 이름 입력 모달 중 캔버스 입력 차단
   if (typeof profNickInputFocused === 'function' && profNickInputFocused()) return;   // v11.7 — 닉네임 입력 모달 중 캔버스 입력 차단
   if (typeof v1400CodeInputFocused === 'function' && v1400CodeInputFocused()) return;   // v14.0.0 — 대결 코드 입력 모달 중 캔버스 입력 차단
+  if (typeof v1412InputFocused === 'function' && v1412InputFocused()) return;   // v14.1.2 — 🔐 백업 / 복구 모달 입력 중 캔버스 입력 차단
   /* v13.2.1 — 예전엔 선택상자 검색 입력칸이 떠 있기만 해도(even 키보드가 닫혀 있어도) 여기서 return 해서
      모든 캔버스 탭이 막혔다. 이제는 바깥 탭이면 검색 입력칸만 닫고(키보드 내림) 탭은 그대로 처리한다. */
   if (typeof v131SearchFocused === 'function' && v131SearchFocused()) v131SearchClose();
@@ -90151,6 +90976,7 @@ cvs.addEventListener('pointerdown', (e) => {
     if (G.sound) AU.sfx('select');
   }
   else if (id === 'v13910_upd_btn') { if (typeof v13910TapUpdate === 'function') v13910TapUpdate(); }   // v13.9.10 — 수동 업데이트 버튼
+  else if (id === 'v1412_title_backup') { if (typeof v1412OpenModal === 'function') v1412OpenModal('backup'); }   // v14.1.2 — 🔐 백업 / 복구 (타이틀 「백업」 버튼)
   else if (id === 'v1400_title_compete') { if (typeof v1400OpenModal === 'function') v1400OpenModal('ai'); }   // v14.0.0 — 타이틀 허브 『경쟁』 진입
   else if (id === 'orb_hub' || id === 'orb_hub_slot_0' || id === 'orb_hub_slot_1') { openOrbs('equip'); }   // v11.4 — 타이틀 허브 바
   else if (id === 'orb_hub_deck') { G.titleDeckOpen = true; G.deckSel = orbDeckActiveIdx(); G.titleDeckMsg = null; if (G.sound) AU.sfx('select'); }   // v11.6 — 빠른 덱 전환
@@ -91405,6 +92231,7 @@ if (typeof V13910_SHOP_DEBUG !== 'undefined') window.__ut.v13910shop = V13910_SH
 if (typeof V13910_UPDATE_DEBUG !== 'undefined') window.__ut.v13910upd = V13910_UPDATE_DEBUG;   // v13.9.10 — 수동 업데이트(version.json · 진행률 · 적용 & 재시작)
 if (typeof V1400_DEBUG !== 'undefined') window.__ut.v1400 = V1400_DEBUG;   // v14.0.0 — 『경쟁』 (AI 매칭 · 공유 코드 배틀 · 티어/LP)
 if (typeof V1410_DEBUG !== 'undefined') window.__ut.v1410 = V1410_DEBUG;   // v14.1.0 — 오브 인연(세트) · 승급 별가루 100 검증 훅
+if (typeof V1412_DEBUG !== 'undefined') window.__ut.v1412 = V1412_DEBUG;   // v14.1.2 — 🔐 4자리 PIN 백업 / 복구 검증 훅
 if (typeof V133_GOLEM_DEBUG !== 'undefined') window.__ut.v133g = V133_GOLEM_DEBUG;
 window.__ut.v133HiddenPass = function () {
   return {
