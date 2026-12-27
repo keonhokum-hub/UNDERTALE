@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v13.9.2 · 2026-12-27';
+const BUILD_TAG = 'v13.9.3 · 2026-12-27';
 
 /* ------------------------------------------------------------------
    v13.7 — 난이도 3단: normal(일반) / hardcore(하드코어) / master(마스터)
@@ -4075,6 +4075,52 @@ function gachaTopRarity(results) {
    ================================================================ */
 const orbIconCache = {};
 
+/* ================================================================
+   v13.9.3 — 오프스크린 캔버스 캐시 자가 복구 (긴 실행 뒤 캐시 캔버스가 비워지는 현상)
+   · 안드로이드 크롬 등에서 오래 실행하면 메모리 회수로 캐시해 둔 오프스크린 캔버스가
+     통째로 비워진다(blank) → LEGENDARY 카드 배경이 사라져 검은 바탕에 사선 줄무늬만
+     남고, 일부 오브 아이콘(먼저 캐시된 것)이 통째로 안 보이던 버그. 앱을 껐다 켜면
+     캐시가 새로 만들어져 정상으로 돌아왔던 원인.
+   · 캐시를 다시 쓸 때 일정 주기(0.7초)로 가운데 픽셀을 검사해 비어 있으면 즉시 다시 그린다.
+   · 오브 아이콘 캔버스는 LRU 상한(36장)으로 묶어 오래된 캔버스를 해제 → 메모리 압박 자체를 줄인다.
+   ================================================================ */
+const ORB_CACHE_CONFIRM_MS = 700;
+const ORB_ICON_CACHE_MAX = 36;
+const ORB_ICON_LRU = [];
+let ORB_CACHE_GEN = 0;
+function _orbCacheNow() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
+function _orbCacheLive(c, x, y) {
+  if (!c || !(c.width > 0) || !(c.height > 0)) return false;
+  try {
+    const g = c.getContext('2d'); if (!g) return false;
+    const px = (x == null) ? (c.width >> 1) : x, py = (y == null) ? (c.height >> 1) : y;
+    const d = g.getImageData(px, py, 1, 1).data;
+    return !!(d && d[3] > 0);
+  } catch (e) { return false; }
+}
+function _orbCacheOk(c, x, y) {
+  if (!c) return false;
+  const now = _orbCacheNow();
+  if (c.__orbChkAt != null && c.__orbChkGen === ORB_CACHE_GEN && (now - c.__orbChkAt) < ORB_CACHE_CONFIRM_MS) return true;
+  const ok = _orbCacheLive(c, x, y);
+  if (ok) { c.__orbChkAt = now; c.__orbChkGen = ORB_CACHE_GEN; }
+  return ok;
+}
+function _orbCacheMark(c) { if (c) { c.__orbChkAt = _orbCacheNow(); c.__orbChkGen = ORB_CACHE_GEN; } return c; }
+function _orbCacheRelease(c) { if (c) { try { c.width = 0; c.height = 0; } catch (e) { } } }
+function _orbIconLruTouch(key) {
+  const i = ORB_ICON_LRU.indexOf(key);
+  if (i >= 0) ORB_ICON_LRU.splice(i, 1);
+  ORB_ICON_LRU.push(key);
+}
+/* 씬 재진입·백그라운드 복귀 시 모든 캐시를 보한 번씩 재검사 */
+function _orbCacheRevalidate() { ORB_CACHE_GEN++; }
+try {
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) _orbCacheRevalidate(); });
+  }
+} catch (e) { }
+
 function _sigLine(g, cx, cy, R, x1, y1, x2, y2) {
   g.beginPath(); g.moveTo(cx + x1 * R, cy + y1 * R); g.lineTo(cx + x2 * R, cy + y2 * R); g.stroke();
 }
@@ -4505,12 +4551,22 @@ function drawOrbIconCanvas(g, cx, cy, R, def) {
 }
 function orbIconCanvas(def, px) {
   const key = def.id + '@' + px;
-  if (orbIconCache[key]) return orbIconCache[key];
+  const hit = orbIconCache[key];
+  if (hit && _orbCacheOk(hit)) { _orbIconLruTouch(key); return hit; }
   const c = document.createElement('canvas');
   c.width = px; c.height = px;
   const g = c.getContext('2d');
   drawOrbIconCanvas(g, px / 2, px / 2, px / 2 * 0.82, def);
+  _orbCacheMark(c);
   orbIconCache[key] = c;
+  _orbIconLruTouch(key);
+  while (ORB_ICON_LRU.length > ORB_ICON_CACHE_MAX) {
+    const oldKey = ORB_ICON_LRU.shift();
+    if (oldKey === key) continue;
+    const old = orbIconCache[oldKey];
+    if (old && old !== c) _orbCacheRelease(old);
+    delete orbIconCache[oldKey];
+  }
   return c;
 }
 /* 메인 캔버스에 오브 아이콘 그리기 (큰 구슬은 더 높은 해상도로 캐시) */
@@ -4518,7 +4574,9 @@ function drawOrbMini(cx, cy, r, def, alpha) {
   const px = r >= 34 ? 192 : (r >= 18 ? 128 : 96);
   const c = orbIconCanvas(def, px);
   ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
   if (alpha != null) ctx.globalAlpha *= alpha;
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
   ctx.drawImage(c, cx - r * 1.12, cy - r * 1.12, r * 2.24, r * 2.24);
   ctx.restore();
 }
@@ -4565,7 +4623,8 @@ function _orbRR(g, x, y, w, h, r) {
 }
 function _orbBgLayer(w, h, rarity, r) {
   const key = rarity + '|' + w.toFixed(2) + '|' + h.toFixed(2) + '|' + r.toFixed(2);
-  if (ORB_BG_CACHE[key]) return ORB_BG_CACHE[key];
+  const hit = ORB_BG_CACHE[key];
+  if (hit && _orbCacheOk(hit)) return hit;
   const c = document.createElement('canvas');
   c.width = Math.max(2, Math.ceil(w * ORB_BG_S));
   c.height = Math.max(2, Math.ceil(h * ORB_BG_S));
@@ -4608,27 +4667,28 @@ function _orbBgLayer(w, h, rarity, r) {
     _orbRR(g, 2.4, 2.4, w - 4.8, h - 4.8, Math.max(1, r - 2.4));
     g.strokeStyle = 'rgba(255,255,255,0.88)'; g.lineWidth = 1.5; g.stroke();
   }
-  ORB_BG_CACHE[key] = c;
+  ORB_BG_CACHE[key] = _orbCacheMark(c);
   return c;
 }
 const ORB_DIM_CACHE = {};
 function _orbDimLayer(w, h, r) {
   const key = w.toFixed(2) + '|' + h.toFixed(2) + '|' + r.toFixed(2);
-  if (ORB_DIM_CACHE[key]) return ORB_DIM_CACHE[key];
+  const hit = ORB_DIM_CACHE[key];
+  if (hit && _orbCacheOk(hit)) return hit;
   const c = document.createElement('canvas');
   c.width = Math.max(2, Math.ceil(w * ORB_BG_S)); c.height = Math.max(2, Math.ceil(h * ORB_BG_S));
   const g = c.getContext('2d'); g.setTransform(ORB_BG_S, 0, 0, ORB_BG_S, 0, 0);
   _orbRR(g, 0, 0, w, h, r); g.fillStyle = 'rgba(18,20,30,0.56)'; g.fill();
-  ORB_DIM_CACHE[key] = c; return c;
+  ORB_DIM_CACHE[key] = _orbCacheMark(c); return c;
 }
 function _orbGlowSprite() {
-  if (ORB_GLOW_SPRITE) return ORB_GLOW_SPRITE;
+  if (ORB_GLOW_SPRITE && _orbCacheOk(ORB_GLOW_SPRITE, 32, 32)) return ORB_GLOW_SPRITE;
   const c = document.createElement('canvas'); c.width = 64; c.height = 64;
   const g = c.getContext('2d');
   const gg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gg.addColorStop(0, 'rgba(255,255,255,0.85)'); gg.addColorStop(0.5, 'rgba(190,255,236,0.35)'); gg.addColorStop(1, 'rgba(190,255,236,0)');
   g.fillStyle = gg; g.beginPath(); g.arc(32, 32, 32, 0, TAU); g.fill();
-  return ORB_GLOW_SPRITE = c;
+  return ORB_GLOW_SPRITE = _orbCacheMark(c);
 }
 function orbCardBg(x, y, w, h, rarity, rad, dim) {
   const r = rad == null ? 9 : rad;
@@ -4640,6 +4700,7 @@ function orbCardBg(x, y, w, h, rarity, rad, dim) {
   const cr = Math.max(1, r - b2 * 0.72);
   const layer = _orbBgLayer(w, h, rarity, r);
   ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
   ctx.drawImage(layer, x, y, w, h);
 
@@ -4845,8 +4906,9 @@ const ORB_STAR_S = 2;
 function _orbStarsCanvas(rating, r, gap) {
   const rr = Math.round(clamp(rating || 0, 0, 6) * 2) / 2;
   const key = rr.toFixed(1) + '|' + r.toFixed(3) + '|' + gap.toFixed(3);
-  if (ORB_STAR_CACHE[key]) return ORB_STAR_CACHE[key];
   const pad = Math.max(1.5, r * 0.34);
+  const hit = ORB_STAR_CACHE[key];
+  if (hit && _orbCacheOk(hit, Math.round((pad + r) * ORB_STAR_S), Math.round((pad + r) * ORB_STAR_S))) return hit;
   const step = r * 2 + gap, total = step * 6 - gap;
   const Wl = total + pad * 2, Hl = r * 2 + pad * 2;
   const c = document.createElement('canvas');
@@ -4880,7 +4942,7 @@ function _orbStarsCanvas(rating, r, gap) {
       }
     }
   }
-  ORB_STAR_CACHE[key] = c;
+  ORB_STAR_CACHE[key] = _orbCacheMark(c);
   return c;
 }
 function drawOrbStars(cx, cy, r, rating, opts) {
@@ -4934,6 +4996,7 @@ const ORB_QUEST_AREA = { top: 284, bot: 838 };
 
 function openOrbs(tab) {
   G.scene = 'orbs';
+  if (typeof _orbCacheRevalidate === 'function') _orbCacheRevalidate();   // v13.9.3 — 캐시 캔버스 재검사
   G.orbTab = (tab === 'gacha' || tab === 'quest' || tab === 'decks' || tab === 'hidden') ? tab : 'equip';
   if (G.orbTab === 'decks') G.deckSel = orbDeckActiveIdx();
   G.orbScroll = 0;
@@ -15691,7 +15754,12 @@ function v133FreezeImmune() {
 }
 /* 별의 오브 — 승리 가루 floor(base×(1+%))+N (v13.8.0 초월 반영 · 강화·승급 고유배율 유지) */
 function v133DustBonus(boss, base, hard) {
-  if (G.orb && G.orb.sealed) return base;
+  /* v13.9.3 — 봉인(G.orb.sealed)은 〈심연〉 전투 전용이다.
+     골렘 4종은 orbOnBattleStart(오브 전투 훅)를 거치지 않아, 직전에 〈심연〉을 다녀온 세션이면
+     G.orb.sealed=true 가 그대로 남는다. 그 상태로 별의 골렘을 깨면 별의 오브 보너스가 통째로 0이 되던 버그 →
+     골렘 보상에는 봉인을 적용하지 않는다. */
+  const isGolemBoss = (typeof V133_GOLEMS !== 'undefined') && !!V133_GOLEMS[boss];
+  if (!isGolemBoss && G.orb && G.orb.sealed) return base;
   let has = false, pct = 0.15, flat = 20;
   for (const d of v133HiddenEquipped()) {
     if (d.hid && d.id === 'hid_star') {
@@ -15890,15 +15958,27 @@ function v133GolemRewardInfo(id) {
   const hard = (typeof isNormal === 'function') ? !isNormal() : false;
   const master = (typeof isMaster === 'function') && isMaster();   // v13.7 — 골렘 4종 마스터 모드
   let amount = def.reward[hard ? 'hardcore' : 'normal'];
-  if (master) amount = Math.max(1, Math.round(amount * V137_MASTER.GOLEM_MUL));   // 마스터 보상 ×1.5
+  if (master) amount = Math.max(1, Math.round(amount * V137_MASTER.GOLEM_MUL));   // 마스터 보상 ×1.75
   let name = '', amountShown = amount, bonus = 0;
+  /* v13.9.3 — 별의 오브 보너스 내역(카드 표시·검증용) */
+  let hasStar = false, starLevel = 0, starForge = 0, starTrans = 0;
   if (def.reward.kind === 'dust') {
     name = '별가루';
+    if (typeof v133HiddenEquipped === 'function') {
+      const starDef = v133HiddenEquipped().find(d => d && d.id === 'hid_star');
+      if (starDef) {
+        hasStar = true;
+        starLevel = (typeof orbEnhLevel === 'function') ? orbEnhLevel('hid_star') : 0;
+        starForge = (typeof orbForgeLevel === 'function') ? orbForgeLevel('hid_star') : 0;
+        starTrans = (typeof v138TransLevel === 'function') ? v138TransLevel('hid_star') : 0;
+      }
+    }
     if (typeof v133DustBonus === 'function') { amountShown = v133DustBonus(id, amount, hard); bonus = amountShown - amount; }
   } else {
     name = V133_FRAG_LABEL[def.reward.fragKey];
   }
-  return { kind: def.reward.kind, fragKey: def.reward.fragKey || null, name: name, base: amount, amount: amountShown, bonus: bonus, hard: hard, master: master };
+  return { kind: def.reward.kind, fragKey: def.reward.fragKey || null, name: name, base: amount, amount: amountShown, bonus: bonus, hard: hard, master: master,
+    hasStar: hasStar, starLevel: starLevel, starForge: starForge, starTrans: starTrans };
 }
 /* 승리할 때마다 호출 — v13.6 무제한: 클리어 기록 +1 및 매번 보상 지급 */
 function v133GolemClearAndReward(id) {
@@ -16497,6 +16577,10 @@ function startGolemBattle(id) {
   const hard = !isNormal();
   const master = isMaster();   // v13.7 — 골렘 마스터 모드 (HP 하드코어와 동일 · 피격↑ · 패턴↑ · 보상 ×1.5)
   const hpMax = def.hp[hard ? 'hardcore' : 'normal'];
+  /* v13.9.3 — 골렘전은 오브 전투 훅(orbOnBattleStart)을 거치지 않는다.
+     직전 〈심연〉 전투의 G.orb(sealed=true)가 남아 별의 오브 별가루 보너스가 0이 되던 버그 방지 —
+     골렘 진입 시 전투 오브 상태를 비운다. (골렘 보상 계산은 orbStore.equipped 기준) */
+  G.orb = null;
   G.scene = 'golem';
   G.fleeAsk = false; G.leaving = false; G.bossId = id;
   G.bullets.length = 0; G.fx.length = 0;
@@ -18162,8 +18246,14 @@ function v133DrawGolem() {
       if (rw.kind === 'dust') { if (typeof drawDustIcon === 'function') drawDustIcon(px + 46, py + 112, 15); }
       else v133DrawFragmentIcon(px + 46, py + 112, 17, rw.fragKey);
       txt('보상  ' + rw.name + ' ×' + rw.amount, px + 74, py + 88, 13.4, '#ffe9a8', { kfont: true });
-      txt(rw.bonus > 0 ? ('기본 ' + rw.base + ' + 별의 오브 보너스 +' + rw.bonus) : ('기본 보상 ' + rw.base + (rw.master ? ' (마스터 ×' + V137_MASTER.GOLEM_MUL + ')' : (g.hard ? ' (하드코어)' : ' (일반)'))), px + 74, py + 110, 8.2, rw.master ? '#ffd6a8' : 'rgba(255,255,255,0.72)', { kfont: true });
-      void 0;
+      /* v13.9.3 — 별의 오브 보너스 내역을 카드에 명확히 표시 (보너스 0일 땐 미장착 안내) */
+      const subMaxW = pw - 102;
+      if (rw.bonus > 0) {
+        v133FitTxt('기본 ' + rw.base + ' + 별의 오브 보너스 +' + rw.bonus + ' (초월 +' + rw.starTrans + ' 반영)', px + 74, py + 110, 8.2, subMaxW, rw.master ? '#ffd6a8' : 'rgba(255,255,255,0.72)', { kfont: true });
+        v133FitTxt('별의 오브 ' + rw.starLevel + '성 · 강화 +' + rw.starForge + ' · 마스터 ×' + V137_MASTER.GOLEM_MUL + ' 적용', px + 74, py + 126, 7.2, subMaxW, 'rgba(255,214,246,0.76)', { kfont: true });
+      } else {
+        v133FitTxt('기본 보상 ' + rw.base + (rw.master ? ' (마스터 ×' + V137_MASTER.GOLEM_MUL + ')' : (g.hard ? ' (하드코어)' : ' (일반)')) + (rw.kind === 'dust' && !rw.hasStar ? ' · 별의 오브 미장착' : ''), px + 74, py + 110, 8.2, subMaxW, rw.master ? '#ffd6a8' : 'rgba(255,255,255,0.72)', { kfont: true });
+      }
     } else if (win && g.reward && !g.reward.ok) {
       txt(g.reward.err || '보상 지급에 실패했어요', W / 2, py + 100, 11, '#ffb0bc', { align: 'center', kfont: true });
     } else {
