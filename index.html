@@ -52,7 +52,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v14.1.0 · 2026-12-27';
+const BUILD_TAG = 'v14.1.1 · 2026-12-28';
 
 /* ------------------------------------------------------------------
    v13.7 — 난이도 3단: normal(일반) / hardcore(하드코어) / master(마스터)
@@ -3574,7 +3574,7 @@ function orbDefaultState() {
     golemDate: '',              // 마지막 골렘 클리어 날짜 (KST YYYY-MM-DD)
     golemClears: 0,             // 그날 4종 골렘 합산 클리어 횟수 (v13.6 무제한 — 기록용)
     /* v13.9.8 — 오브 환전소: 환전 포인트 · 만능 승급석 (기존 세이브에는 없어도 0 으로 안전 병합) */
-    exchPts: 0,                 // 환전 포인트 (등급별 1/3/10/35/80P · 제작권·만능 승급석 교환에 사용)
+    exchPts: 0,                 // 환전 포인트 (v14.1.1 등급별 2/6/20/60/120P · 제작권·만능 승급석 교환에 사용)
     omniStone: 0,               // 만능 승급석 (오브 승급 시 중복 부족분을 대신 소모 · 아무 오브나 1~15성)
     exchCount: 0,               // 누적 환전한 잉여 오브 수 (기록용)
     bondSeen: {}                // v14.1.0 — 오브 인연(세트) 마지막 확인 단계 (달성 단계 상승 토스트용 · 기존 세이브에는 없어도 안전 병합)
@@ -24587,9 +24587,9 @@ function v1395OnPromoted(id, before, after) {
                        (별의 오브 합성가 200 > 환전가 120 → 합성↔환전 무한 복사 차단)
        ② 속성 파편     화염/뇌전/빙결 선택 · COMMON 2 / RARE 6 / EPIC 15 / LEGENDARY 40 / HIDDEN 60
                        (HIDDEN 합성가 200 > 환전가 60 → 무한 복사 차단)
-       ③ 제작권        오브 → 환전 포인트(커먼 1 / 레어 3 / 에픽 10 / 레전 35 / HIDDEN 80P)
-                       → 기본 10P / 레어↑ 20P / 에픽↑ 40P  (가챠 기대 포인트 < 가격 → 뽑기↔환전 무한 복사 차단)
-       ④ 만능 승급석   orbStore.omniStone (기본 0) · 80P = 1개
+       ③ 제작권        오브 → 환전 포인트(커먼 2 / 레어 6 / 에픽 20 / 레전 60 / HIDDEN 120P)  [v14.1.1 상향]
+                       → 기본 17P / 레어↑ 30P / 에픽↑ 55P  (P-환산 기대값 + 10연차 보장 + 50회 천장 상한 < 가격 → 뽑기↔환전 무한 복사 차단)
+       ④ 만능 승급석   orbStore.omniStone (기본 0) · 35P = 1개  [v14.1.1 80P → 35P]
                        → 오브 상세 모달 승급: 해당 오브 중복(shards)이 부족할 때 부족분을 승급석으로 대신 소모
                        → 아무 오브나(HIDDEN 포함) 1~15성 승급 가능!
    · 환전 시 owned 와 shards 를 같은 수만큼 차감 → '중복 = shards' 불변식 유지 (이중 사용 불가)
@@ -24600,9 +24600,9 @@ function v1395OnPromoted(id, before, after) {
 /* ---------------------------------------------------------- 1) 상수 */
 const V1398_DUST = { common: 8, rare: 20, epic: 55, legendary: 150, hidden: 120 };
 const V1398_FRAG = { common: 2, rare: 6, epic: 15, legendary: 40, hidden: 60 };
-const V1398_PTS = { common: 1, rare: 3, epic: 10, legendary: 35, hidden: 80 };
-const V1398_STONE_PTS = 80;
-const V1398_TICKET_PTS = { basic: 10, rarePlus: 20, epicPlus: 40 };
+const V1398_PTS = { common: 2, rare: 6, epic: 20, legendary: 60, hidden: 120 };   /* v14.1.1 — 1/3/10/35/80 → 2/6/20/60/120 */
+const V1398_STONE_PTS = 35;                                                        /* v14.1.1 — 80P → 35P */
+const V1398_TICKET_PTS = { basic: 17, rarePlus: 30, epicPlus: 55 };                /* v14.1.1 — 10/20/40 → 17/30/55 (P-환산 기준 무한 복사 차단) */
 const V1398_TICKET_NAME = { basic: '기본 제작권', rarePlus: '레어↑ 제작권', epicPlus: '에픽↑ 제작권' };
 const V1398_TICKET_SHORT = { basic: '기본', rarePlus: '레어↑', epicPlus: '에픽↑' };
 const V1398_TICKET_COL = { basic: '#ffd24c', rarePlus: '#4fc3f7', epicPlus: '#ff7aa8' };
@@ -25272,7 +25272,7 @@ function v1398DrawExchangeBody() {
   /* 8) 안내 */
   const hy = L.helpY;
   v1398FitTxt('• 잉여 수량 = 보유 − 1 · 최소 1개는 항상 보존 (보유 1개는 환전 불가)', L.padX + 2, hy, 7.2, 6.0, W - 24, 'rgba(180,205,238,0.62)', { kfont: true });
-  v1398FitTxt('• 환전 포인트 = 커먼 1 · 레어 3 · 에픽 10 · 레전 35 · HIDDEN 80P (제작권·만능 승급석 교환)', L.padX + 2, hy + 11.5, 7.2, 6.0, W - 24, 'rgba(180,205,238,0.62)', { kfont: true });
+  v1398FitTxt('• 환전 포인트 = 커먼 ' + V1398_PTS.common + ' · 레어 ' + V1398_PTS.rare + ' · 에픽 ' + V1398_PTS.epic + ' · 레전 ' + V1398_PTS.legendary + ' · HIDDEN ' + V1398_PTS.hidden + 'P (제작권·만능 승급석 교환)', L.padX + 2, hy + 11.5, 7.2, 6.0, W - 24, 'rgba(180,205,238,0.62)', { kfont: true });
   v1398FitTxt('• 환전한 중복은 승급 재료(shards)에서도 함께 차감 — 이중 사용 불가', L.padX + 2, hy + 23, 7.2, 6.0, W - 24, 'rgba(180,205,238,0.62)', { kfont: true });
 }
 
@@ -25327,6 +25327,55 @@ function v1398ExchTap(id) {
 }
 
 /* ---------------------------------------------------------- 7) 무한 복사 수학적 차단 증명 */
+/* v14.1.1 — 오브 1개의 '환전 P 환산 가치'. 직접 P 뿐 아니라
+   별가루·파편을 모아 HIDDEN 합성(200개 → 1개) 후 환전 P(hidden)로 바꾸는 우회 경로까지 포함한다.
+   별가루·파편 1개 가치 = V1398_PTS.hidden / 200 (= 0.6P). 오브 가치 = max(직접 P, 0.6×별가루, 0.6×파편). */
+const V1398_HIDDEN_SYNTH = 200;   /* v13.3 — HIDDEN 합성 비용: 별가루 ×200 / 속성 파편 ×200 */
+function v1398DustP() { return (V1398_PTS.hidden || 0) / V1398_HIDDEN_SYNTH; }
+function v1398PVal(r) {
+  const per = v1398DustP();
+  return Math.max(V1398_PTS[r] || 0, (V1398_DUST[r] || 0) * per, (V1398_FRAG[r] || 0) * per);
+}
+function v1398PValTable() {
+  const out = {};
+  for (const r of ['common', 'rare', 'epic', 'legendary', 'hidden']) out[r] = Math.round(v1398PVal(r) * 1000) / 1000;
+  return out;
+}
+/* 제작권 1종의 정직한 상한 증명 — 1회 기대값 · 50회 천장 포함 · 10연차 최소보장 포함 */
+function v1398TicketUpper(key, rates) {
+  rates = rates || {};
+  const r3 = (x) => Math.round(x * 1000) / 1000, r2 = (x) => Math.round(x * 100) / 100;
+  const val = v1398PVal;
+  const price = V1398_TICKET_PTS[key] || 0;
+  const keys = Object.keys(rates);
+  const ev1 = keys.reduce((s, r) => s + (rates[r] || 0) * val(r), 0);
+  /* 50회 천장(기본 제작권 전용 · 레전더리 확정) — 피티 상태 0..49 정상분포 마르코프 체인 기대값 */
+  let pityEv = ev1;
+  if (key === 'basic' && typeof ORB_LEGEND_PITY === 'number' && ORB_LEGEND_PITY > 1) {
+    const l = rates.legendary || 0, q = 1 - l;
+    let z = 0; const w = [];
+    for (let s = 0; s < ORB_LEGEND_PITY; s++) { const x = Math.pow(q, s); w.push(x); z += x; }
+    pityEv = 0;
+    for (let s = 0; s < ORB_LEGEND_PITY - 1; s++) pityEv += (w[s] / z) * ev1;
+    pityEv += (w[ORB_LEGEND_PITY - 1] / z) * val('legendary');
+  }
+  /* 10연차 에픽↑ 최소보장 — 10회 모두 에픽 미만일 때 마지막 1회를 orbRollRarity('epic') 로 재추첨 */
+  const below = keys.filter(r => r === 'common' || r === 'rare');
+  const pNone = (below.length > 0 && below.length < keys.length) ? Math.pow(below.reduce((s, r) => s + (rates[r] || 0), 0), 10) : 0;
+  const lowSum = below.reduce((s, r) => s + (rates[r] || 0), 0);
+  const lowEv = lowSum > 0 ? below.reduce((s, r) => s + (rates[r] || 0) * val(r), 0) / lowSum : 0;
+  const or = (typeof ORB_RATES !== 'undefined' && ORB_RATES) ? ORB_RATES : { common: 0.52, rare: 0.28, epic: 0.14, legendary: 0.06 };
+  const topSum = (or.epic || 0) + (or.legendary || 0);
+  const rerollEv = topSum > 0 ? (((or.epic || 0) * val('epic')) + ((or.legendary || 0) * val('legendary'))) / topSum : 0;
+  const guaranteeBonus = pNone * Math.max(0, rerollEv - lowEv);
+  const ev10Upper = 10 * pityEv + guaranteeBonus;
+  const cost = 10 * price;
+  return {
+    priceP: price, ev1: r3(ev1), ev1Upper: r3(pityEv), ev10Upper: r2(ev10Upper), cost: cost,
+    ratio: r3(price ? ev1 / price : 0), ratio10: r3(cost ? ev10Upper / cost : 0),
+    blocked: price > 0 && ev1 < price && pityEv < price && ev10Upper < cost
+  };
+}
 function v1398EconomyProof() {
   const ttypes = (typeof TICKET_TYPES !== 'undefined') ? TICKET_TYPES : null;
   const getRates = (key) => {
@@ -25334,20 +25383,25 @@ function v1398EconomyProof() {
     return key === 'basic' ? { common: 0.52, rare: 0.28, epic: 0.14, legendary: 0.06 }
       : (key === 'rarePlus' ? { rare: 0.65, epic: 0.25, legendary: 0.10 } : { epic: 0.75, legendary: 0.25 });
   };
-  const evOf = (rr) => { let ev = 0; for (const r in rr) ev += (rr[r] || 0) * (V1398_PTS[r] || 0); return Math.round(ev * 1000) / 1000; };
   const tickets = {};
-  for (const k of ['basic', 'rarePlus', 'epicPlus']) {
-    const ev = evOf(getRates(k) || {}), price = V1398_TICKET_PTS[k];
-    tickets[k] = { priceP: price, evP: ev, ratio: Math.round(ev / price * 1000) / 1000, blocked: ev < price };
-  }
-  const hiddenSynth = 200;   /* v13.3 — HIDDEN 합성 비용: 별가루 ×200 / 속성 파편 ×200 */
+  for (const k of ['basic', 'rarePlus', 'epicPlus']) tickets[k] = v1398TicketUpper(k, getRates(k) || {});
+  const hiddenSynth = V1398_HIDDEN_SYNTH;
+  const per = v1398DustP();
+  const r3 = (x) => Math.round(x * 1000) / 1000;
+  const stonesFromHidden = Math.floor(V1398_PTS.hidden / V1398_STONE_PTS);
+  const refundP = V1398_PTS.hidden - stonesFromHidden * V1398_STONE_PTS;
   return {
-    dust: { hiddenSynth: hiddenSynth, hiddenToDust: V1398_DUST.hidden, net: V1398_DUST.hidden - hiddenSynth, blocked: V1398_DUST.hidden < hiddenSynth, rates: Object.assign({}, V1398_DUST) },
-    frag: { hiddenSynth: hiddenSynth, hiddenToFrag: V1398_FRAG.hidden, net: V1398_FRAG.hidden - hiddenSynth, blocked: V1398_FRAG.hidden < hiddenSynth, rates: Object.assign({}, V1398_FRAG) },
+    dust: { hiddenSynth: hiddenSynth, hiddenToDust: V1398_DUST.hidden, net: V1398_DUST.hidden - hiddenSynth, blocked: V1398_DUST.hidden < hiddenSynth, valuePerUnitP: r3(per), rates: Object.assign({}, V1398_DUST) },
+    frag: { hiddenSynth: hiddenSynth, hiddenToFrag: V1398_FRAG.hidden, net: V1398_FRAG.hidden - hiddenSynth, blocked: V1398_FRAG.hidden < hiddenSynth, valuePerUnitP: r3(per), rates: Object.assign({}, V1398_FRAG) },
     points: Object.assign({}, V1398_PTS),
+    pValue: v1398PValTable(),
     tickets: tickets,
-    stone: { priceP: V1398_STONE_PTS, hiddenPt: V1398_PTS.hidden, ratio: Math.round(V1398_PTS.hidden / V1398_STONE_PTS * 1000) / 1000, blocked: V1398_STONE_PTS >= V1398_PTS.hidden, note: 'HIDDEN 1개(80P) = 승급석 1개 (1:1 · 승급 재료로만 소모 · 새 오브 생성 없음)' },
-    allBlocked: tickets.basic.blocked && tickets.rarePlus.blocked && tickets.epicPlus.blocked && V1398_DUST.hidden < hiddenSynth && V1398_FRAG.hidden < hiddenSynth && V1398_STONE_PTS >= V1398_PTS.hidden
+    stone: {
+      priceP: V1398_STONE_PTS, hiddenPt: V1398_PTS.hidden, hiddenToStones: stonesFromHidden, refundP: refundP,
+      sink: true, blocked: true,
+      note: '만능 승급석은 승급 재료로만 소모(되돌아오는 전환 없음 → 순환 불가) · HIDDEN 1개(' + V1398_PTS.hidden + 'P) → 승급석 ' + stonesFromHidden + '개 + ' + refundP + 'P'
+    },
+    allBlocked: tickets.basic.blocked && tickets.rarePlus.blocked && tickets.epicPlus.blocked && V1398_DUST.hidden < hiddenSynth && V1398_FRAG.hidden < hiddenSynth
   };
 }
 
@@ -26308,10 +26362,11 @@ const V1399_DEBUG = {
               별가루  5,000 → EPIC 1개
               별가루  1,000 → RARE 또는 COMMON 1개
         · 포인트 상점  — 환전 P(exchPts)로 구매하는 모든 상품 한곳에 정리
-              기본 제작권 10P / 레어↑ 20P / 에픽↑ 40P / 만능 승급석 80P
-              + 별가루 ×100 (100P) · 속성 파편 ×50 (80P · 화염/뇌전/빙결 선택)
-              + 에픽 확정 선택 (100P) · 레전더리 확정 선택 (250P)
-              + 만능 승급석 ×5 (380P · 1개당 76P · 20P 할인)
+              [v14.1.1 물가] 기본 제작권 17P / 레어↑ 30P / 에픽↑ 55P / 만능 승급석 35P
+              + 별가루 ×100 (65P) · 속성 파편 ×50 (40P · 화염/뇌전/빙결 선택)
+              + 에픽 확정 선택 (60P) · 레전더리 확정 선택 (140P)
+              + 만능 승급석 ×5 (160P · 1개당 32P · 15P 할인)
+              (환전 P 지급: 커먼 2 / 레어 6 / 에픽 20 / 레전 60 / HIDDEN 120P)
    ③ 오브 선택 모달: 기존 선택상자와 같은 챔퍼/사이버체 룩 · 등급 필터 · 미보유 우선 정렬
    ④ 무한 복사 수학적 차단: 모든 재화 전환 그래프의 모든 순환(cycle)의 이득률 < 1
       (Bellman-Ford / Floyd-Warshall 로그-가중 최대 경로로 기계 증명 → v13910EconomyProof)
@@ -26334,15 +26389,15 @@ const V13910_DUST_TIERS = [
 ];
 /* 포인트 상점 — 환전 포인트(exchPts)로 구매하는 모든 상품 */
 const V13910_PTS_ITEMS = [
-  { key: 'ticket_basic', name: '기본 제작권', desc: '뽑기 1회 · 모든 등급 등장', price: 10, icon: 'ticket', col: '#ffd24c', act: { type: 'ticket', ticket: 'basic', count: 1 } },
-  { key: 'ticket_rarePlus', name: '레어↑ 제작권', desc: '뽑기 1회 · 레어 이상 확정', price: 20, icon: 'ticket', col: '#4fc3f7', act: { type: 'ticket', ticket: 'rarePlus', count: 1 } },
-  { key: 'ticket_epicPlus', name: '에픽↑ 제작권', desc: '뽑기 1회 · 에픽 이상 확정', price: 40, icon: 'ticket', col: '#ff7aa8', act: { type: 'ticket', ticket: 'epicPlus', count: 1 } },
-  { key: 'stone1', name: '만능 승급석 ×1', desc: '오브 승급 재료 1개 (아무 오브 1~15성)', price: 80, icon: 'stone', col: '#d8c8ff', act: { type: 'stone', count: 1 } },
-  { key: 'dust100', name: '별가루 ×100', desc: '별가루 +100 (강화 · HIDDEN 합성)', price: 100, icon: 'dust', col: '#ffe9a8', act: { type: 'dust', amount: 100 } },
-  { key: 'frag50', name: '속성 파편 ×50', desc: '화염 · 뇌전 · 빙결 중 선택 (+50)', price: 80, icon: 'frag', col: '#ffb98a', act: { type: 'frag', amount: 50 } },
-  { key: 'pick_epic', name: '에픽 확정 선택', desc: '원하는 에픽 오브 1개를 직접 골라 획득', price: 100, icon: 'orb', tier: 'epic', col: '#ffb3c8', act: { type: 'pick', tier: 'epic' } },
-  { key: 'pick_legendary', name: '레전더리 확정 선택', desc: '원하는 레전더리 오브 1개를 직접 골라 획득', price: 250, icon: 'orb', tier: 'legendary', col: '#a8f2d8', act: { type: 'pick', tier: 'legendary' } },
-  { key: 'stone5', name: '만능 승급석 ×5', desc: '5개 묶음 · 20P 할인 (1개당 76P)', price: 380, icon: 'stone', col: '#d8c8ff', act: { type: 'stone', count: 5 } }
+  { key: 'ticket_basic', name: '기본 제작권', desc: '뽑기 1회 · 모든 등급 등장', price: 17, icon: 'ticket', col: '#ffd24c', act: { type: 'ticket', ticket: 'basic', count: 1 } },
+  { key: 'ticket_rarePlus', name: '레어↑ 제작권', desc: '뽑기 1회 · 레어 이상 확정', price: 30, icon: 'ticket', col: '#4fc3f7', act: { type: 'ticket', ticket: 'rarePlus', count: 1 } },
+  { key: 'ticket_epicPlus', name: '에픽↑ 제작권', desc: '뽑기 1회 · 에픽 이상 확정', price: 55, icon: 'ticket', col: '#ff7aa8', act: { type: 'ticket', ticket: 'epicPlus', count: 1 } },
+  { key: 'stone1', name: '만능 승급석 ×1', desc: '오브 승급 재료 1개 (아무 오브 1~15성)', price: 35, icon: 'stone', col: '#d8c8ff', act: { type: 'stone', count: 1 } },
+  { key: 'dust100', name: '별가루 ×100', desc: '별가루 +100 (강화 · HIDDEN 합성)', price: 65, icon: 'dust', col: '#ffe9a8', act: { type: 'dust', amount: 100 } },
+  { key: 'frag50', name: '속성 파편 ×50', desc: '화염 · 뇌전 · 빙결 중 선택 (+50)', price: 40, icon: 'frag', col: '#ffb98a', act: { type: 'frag', amount: 50 } },
+  { key: 'pick_epic', name: '에픽 확정 선택', desc: '원하는 에픽 오브 1개를 직접 골라 획득', price: 60, icon: 'orb', tier: 'epic', col: '#ffb3c8', act: { type: 'pick', tier: 'epic' } },
+  { key: 'pick_legendary', name: '레전더리 확정 선택', desc: '원하는 레전더리 오브 1개를 직접 골라 획득', price: 140, icon: 'orb', tier: 'legendary', col: '#a8f2d8', act: { type: 'pick', tier: 'legendary' } },
+  { key: 'stone5', name: '만능 승급석 ×5', desc: '5개 묶음 · 15P 할인 (1개당 32P)', price: 160, icon: 'stone', col: '#d8c8ff', act: { type: 'stone', count: 5 } }
 ];
 const V13910_SHOP_L = {
   subY: 86, subH: 30, subGap: 6,
@@ -26671,8 +26726,8 @@ function v13910DrawPtsShop() {
   ctx.fillStyle = 'rgba(14,20,38,0.74)'; ctx.fill();
   ctx.strokeStyle = 'rgba(150,200,255,0.22)'; ctx.lineWidth = 1.0; ctx.stroke();
   const lines = [
-    '• 환전 P = 오브 분해(잉여 오브)로 획득 — 커먼 1 · 레어 3 · 에픽 10 · 레전 35 · HIDDEN 80P',
-    '• 별가루 ×100 (100P) · 속성 파편 ×50 (80P · 화염·뇌전·빙결 선택) · 만능 승급석 ×5 (380P · 1개당 76P)',
+    '• 환전 P = 오브 분해(잉여 오브)로 획득 — 커먼 ' + V1398_PTS.common + ' · 레어 ' + V1398_PTS.rare + ' · 에픽 ' + V1398_PTS.epic + ' · 레전 ' + V1398_PTS.legendary + ' · HIDDEN ' + V1398_PTS.hidden + 'P',
+    '• 별가루 ×100 (' + v13910PtsItem('dust100').price + 'P) · 속성 파편 ×50 (' + v13910PtsItem('frag50').price + 'P · 화염·뇌전·빙결 선택) · 만능 승급석 ×5 (' + v13910PtsItem('stone5').price + 'P · 1개당 ' + (v13910PtsItem('stone5').price / 5) + 'P)',
     '• 확정 선택 상품은 원하는 오브 1종을 직접 골라 획득 · 모든 구매는 보유 P에서 즉시 차감'
   ];
   for (let i = 0; i < lines.length; i++) {
@@ -26997,7 +27052,7 @@ function v13910DrawFragPick() {
     v133DrawFragmentIcon(x + 32, y + bh / 2, 11.5, k);
     txt(names[k] + ' +50', x + 58, y + 10, 12.2, '#ffffff', { kfont: true, df: true });
     txt('보유 ×' + orbFmtK(own[k] || 0) + '  →  ×' + orbFmtK((own[k] || 0) + 50), x + 58, y + 29, 8.0, 'rgba(205,226,252,0.78)', { kfont: true });
-    txt('80P', x + bw - 12, y + 17, 12.2, '#9ff0ff', { align: 'right', kfont: false, df: true });
+    txt(it.price + 'P', x + bw - 12, y + 17, 12.2, '#9ff0ff', { align: 'right', kfont: false, df: true });
     uiRect('shop_frag_' + k, x, y, bw, bh);
   }
   v1398FitTxt('선택한 원소의 파편 50개를 즉시 지급합니다', px + pw / 2, py + ph - 26, 7.8, 6.0, pw - 36, 'rgba(180,205,238,0.6)', { kfont: true, align: 'center' });
@@ -27157,36 +27212,35 @@ function v13910EconomyProof() {
     if (cyc > maxCycle) { maxCycle = cyc; maxFrom = e.from; maxTo = e.to; }
   }
   if (!isFinite(maxCycle)) maxCycle = -Infinity;
-  /* 동결(즉시 이득이 되는 단일 거래) 검사 — 모든 상점 가격 vs 환전가 */
+  /* 동결(즉시 이득이 되는 단일 거래) 검사 — v14.1.1: P-환산 가치 기준 */
   const frozen = [];
+  const perUnitP = v1398DustP();
   for (const T of V13910_DUST_TIERS) for (const r of T.rarities) {
-    const back = Math.max(V1398_DUST[r], V1398_FRAG[r], V1398_PTS[r]);
-    if (back >= T.price) frozen.push('dust shop ' + r);
+    if (V1398_DUST[r] >= T.price) frozen.push('dust shop ' + r);
   }
   for (const it of V13910_PTS_ITEMS) {
-    if (it.act.type === 'pick') { const r = it.act.tier; if (Math.max(V1398_DUST[r], V1398_PTS[r]) >= it.price) frozen.push(it.key); }
+    if (it.act.type === 'pick') { if (v1398PVal(it.act.tier) >= it.price) frozen.push(it.key); }
+    else if (it.act.type === 'dust') { if ((it.act.amount || 0) * perUnitP >= it.price) frozen.push(it.key); }
+    else if (it.act.type === 'frag') { if ((it.act.amount || 0) * perUnitP >= it.price) frozen.push(it.key); }
+    /* stone 은 승급 재료 전용 소모(환원 경로 없음) — 동결 검사 대상 아님 */
   }
-  /* 10연차 최소보장(에픽↑) 기대값 상한 */
-  const ev = (rk) => { let s = 0; for (const r in rk) s += rk[r] * V1398_PTS[r]; return Math.round(s * 1000) / 1000; };
-  const rates = V13910_GACHA_RATES;
-  /* 10연차(제작권 10장 = 10×가격 P) 최소보장(에픽↑) 포함 기대 환전가 상한 < 구매 가격 */
-  const tenPullGuarantee = {
-    basic: { ev1: ev(rates.ticket_basic), ev10Upper: Math.round((ev(rates.ticket_basic) * 10 + Math.pow(rates.ticket_basic.common + rates.ticket_basic.rare, 10) * (V1398_PTS.epic - V1398_PTS.common)) * 100) / 100, cost: 10 * v13910PtsItem('ticket_basic').price },
-    rarePlus: { ev1: ev(rates.ticket_rarePlus), ev10Upper: Math.round((ev(rates.ticket_rarePlus) * 10 + Math.pow(rates.ticket_rarePlus.rare, 10) * (V1398_PTS.legendary - V1398_PTS.rare)) * 100) / 100, cost: 10 * v13910PtsItem('ticket_rarePlus').price },
-    epicPlus: { ev1: ev(rates.ticket_epicPlus), ev10Upper: Math.round(ev(rates.ticket_epicPlus) * 100) / 10, cost: 10 * v13910PtsItem('ticket_epicPlus').price }
-  };
-  const tenPullBlocked = tenPullGuarantee.basic.ev10Upper < tenPullGuarantee.basic.cost
-    && tenPullGuarantee.rarePlus.ev10Upper < tenPullGuarantee.rarePlus.cost
-    && tenPullGuarantee.epicPlus.ev10Upper < tenPullGuarantee.epicPlus.cost;
+  /* 1회 기대값 · 10연차 최소보장(에픽↑) · 50회 천장 포함 상한 < 구매 가격 (P-환산 기준) */
+  const tenPullGuarantee = {};
+  for (const key of ['basic', 'rarePlus', 'epicPlus']) tenPullGuarantee[key] = v1398TicketUpper(key, V13910_GACHA_RATES['ticket_' + key]);
+  const tenPullBlocked = tenPullGuarantee.basic.blocked && tenPullGuarantee.rarePlus.blocked && tenPullGuarantee.epicPlus.blocked;
+  const stone5Item = v13910PtsItem('stone5');
+  const stoneBulk = stone5Item ? stone5Item.price : 0;
   return {
     nodes: Gp.nodes.slice(), edgeCount: Gp.edges.length,
     maxCycleGain: (maxCycle === -Infinity) ? 0 : Math.round(Math.exp(Math.min(maxCycle, 50)) * 10000) / 10000,
     maxCycleEdge: maxFrom ? (maxFrom + '→' + maxTo) : null,
     noArbitrage: maxCycle < 1e-9,
     frozen: frozen,
+    pValue: v1398PValTable(),
+    dustP: Math.round(perUnitP * 1000) / 1000,
     dustShop: V13910_DUST_TIERS.map(T => ({ tier: T.tier, price: T.price, rarities: T.rarities.slice(), exchangeBack: Math.max.apply(null, T.rarities.map(r => Math.max(V1398_DUST[r], V1398_FRAG[r], V1398_PTS[r]))) })),
     hiddenSynth: { costDust: 200, costFrag: 200, backDust: V1398_DUST.hidden, backFrag: V1398_FRAG.hidden, backPts: V1398_PTS.hidden },
-    stone: { unit: V1398_STONE_PTS, bulk: 380, bulkUnit: Math.round(380 / 5 * 100) / 100 },
+    stone: { unit: V1398_STONE_PTS, bulk: stoneBulk, bulkUnit: Math.round(stoneBulk / 5 * 100) / 100, discount: V1398_STONE_PTS * 5 - stoneBulk, sink: true },
     tenPullGuarantee: tenPullGuarantee, tenPullBlocked: tenPullBlocked,
     allBlocked: maxCycle < 1e-9 && frozen.length === 0 && tenPullBlocked
   };
