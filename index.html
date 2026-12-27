@@ -46,7 +46,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v13.9.0 · 2026-12-27';
+const BUILD_TAG = 'v13.9.1 · 2026-12-27';
 
 /* ------------------------------------------------------------------
    v13.7 — 난이도 3단: normal(일반) / hardcore(하드코어) / master(마스터)
@@ -43676,7 +43676,7 @@ function pVvWings(turn) {
     const t0 = 0.25 + i * iv;
     P.events.push({ t: t0, fn: () => {
       const w = W[wi];
-      P.wings.push({ i: wi, t: 0 });
+      P.wings.push({ i: wi, t: 0, x: w.x, y: w.y, ang: w.ang });
       v139AddFan(K, { x: w.x, y: w.y, ang: w.ang, spread: spread, n: nDarts, spd: spd, r: 7, style: 'feather', dmg: dmg, warnT: wr, life: 4.4 });
     } });
     last = Math.max(last, t0 + wr + 0.45);
@@ -43686,7 +43686,7 @@ function pVvWings(turn) {
     P.events.push({ t: t1, fn: () => {
       for (const wi of [0, 5]) {
         const w = W[wi];
-        P.wings.push({ i: wi, t: 0 });
+        P.wings.push({ i: wi, t: 0, x: w.x, y: w.y, ang: w.ang });
         v139AddFan(K, { x: w.x, y: w.y, ang: w.ang, spread: spread + 0.03, n: 5, spd: spd, r: 7, style: 'feather', dmg: dmg, warnT: wr, life: 4.4 });
       }
     } });
@@ -43697,6 +43697,8 @@ function pVvWings(turn) {
     for (const w of P.wings) w.t += dt;
     if (P.wings.length) P.wings = P.wings.filter(w => w.t < 0.55);
   };
+  // v13.9.1 — 순수 시각 VFX: 날개 근원에서 튀는 번개 깃털 버스트 (P.wings 는 원래 미사용 데이터)
+  P.draw = () => { if (typeof v1391WingsBurst === 'function') v1391WingsBurst(P); };
   return v139SortEv(P);
 }
 
@@ -43710,7 +43712,7 @@ function pVvCross(turn) {
   const o = { spd: spd, warnT: wr, dmg: dmg, rad: 7, len: 26 };
   const x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h, cx = v139Cx(box), cy = v139Cy(box);
   const cast = (t0, kind) => P.events.push({ t: t0, fn: () => {
-    P.crossAt.push({ t: t0, kind: kind });
+    P.crossAt.push({ t: t0, kind: kind, wr: wr });
     if (kind === 'X') {
       v139LineSpear(K, box, x0, y0, x1, y1, Object.assign({ both: true }, o));
       v139LineSpear(K, box, x1, y0, x0, y1, Object.assign({ both: true }, o));
@@ -43735,6 +43737,8 @@ function pVvCross(turn) {
     dur = 7.54 + wr + 1.45 + 0.6;
   }
   P.dur = dur;
+  // v13.9.1 — 순수 시각 VFX: 시전 순간 번개 예열 + 발사 순간 수직 번개 기둥 (P.crossAt 는 원래 미사용 데이터)
+  P.draw = () => { if (typeof v1391CrossCharge === 'function') v1391CrossCharge(P, box, K); };
   return v139SortEv(P);
 }
 
@@ -43780,7 +43784,7 @@ function pVvChain(turn) {
     const u = flip ? (v) => x1 - box.w * v : (v) => x0 + box.w * v;
     P.events.push({ t: t0, fn: () => {
       const pts = [[u(0), yA], [u(0.58), yA], [u(0.58), yB], [u(0.24), yB], [u(0.24), yC], [u(1), yC]];
-      P.bolts.push({ t: 0, pts: pts });
+      P.bolts.push({ t: 0, pts: pts, fireT: wr });
       for (let i = 0; i < pts.length - 1; i++) v139AddBeam(K, { ax: pts[i][0], ay: pts[i][1], bx: pts[i + 1][0], by: pts[i + 1][1], w: BW, warnT: wr + i * 0.045, fireT: 0.32, dmg: dmg, quiet: i > 0 });
     } });
     return t0 + wr + 0.75;
@@ -43795,14 +43799,16 @@ function pVvChain(turn) {
         const yA = y0 + box.h * (flip ? 0.84 : 0.16), yB = y0 + box.h * 0.50, yC = y0 + box.h * (flip ? 0.16 : 0.84);
         const u = flip ? (v) => x1 - box.w * v : (v) => x0 + box.w * v;
         const pts = [[u(0), yA], [u(0.66), yA], [u(0.66), yB], [u(0.34), yB], [u(0.34), yC], [u(1), yC]];
-        P.bolts.push({ t: 0, pts: pts });
+        P.bolts.push({ t: 0, pts: pts, fireT: wr });
         for (let i = 0; i < pts.length - 1; i++) v139AddBeam(K, { ax: pts[i][0], ay: pts[i][1], bx: pts[i + 1][0], by: pts[i + 1][1], w: BW, warnT: wr, fireT: 0.32, dmg: dmg, quiet: i > 0 });
       }
     } });
     last = Math.max(last, tE + wr + 0.6);
   }
   P.dur = last + 0.8;
-  P.update = (dt) => { if (P.bolts.length) P.bolts = P.bolts.filter(b => b.t < 0.36); };
+  P.update = (dt) => { for (const bb of P.bolts) bb.t += dt; if (P.bolts.length) P.bolts = P.bolts.filter(b => b.t < 0.36); };
+  // v13.9.1 — 순수 시각 VFX: 지그재그 사슬 위 분지 번개 + 낙뢰 기둥 (P.bolts 는 원래 미사용 데이터 — t 누적만 보완)
+  P.draw = () => { if (typeof v1391ChainBolts === 'function') v1391ChainBolts(P, box, K); };
   return v139SortEv(P);
 }
 
@@ -43816,7 +43822,7 @@ function pVvValhalla(turn) {
   const o = { spd: spd, warnT: wr, dmg: dmg, rad: 7, len: 28 };
   const x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h, cx = v139Cx(box), cy = v139Cy(box);
   const castX = (t0, narrow) => P.events.push({ t: t0, fn: () => {
-    P.crossAt.push({ t: t0, kind: narrow ? 'N' : 'X' });
+    P.crossAt.push({ t: t0, kind: narrow ? 'N' : 'X', wr: wr });
     if (narrow) {
       v139LineSpear(K, box, box.x + box.w * 0.30, y0, box.x + box.w * 0.70, y1, Object.assign({ both: true }, o));
       v139LineSpear(K, box, box.x + box.w * 0.70, y0, box.x + box.w * 0.30, y1, Object.assign({ both: true }, o));
@@ -43827,14 +43833,14 @@ function pVvValhalla(turn) {
     if (G.sound) AU.sfx(K.sfx.beam);
   } });
   const castPlus = (t0) => P.events.push({ t: t0, fn: () => {
-    P.crossAt.push({ t: t0, kind: '+' });
+    P.crossAt.push({ t: t0, kind: '+', wr: wr });
     v139LineSpear(K, box, x0, cy, x1, cy, Object.assign({ both: true }, o));
     v139LineSpear(K, box, cx, y0, cx, y1, Object.assign({ both: true }, o));
     if (G.sound) AU.sfx(K.sfx.beam);
   } });
   // 낙뢰 기둥 — 4방위 격자 교차 (행 2 + 열 2)
   const castGrid = (t0) => P.events.push({ t: t0, fn: () => {
-    P.crossAt.push({ t: t0, kind: 'G' });
+    P.crossAt.push({ t: t0, kind: 'G', wr: wr });
     v139HSpear(K, box, 0.30, false, o);
     v139HSpear(K, box, 0.70, true, o);
     v139VSpear(K, box, 0.30, false, o);
@@ -43852,6 +43858,8 @@ function pVvValhalla(turn) {
   castX(9.30, false); last = Math.max(last, 9.30 + wr + 1.25);
   castPlus(10.85); last = Math.max(last, 10.85 + wr + 1.35);
   P.dur = last + 0.75;
+  // v13.9.1 — 순수 시각 VFX: 〈발할라 낙뢰〉 시전 번개 예열 + 발사 순간 수직 번개 기둥
+  P.draw = () => { if (typeof v1391CrossCharge === 'function') v1391CrossCharge(P, box, K); };
   return v139SortEv(P);
 }
 
@@ -80373,6 +80381,7 @@ function drawV139AuraValkyrie(t, aw, pul, atk) {
   ctx.strokeStyle = 'rgba(255,236,170,' + (0.42 * f2 * (aw ? 1.2 : 0.9)).toFixed(3) + ')'; ctx.lineWidth = 2.4;
   v139BoltLine(150, -330, 44, -90, 2 + Math.floor(t * 3.4), 12, 6); ctx.stroke();
   ctx.restore();
+  v1391AuraValkyrieElec(t, aw, pul);   // v13.9.1 — 보스 주변 분지형 고전압 번개 줄기
 }
 function drawV139AuraTesla(t, aw, pul, atk) {
   // 부유하는 코일 링 + 청동 보라 블룸 + 아크 섬광
@@ -80402,6 +80411,7 @@ function drawV139AuraTesla(t, aw, pul, atk) {
   ctx.strokeStyle = 'rgba(150,230,255,' + (0.5 * (1 - f * 0.5) * (aw ? 1.2 : 0.9)).toFixed(3) + ')'; ctx.lineWidth = 2.2;
   v139BoltLine(150, -180, 36, -206, 7 + Math.floor(t * 4), 10, 5); ctx.stroke();
   ctx.restore();
+  v1391AuraTeslaElec(t, aw, pul);   // v13.9.1 — 등 뒤 코일탑 사이 굵은 보라-백색 방전 아크
 }
 function drawV139AuraGlacia(t, aw, pul, atk) {
   // 오로라 띠 + 거대 6각 눈결정 + 오로라 글로우
@@ -80483,6 +80493,7 @@ function drawV139BodyFx(id, t, ih, iw, aw) {
     ctx.strokeStyle = 'rgba(150,238,255,' + (0.4 + 0.3 * Math.sin(t * 14)).toFixed(3) + ')'; ctx.lineWidth = 1.8;
     v139BoltLine(-86, -ih * 0.62, -64, -ih * 0.44, 11 + Math.floor(t * 12), 6, 4); ctx.stroke();
     v139BoltLine(86, -ih * 0.62, 64, -ih * 0.44, 17 + Math.floor(t * 12), 6, 4); ctx.stroke();
+    v1391BodyElecVolt(t, aw, ih);   // v13.9.1 — 날개·창끝 주변 분지 번개
   } else if (id === 'tesla_archon') {
     for (let i = 0; i < 8; i++) {
       const ph = (t * (0.6 + (i % 3) * 0.15) + i * 0.31) % 1;
@@ -80494,6 +80505,7 @@ function drawV139BodyFx(id, t, ih, iw, aw) {
     v139BoltLine(58, -ih * 0.78, 90, -ih * 0.6, 27 + Math.floor(t * 12), 6, 4); ctx.stroke();
     ctx.strokeStyle = 'rgba(140,230,255,' + (0.3 + 0.3 * Math.abs(Math.sin(t * 11 + 1))).toFixed(3) + ')'; ctx.lineWidth = 1.6;
     v139BoltLine(-30, -ih * 0.46, 34, -ih * 0.4, 33 + Math.floor(t * 12), 7, 4); ctx.stroke();
+    v1391BodyElecTesla(t, aw, ih);   // v13.9.1 — 어깨 코일탑·코어 주변 굵은 방전 아크
   } else if (id === 'glacia_queen') {
     for (let i = 0; i < 9; i++) {
       const ph = (t * (0.28 + (i % 3) * 0.08) + i * 0.19) % 1;
@@ -80840,6 +80852,7 @@ function bg91Fx_volt_valkyrie(ctx, W, H, tt) {
     const px = (i * 59 + 12) % W, py = H - ((tt * (26 + (i % 3) * 14) + i * 53) % (H - 200));
     v139Star4(px, py, 3.6, 1, tt * 2 + i, 'rgba(210,248,255,' + (0.4 + 0.4 * Math.abs(Math.sin(tt * 2 + i))) + ')');
   }
+  v1391BgVoltStorm(tt, W, H);   // v13.9.1 — 배경 보스 주변 갈라지는 고전압 번개 줄기 강화
   ctx.restore();
 }
 
@@ -80937,6 +80950,7 @@ function bg91Fx_tesla_archon(ctx, W, H, tt) {
     ctx.fillStyle = i % 2 ? 'rgba(200,170,255,' + (0.35 + 0.4 * Math.abs(Math.sin(tt * 2.4 + i))) + ')' : 'rgba(130,228,255,' + (0.3 + 0.35 * Math.abs(Math.sin(tt * 2 + i))) + ')';
     ctx.fillRect(px, py, 2.2, 2.2);
   }
+  v1391BgTeslaStorm(tt, W, H);   // v13.9.1 — 어깨 코일탑 사이 굵은 보라-백색 방전 아크 강화
   ctx.restore();
 }
 
@@ -81191,6 +81205,7 @@ function drawV139Bullet(b) {
   const c0 = K.c0, c1 = K.c1, c2 = K.c2, t = G.t, pul = 0.5 + 0.5 * Math.sin(t * 9 + (b.seed || 0));
   ctx.save();
   if (b.type === 'v139beam') {
+    if (b.kit && (b.kit.id === 'volt_valkyrie' || b.kit.id === 'tesla_archon')) { ctx.restore(); v1391BeamElec(b); return true; }   // v13.9.1 — 전기 아크 빔
     const fire = b.state === 'fire';
     const grow = fire ? easeOut(clamp(b.t / 0.09, 0, 1)) : 1;
     const w = b.w * (fire ? (0.4 + 0.6 * grow) : 1);
@@ -81230,6 +81245,7 @@ function drawV139Bullet(b) {
   }
   if (b.type === 'v139sweep') {
     const fire = b.state === 'fire';
+    if (fire && b.kit && b.kit.id === 'tesla_archon') { ctx.restore(); v1391SweepTeslaFire(b); return true; }   // v13.9.1 — 고압 회전 아크 빔
     const a0 = b.ang0, a1 = b.ang0 + b.dang;
     ctx.save();
     if (!fire) {
@@ -81250,6 +81266,7 @@ function drawV139Bullet(b) {
       ctx.strokeStyle = v139Rgba(c2, 0.5 + 0.45 * k); ctx.lineWidth = 3 + 2 * k;
       ctx.beginPath(); ctx.moveTo(b.qx, b.qy); ctx.lineTo(b.qx + Math.cos(a0) * b.len, b.qy + Math.sin(a0) * b.len); ctx.stroke();
       ctx.restore();
+      if (b.kit && b.kit.id === 'tesla_archon') v1391SweepWarnTesla(b);   // v13.9.1 — 회전 빔 사전 방전
     } else {
       const a = b.curAng(), grow = easeOut(clamp(b.t / 0.1, 0, 1));
       const w = b.w * (0.45 + 0.55 * grow);
@@ -81285,18 +81302,28 @@ function drawV139Bullet(b) {
       ctx.strokeStyle = v139Rgba(c2, 0.55 + 0.4 * pul); ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(b.x, b.y, 16 * (1 - k) + 7, 0, TAU); ctx.stroke();
       ctx.restore();
-      // 대기 중인 창 고스트 (점점 선명)
-      ctx.save(); ctx.globalAlpha = 0.3 + 0.55 * k;
-      v139SpearShape(b, K.c0, K.c1, K.c2);
-      ctx.restore();
+      // 대기 중인 창 고스트 (점점 선명) — v13.9.1 볼트 발키리는 전류 래핑 뇌창 고스트
+      if (K.id === 'volt_valkyrie') v1391SpearElec(b, 0.34 + 0.62 * k);
+      else { ctx.save(); ctx.globalAlpha = 0.3 + 0.55 * k; v139SpearShape(b, K.c0, K.c1, K.c2); ctx.restore(); }
     } else {
       const grow = b.t < 0.07 ? easeOut(clamp(b.t / 0.07, 0, 1)) : 1;
       ctx.save(); ctx.globalAlpha = 0.5 + 0.5 * grow; ctx.globalCompositeOperation = 'lighter';
       v139Glow(b.x, b.y, b.rad * 3.2, K.rgb, 0.55);
       ctx.restore();
-      ctx.save(); ctx.globalAlpha = 0.35 + 0.65 * grow;
-      v139SpearShape(b, K.c0, K.c1, K.c2);
-      ctx.restore();
+      if (K.id === 'volt_valkyrie') {
+        // v13.9.1 — 발사 순간 찌릿한 발사 섬광 + 전기 래핑 뇌창
+        if (b.t < 0.18) {
+          const fade = 1 - b.t / 0.18;
+          const bx0 = b.x - ux * (b.len + 58), by0 = b.y - uy * (b.len + 58);
+          const p = v1391ArcPts(bx0, by0, b.x - ux * b.len * 0.4, b.y - uy * b.len * 0.4, Math.floor(t * 30) + (b.seed || 0) * 3, 5.5, 5);
+          v1391Stroke3(p, 2.6, V1391_PAL.volt.outerGold, '#6fe6ff', '#ffffff', 0.9 * fade);
+        }
+        v1391SpearElec(b, 0.35 + 0.65 * grow);
+      } else {
+        ctx.save(); ctx.globalAlpha = 0.35 + 0.65 * grow;
+        v139SpearShape(b, K.c0, K.c1, K.c2);
+        ctx.restore();
+      }
     }
     ctx.restore(); return true;
   }
@@ -81305,6 +81332,7 @@ function drawV139Bullet(b) {
     v139Glow(b.x, b.y, b.r * 2.6, K.rgb, 0.5 + 0.15 * pul);
     ctx.restore();
     v139DartShape(b, K.c0, K.c1, K.c2);
+    if (K.id === 'volt_valkyrie' && b.style === 'feather') v1391FeatherElec(b);   // v13.9.1 — 깃털 번개 방전 꼬리
     ctx.restore(); return true;
   }
   if (b.type === 'v139fan') {
@@ -81327,11 +81355,13 @@ function drawV139Bullet(b) {
       ctx.strokeStyle = v139Rgba(c2, 0.55 + 0.4 * pul); ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(b.x, b.y, 13 * (1 - k) + 6, 0, TAU); ctx.stroke();
       ctx.restore();
+      if (K.id === 'volt_valkyrie') v1391FanElec(b, false, k);   // v13.9.1 — 부채 예고를 타고 흐르는 전류
     } else {
       const f = 1 - clamp(b.t / 0.26, 0, 1);
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       v139Glow(b.x, b.y, 30 + 24 * (1 - f), K.rgb2, 0.7 * f);
       ctx.restore();
+      if (K.id === 'volt_valkyrie') v1391FanElec(b, true, 0);   // v13.9.1 — 깃털 부채 발사 섬광
     }
     ctx.restore(); return true;
   }
@@ -81370,25 +81400,30 @@ function drawV139Bullet(b) {
         }
       }
       ctx.restore();
+      if (K.id === 'volt_valkyrie' || K.id === 'tesla_archon') v1391RingFormElec(b, K);   // v13.9.1 — 링 예고 사전 방전
     } else {
       const f = b.age < 0.08 ? b.age / 0.08 : 1;
+      const elecRing = (K.id === 'volt_valkyrie' || K.id === 'tesla_archon');
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       const rr = b.r, th = b.thick;
       for (let i = 0; i < b.gapN; i++) {
         const g0 = b.gapRot + (i / b.gapN) * TAU;
         const a0 = g0 + b.gapHalf, a1 = g0 + (TAU / b.gapN) - b.gapHalf;
         if (a1 <= a0) continue;
-        ctx.strokeStyle = v139Rgba(c0, 0.55 * f); ctx.lineWidth = th * 1.5; ctx.lineCap = 'butt';
+        ctx.strokeStyle = v139Rgba(c0, (elecRing ? 0.2 : 0.55) * f); ctx.lineWidth = th * 1.35; ctx.lineCap = 'butt';
         ctx.beginPath(); ctx.arc(b.cx, b.cy, rr, a0, a1); ctx.stroke();
-        ctx.strokeStyle = v139Rgba(c1, 0.95 * f); ctx.lineWidth = th * 0.72;
+        ctx.strokeStyle = v139Rgba(c1, (elecRing ? 0.42 : 0.95) * f); ctx.lineWidth = th * (elecRing ? 0.42 : 0.72);
         ctx.beginPath(); ctx.arc(b.cx, b.cy, rr, a0, a1); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,' + (0.95 * f) + ')'; ctx.lineWidth = Math.max(2, th * 0.24);
-        ctx.beginPath(); ctx.arc(b.cx, b.cy, rr, a0, a1); ctx.stroke();
+        if (!elecRing) {   // v13.9.1 — 전기 보스는 매끈한 백색 호 대신 지그재그 분지 아크(오버레이)가 코어를 맡는다
+          ctx.strokeStyle = 'rgba(255,255,255,' + (0.95 * f) + ')'; ctx.lineWidth = Math.max(2, th * 0.24);
+          ctx.beginPath(); ctx.arc(b.cx, b.cy, rr, a0, a1); ctx.stroke();
+        }
         // 틈 끝 발광
         v139Glow(b.cx + Math.cos(a0) * rr, b.cy + Math.sin(a0) * rr, th * 0.8, K.rgb2, 0.6 * f);
         v139Glow(b.cx + Math.cos(a1) * rr, b.cy + Math.sin(a1) * rr, th * 0.8, K.rgb2, 0.6 * f);
       }
       ctx.restore();
+      if (K.id === 'volt_valkyrie' || K.id === 'tesla_archon') v1391RingElecOverlay(b, K);   // v13.9.1 — 링 위 분지 아크 + 낙뢰 기둥
     }
     ctx.restore();
     ctx.restore(); return true;
@@ -81405,6 +81440,7 @@ function drawV139Bullet(b) {
       v139BoltLine(tx, ty, b.x, b.y, 3 + Math.floor(t * 22) + (b.seed || 0), 7, 5); ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2;
       v139BoltLine(tx, ty, b.x, b.y, 3 + Math.floor(t * 22) + (b.seed || 0), 7, 5); ctx.stroke();
+      if (K.id === 'tesla_archon') v1391OrbTrailElec(b, tx, ty);   // v13.9.1 — 3겹 고압 사슬 꼬리
       ctx.restore();
     }
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -81417,6 +81453,7 @@ function drawV139Bullet(b) {
     ctx.fillStyle = K.c1; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, TAU); ctx.fill();
     ctx.strokeStyle = K.c2; ctx.lineWidth = 1.6; ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.beginPath(); ctx.arc(b.x - r * 0.26, b.y - r * 0.28, r * 0.42, 0, TAU); ctx.fill();
+    if (K.id === 'tesla_archon') v1391OrbElec(b);   // v13.9.1 — 구체 표면 전류 고리 + 코로나 방전
     ctx.restore();
     ctx.restore(); return true;
   }
@@ -81462,6 +81499,10 @@ function drawV139Bullet(b) {
       }
       ctx.restore();
     }
+    if (K.id === 'tesla_archon') {
+      const feA = b.state === 'warn' ? (0.4 + 0.45 * clamp(b.t / b.warnT, 0, 1)) : (0.55 + 0.45 * (1 - clamp(b.t / b.fireT, 0, 1)));
+      v1391LaneElec(b, laneRect, feA);   // v13.9.1 — 레인 경계 전기 울타리 아크
+    }
     ctx.restore();
     ctx.restore(); return true;
   }
@@ -81492,10 +81533,13 @@ function drawV139Bullet(b) {
         ctx.strokeRect(r.x + r.w * k * 0.5, r.y + r.h * k * 0.5, r.w * (1 - k), r.h * (1 - k));
       }
       ctx.restore();
+      if (b.style === 'bolt') v1391DropBoltWarn(b);   // v13.9.1 — 특이점 낙뢰 예고 방전
     } else {
       const f = 1 - clamp(b.t / b.fireT, 0, 1);
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      if (b.shape === 'circle') {
+      if (b.style === 'bolt') {
+        v1391DropBoltBlast(b, f);   // v13.9.1 — 하늘에서 꽂히는 낙뢰 기둥 + 전기 파동 고리
+      } else if (b.shape === 'circle') {
         v139Glow(cx, cy, b.r * 1.8, K.rgb2, 0.75 * f);
         ctx.fillStyle = v139Rgba(c1, 0.6 * f); ctx.beginPath(); ctx.arc(cx, cy, b.r * (0.8 + 0.25 * (1 - f)), 0, TAU); ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,' + (0.7 * f) + ')'; ctx.beginPath(); ctx.arc(cx, cy, b.r * 0.45 * f, 0, TAU); ctx.fill();
@@ -81594,6 +81638,7 @@ function drawV139Coils(box, P) {
     ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(-1.6, -1.6, 2.2, 0, TAU); ctx.fill();
     ctx.restore();
   }
+  v1391CoilsElec(box, P);   // v13.9.1 — 코로나 방출 + 인접 코일·코어 간 고압 아크
 }
 function drawV139TwinCoils(box, P) {
   const t = G.t, fl = P.twinFlare || 0;
@@ -81612,6 +81657,7 @@ function drawV139TwinCoils(box, P) {
     ctx.strokeStyle = 'rgba(102,224,255,0.9)'; ctx.lineWidth = 1.4; ctx.stroke();
     ctx.restore();
   }
+  v1391TwinCoilsElec(box, P);   // v13.9.1 — 쌍코일 코로나 + 코일 간 고압 아크
 }
 
 /* =====================================================================
@@ -81638,6 +81684,7 @@ function drawV139BoxFx() {
     else v139Snow6(cx2, cy2, 6.5, t * 0.9, v139Rgba(K.c2, 0.7 + inten), 1.5);
   };
   corner(b.x + 6, b.y + 6); corner(b.x + b.w - 6, b.y + 6); corner(b.x + 6, b.y + b.h - 6); corner(b.x + b.w - 6, b.y + b.h - 6);
+  if (id === 'volt_valkyrie' || id === 'tesla_archon') v1391BoxSparks(b, id, t, aw);   // v13.9.1 — 박스 테두리 정전기 스파크
   ctx.restore();
 }
 function drawV139Banner(A) {
@@ -81704,6 +81751,14 @@ function drawV139ScreenFx() {
     // 사선 번개 섬광
     const f = Math.max(0, Math.sin(t * 2.3) - 0.72) / 0.28;
     if (f > 0.02) { ctx.strokeStyle = 'rgba(180,244,255,' + (0.7 * f).toFixed(3) + ')'; ctx.lineWidth = 2.6; ctx.lineJoin = 'miter'; v139BoltLine(W - 20, 30, W * 0.62, 320, 5 + Math.floor(t * 7), 16, 7); ctx.stroke(); }
+    // v13.9.1 — 좌상단에서 갈라지는 고전압 번개 줄기 + 분지
+    const f2 = Math.max(0, Math.sin(t * 3.7 + 1.2) - 0.5) / 0.5;
+    if (f2 > 0.02) {
+      const fl2 = Math.floor(t * 30) + 3;
+      const p = v1391ArcPts(W * 0.05, 26, W * 0.4, 250, fl2 * 1.3, 14, 8);
+      v1391Stroke3(p, 3.2 * f2 + 0.6, V1391_PAL.volt.outerGold, '#6fe6ff', '#ffffff', 0.85 * f2);
+      v1391Stroke3(v1391ForkFrom(p, 8, 34, fl2 + 4.1, 7, 4), 1.8, V1391_PAL.volt.outerGold, '#ffd166', '#ffffff', 0.75 * f2);
+    }
     // 떠도는 뇌광 입자
     for (let i = 0; i < 12; i++) {
       const px = (i * 57.3 + t * (8 + (i % 3) * 5)) % W, py = H - ((t * (20 + (i % 4) * 9) + i * 59) % (H - 180));
@@ -81720,6 +81775,14 @@ function drawV139ScreenFx() {
       const px = (i * 61.7 + t * (10 + (i % 3) * 6)) % W, py = H - ((t * (22 + (i % 4) * 8) + i * 67) % (H - 180));
       ctx.fillStyle = i % 2 ? 'rgba(206,180,255,' + (0.22 + 0.3 * Math.abs(Math.sin(t * 2 + i))).toFixed(2) + ')' : 'rgba(130,228,255,' + (0.22 + 0.3 * Math.abs(Math.sin(t * 1.8 + i))).toFixed(2) + ')';
       ctx.fillRect(px, py, 2.4, 2.4);
+    }
+    // v13.9.1 — 상단을 가로지르는 보라-백색 방전 아크
+    const f2 = Math.max(0, Math.sin(t * 3.3 + 0.9) - 0.45) / 0.55;
+    if (f2 > 0.02) {
+      const fl2 = Math.floor(t * 30) + 5;
+      const p = v1391ArcPts(W * 0.06, 44, W * 0.94, 84, fl2 * 1.2, 14, 9);
+      v1391Stroke3(p, 3.0 * f2 + 0.6, V1391_PAL.tesla.outer, '#66e0ff', '#ffffff', 0.85 * f2);
+      v1391Stroke3(v1391ForkFrom(p, 8, 32, fl2 + 2.7, 7, 4), 1.7, V1391_PAL.tesla.outer, '#b07cff', '#f2ecff', 0.75 * f2);
     }
   } else if (id === 'glacia_queen') {
     let g = ctx.createLinearGradient(0, 0, 0, 190);
@@ -81763,7 +81826,14 @@ function drawV139ScreenFx() {
     }
     if (id === 'volt_valkyrie' || id === 'tesla_archon') {
       const f = Math.max(0, Math.sin(t * 3.1) - 0.6) / 0.4;
-      if (f > 0.02) { ctx.strokeStyle = v139Rgba(K.c1, 0.65 * f); ctx.lineWidth = 2.4; ctx.lineJoin = 'miter'; v139BoltLine(20, 40, W * 0.36, 330, 9 + Math.floor(t * 8), 16, 7); ctx.stroke(); }
+      if (f > 0.02) {
+        ctx.strokeStyle = v139Rgba(K.c1, 0.65 * f); ctx.lineWidth = 2.4; ctx.lineJoin = 'miter'; v139BoltLine(20, 40, W * 0.36, 330, 9 + Math.floor(t * 8), 16, 7); ctx.stroke();
+        const fl3 = Math.floor(t * 30) + 11;
+        const pal3 = id === 'volt_valkyrie' ? V1391_PAL.volt : V1391_PAL.tesla;
+        const p3 = v1391ArcPts(W - 16, 36, W * 0.66, 310, fl3 * 1.3, 15, 8);
+        v1391Stroke3(p3, 3.0 * f + 0.5, pal3.outer, id === 'volt_valkyrie' ? '#ffd166' : '#66e0ff', '#ffffff', 0.85 * f);
+        v1391Stroke3(v1391ForkFrom(p3, 8, 32, fl3 + 2.3, 6, 4), 1.7, pal3.outer, id === 'volt_valkyrie' ? '#6fe6ff' : '#b07cff', '#ffffff', 0.8 * f);
+      }
     }
     ctx.restore();
   }
@@ -81946,6 +82016,947 @@ function drawV139AwakenCutscene() {
   txt(K.awakeSub, cx, cy + 20, 9.6, 'rgba(238,250,255,0.92)', { align: 'center', kfont: true });
   txt('★ 2 PHASE — ' + K.sym + ' ' + K.elemKo + ' 각성', cx + slide * 0.4, cy + 44, 9.0, K.c0, { align: 'center', kfont: true });
   ctx.restore();
+  ctx.restore();
+}
+
+/* =====================================================================
+   v13.9.1 ELECTRIC VFX — ⚡ 볼트 발키리 · ⚡ 테슬라 아르콘 "전기 느낌 200%" 전면 업그레이드
+   · shadowBlur 핫루프 금지 — 3겹 레이어 stroke(굵은 반투명 외곽 → 선명한 중간 → 백색 얇은 코어)로
+     선명하고 렉 없는 진짜 네온/번개 글로우를 구현한다.
+   · 모든 아크는 결정론적 해시 + Math.floor(t*30) 프레임 시드 → 매 프레임 찍찍거리며 다시 꺾인다.
+   · 판정·히트박스·속도·패턴 타이밍·SAFE-PATH 는 일절 건드리지 않는 순수 시각(VFX) 전용 코드.
+   · 파티클은 전역 PART_CAP(180)을 공유하는 addPart 를 쓰지 않고 프레임마다 절차적으로 그린다.
+   ===================================================================== */
+
+/* ---------------------------------------------------------- 공용 아크 유틸 */
+function v1391Hash(i, seed) {
+  const j = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453;
+  return j - Math.floor(j);
+}
+/* 지그재그 아크 점 배열 [x0,y0,x1,y1,...] — 양끝은 고정, 가운데가 최대로 꺾임 */
+function v1391ArcPts(x0, y0, x1, y1, seed, amp, n) {
+  const pts = [x0, y0];
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1;
+  const nx = -dy / L, ny = dx / L;
+  for (let i = 1; i < n; i++) {
+    const f = i / n;
+    const r = v1391Hash(i, seed) - 0.5;
+    const env = 0.55 + 0.45 * Math.sin(f * Math.PI);
+    pts.push(x0 + dx * f + nx * r * amp * 2 * env, y0 + dy * f + ny * r * amp * 2 * env);
+  }
+  pts.push(x1, y1);
+  return pts;
+}
+function v1391StrokePts(pts) {
+  ctx.beginPath(); ctx.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+}
+/* 3겹 네온 아크: 굵은 외곽(반투명) → 중간(선명) → 백색 얇은 코어 */
+function v1391Stroke3(pts, w, colOuter, colMid, colCore, a) {
+  if (!(a > 0.012) || !pts || pts.length < 4) return;
+  const aa = Math.min(1, a);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineJoin = 'miter'; ctx.lineCap = 'round';
+  v1391StrokePts(pts);
+  ctx.globalAlpha = Math.min(1, 0.32 * aa); ctx.strokeStyle = colOuter; ctx.lineWidth = Math.max(2.2, w * 2.7); ctx.stroke();
+  ctx.globalAlpha = Math.min(1, 0.85 * aa); ctx.strokeStyle = colMid; ctx.lineWidth = Math.max(1.1, w * 1.15); ctx.stroke();
+  ctx.globalAlpha = aa; ctx.strokeStyle = colCore; ctx.lineWidth = Math.max(0.9, w * 0.46); ctx.stroke();
+  ctx.restore();
+}
+/* 점 배열의 idx(짝수) 지점에서 갈라져 나가는 가지 번개 */
+function v1391ForkFrom(pts, idx, len, seed, amp, n) {
+  const i0 = Math.max(0, idx - (idx % 2));
+  const x = pts[i0], y = pts[i0 + 1];
+  const jx = pts[i0 + 2] != null ? pts[i0 + 2] : x + 1, jy = pts[i0 + 3] != null ? pts[i0 + 3] : y;
+  const base = Math.atan2(jy - y, jx - x);
+  const side = v1391Hash(3, seed) > 0.5 ? 1 : -1;
+  const ang = base + side * (0.55 + v1391Hash(5, seed) * 0.75);
+  const out = [x, y];
+  const steps = n || 4;
+  const ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy, ny = ux;
+  for (let i = 1; i <= steps; i++) {
+    const f = i / steps;
+    const r = v1391Hash(i + 11, seed) - 0.5;
+    out.push(x + ux * len * f + nx * r * amp * 2, y + uy * len * f + ny * r * amp * 2);
+  }
+  return out;
+}
+/* 패턴/발키리 팔레트 */
+const V1391_PAL = {
+  volt: { outer: 'rgb(56,168,255)', mid: '#6fe6ff', core: '#ffffff', gold: '#ffd166', outerGold: 'rgb(255,186,54)', glow: '111,230,255', glow2: '255,209,102' },
+  tesla: { outer: 'rgb(128,66,255)', mid: '#b07cff', core: '#ffffff', cyan: '#66e0ff', outerCyan: 'rgb(60,170,255)', glow: '176,124,255', glow2: '102,224,255' }
+};
+
+/* =====================================================================
+   ① 볼트 발키리 — 뇌창 투사체 (vvLance · vvCross · vvValhalla)
+   · 흰색 코어 → 일렉트릭 시안 → 골드 아웃라인 + 실시간 지그재그 전류 래핑 + 꼬리 방전 스파크
+   ===================================================================== */
+function v1391SpearElec(b, alpha) {
+  const K = b.kit || V139_KIT.volt_valkyrie;
+  const L = b.len, Wd = b.rad + 3, t = G.t;
+  const fl = Math.floor(t * 30) + (b.seed || 0) * 3.1;
+  const sd0 = (b.seed || 0);
+  const a = alpha == null ? 1 : alpha;
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.translate(b.x, b.y); ctx.rotate(b.ang);
+  ctx.lineJoin = 'miter';
+
+  /* 1) 꼬리 잔상 — 일렉트릭 블루 → 시안 → 골드 */
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const tg = ctx.createLinearGradient(-L * 4.0, 0, L * 0.7, 0);
+  tg.addColorStop(0, 'rgba(40,140,255,0)');
+  tg.addColorStop(0.5, 'rgba(60,175,255,0.28)');
+  tg.addColorStop(0.82, 'rgba(150,236,255,0.68)');
+  tg.addColorStop(1, 'rgba(255,220,130,0.9)');
+  ctx.fillStyle = tg;
+  ctx.beginPath(); ctx.moveTo(-L * 4.0, 0); ctx.lineTo(-L * 0.55, -Wd * 0.46); ctx.lineTo(L * 0.7, 0); ctx.lineTo(-L * 0.55, Wd * 0.46); ctx.closePath(); ctx.fill();
+  /* 꼬리 지그재그 방전 2가닥 */
+  for (let k = 0; k < 2; k++) {
+    const sd = k ? 1 : -1;
+    const p = v1391ArcPts(-L * 0.8, sd * Wd * 0.22, -L * (2.3 + k * 0.9), sd * (2 + k * 4), fl * 1.3 + k * 7.1, 4.4, 5);
+    v1391Stroke3(p, 1.5, 'rgb(56,168,255)', k ? '#ffd166' : '#6fe6ff', '#ffffff', 0.85);
+  }
+  /* 뒤로 흩날리는 방전 스파크 입자 5 */
+  for (let i = 0; i < 5; i++) {
+    const r1 = v1391Hash(i + 1, 3.7 + sd0);
+    const r2 = v1391Hash(i + 1, 8.3 + sd0);
+    const px = -L * (0.65 + r1 * 3.1), py = (r2 - 0.5) * Wd * 2.0 * (0.4 + r1);
+    const gold = i % 2 === 1;
+    ctx.fillStyle = gold ? 'rgba(255,230,142,0.95)' : 'rgba(170,244,255,0.95)';
+    ctx.beginPath(); ctx.arc(px, py, 1.3 + r1 * 1.2, 0, TAU); ctx.fill();
+    ctx.strokeStyle = gold ? 'rgba(255,210,90,0.75)' : 'rgba(120,230,255,0.8)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - 4 - r2 * 6, py + (r2 - 0.5) * 5); ctx.stroke();
+  }
+  /* 창끝 글로우 */
+  v139Glow(L * 1.45, 0, Wd * 2.3, V1391_PAL.volt.glow, 0.85);
+  v139Glow(-L * 0.4, 0, Wd * 1.6, V1391_PAL.volt.glow2, 0.35);
+  ctx.restore();
+
+  /* 2) 창날 — 골드 아웃라인 글로우 → 일렉트릭 시안 → 화이트 코어 */
+  const blade = () => { ctx.beginPath(); ctx.moveTo(L * 1.55, 0); ctx.lineTo(L * 0.1, -Wd); ctx.lineTo(-L, 0); ctx.lineTo(L * 0.1, Wd); ctx.closePath(); };
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  blade(); ctx.strokeStyle = 'rgba(255,196,70,0.6)'; ctx.lineWidth = 7.5; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,168,36,0.24)'; ctx.fill();
+  ctx.restore();
+  blade(); ctx.fillStyle = '#1d9cff'; ctx.fill();
+  ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.4; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(L * 1.32, 0); ctx.lineTo(L * 0.08, -Wd * 0.66); ctx.lineTo(-L * 0.74, 0); ctx.lineTo(L * 0.08, Wd * 0.66); ctx.closePath();
+  ctx.fillStyle = '#54d8ff'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(L * 1.1, 0); ctx.lineTo(L * 0.06, -Wd * 0.34); ctx.lineTo(-L * 0.36, 0); ctx.lineTo(L * 0.06, Wd * 0.34); ctx.closePath();
+  ctx.fillStyle = '#ffffff'; ctx.fill();
+
+  /* 4) 실시간 지그재그 전류 래핑 (매 프레임 꺾이는 미세 아크선) */
+  for (let k = 0; k < 2; k++) {
+    const sd = k ? 1 : -1;
+    const w1 = v1391ArcPts(L * 1.46, sd * Wd * 0.12, -L * 0.9, sd * Wd * 0.12, fl * 2.1 + k * 11.3, 5.2, 7);
+    v1391Stroke3(w1, 1.6, V1391_PAL.volt.outer, k ? '#ffd166' : '#6fe6ff', '#ffffff', 0.95);
+  }
+  /* 창날 심선을 타고 흐르는 백색 전류 */
+  const spine = v1391ArcPts(L * 1.5, 0, -L * 0.95, 0, fl * 3.3 + 2.2, 2.8, 8);
+  v1391Stroke3(spine, 1.5, V1391_PAL.volt.outerGold, '#8feaff', '#ffffff', 0.95);
+  /* 대각선 미세 아크 2줄 */
+  v1391Stroke3(v1391ArcPts(L * 0.7, -Wd * 0.85, L * 0.02, Wd * 0.9, fl * 1.7 + 5.4, 3.2, 4), 1.2, V1391_PAL.volt.outer, '#ffd166', '#ffffff', 0.8);
+  v1391Stroke3(v1391ArcPts(L * 0.3, Wd * 0.8, -L * 0.62, -Wd * 0.55, fl * 2.5 + 8.8, 3.0, 4), 1.2, V1391_PAL.volt.outer, '#6fe6ff', '#ffffff', 0.8);
+  /* 창날 둘레 코로나 방전 가시 4개 (방사형 짧은 번개) */
+  for (let k = 0; k < 4; k++) {
+    const side = k % 2 ? 1 : -1, along = (k < 2 ? 1 : -1) * L * 0.42;
+    const px = along + L * 0.05, py = side * Wd * 0.86;
+    const len = (5.5 + 4.5 * v1391Hash(k + 2, fl * 0.9)) * (1 + 0.2 * Math.sin(t * 31 + k));
+    const cp = [px, py, px + len * 0.5 + (v1391Hash(k, fl) - 0.5) * 4, py + side * len * 0.62, px + len * 0.2, py + side * len];
+    v1391Stroke3(cp, 1.15, V1391_PAL.volt.outer, k % 2 ? '#ffd166' : '#6fe6ff', '#ffffff', 0.75 + 0.2 * v1391Hash(k, fl * 1.3));
+  }
+  /* 창끝 스파크 별 */
+  v139Star4(L * 1.55, 0, 6.5 + 2.0 * Math.sin(t * 37 + sd0), 2.1, fl * 0.71, 'rgba(255,246,200,0.95)');
+  v139Star4(L * 1.55, 0, 3.8, 1.3, -fl * 0.9, '#ffffff');
+  ctx.restore();
+}
+
+/* vvWings — 깃털 번개 파편 (v139dart style 'feather') */
+function v1391FeatherElec(b) {
+  const r = b.r, t = G.t, fl = Math.floor(t * 30) + (b.seed || 0) * 2.3;
+  ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.ang + Math.PI / 2);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  /* 깃털 뒤로 끌리는 지그재그 방전 꼬리 */
+  const p = v1391ArcPts(0, r * 1.0, 0, r * 5.6, fl * 1.7 + 2.3, 5.8, 6);
+  v1391Stroke3(p, 1.9, V1391_PAL.volt.outer, '#6fe6ff', '#ffffff', 0.9);
+  /* 날개 좌우를 감는 미세 아크 2가닥 */
+  for (const sd of [-1, 1]) {
+    const a = v1391ArcPts(sd * r * 0.25, -r * 1.75, sd * r * 0.25, r * 1.4, fl * 2.3 + sd * 5.1, r * 0.95, 5);
+    v1391Stroke3(a, 1.4, V1391_PAL.volt.outer, sd > 0 ? '#ffd166' : '#6fe6ff', '#ffffff', 0.85);
+  }
+  /* 깃털 깃대 화이트 코어 */
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, -r * 1.7); ctx.lineTo(0, r * 1.2); ctx.stroke();
+  v139Glow(0, -r * 1.5, r * 2.6, V1391_PAL.volt.glow, 0.8);
+  ctx.restore();
+  ctx.restore();
+}
+
+/* vvWings — 6익 부채 발사원 전기 방전 (warn 점점 강해짐 / fire 버스트) */
+function v1391FanElec(b, fired, k) {
+  const K = b.kit, t = G.t, fl = Math.floor(t * 30) + (b.seed || 0) * 1.7;
+  const rays = b.rays();
+  const a0 = fired ? (1 - clamp(b.t / 0.26, 0, 1)) : (0.3 + 0.55 * k);
+  if (a0 <= 0.02) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < rays.length; i++) {
+    const ang = rays[i];
+    const len = fired ? (60 + 70 * (1 - clamp(b.t / 0.26, 0, 1))) : (34 + 42 * k);
+    const ex = b.x + Math.cos(ang) * len, ey = b.y + Math.sin(ang) * len;
+    const p = v1391ArcPts(b.x, b.y, ex, ey, fl * 1.9 + i * 5.3, 4.2, 5);
+    v1391Stroke3(p, 1.5, V1391_PAL.volt.outer, i % 2 ? '#ffd166' : '#6fe6ff', '#ffffff', a0 * 0.9);
+    if (fired) {
+      const fk = v1391ForkFrom(p, 4, 22, fl + i * 3.7, 3, 3);
+      v1391Stroke3(fk, 1.1, V1391_PAL.volt.outerGold, '#ffd166', '#ffffff', a0 * 0.75);
+    }
+  }
+  v139Glow(b.x, b.y, 24 + (fired ? 26 * a0 : 10 * k), V1391_PAL.volt.glow, 0.55 + 0.35 * a0);
+  ctx.restore();
+}
+/* vvWings P.draw — 날개 근원에서 튀는 번개 깃털 버스트 (0.55초) */
+function v1391WingsBurst(P) {
+  const t = G.t, flBase = Math.floor(t * 30);
+  for (const w of P.wings) {
+    const fade = 1 - clamp(w.t / 0.55, 0, 1);
+    if (fade <= 0.02) continue;
+    const fl = flBase + (w.i || 0) * 4.7;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 3; k++) {
+      const ang = w.ang + (k - 1) * 0.26 + (v1391Hash(k + 1, fl * 0.7) - 0.5) * 0.12;
+      const len = (34 + 54 * fade) * (0.8 + 0.4 * v1391Hash(k + 3, fl * 0.4));
+      const p = v1391ArcPts(w.x, w.y, w.x + Math.cos(ang) * len, w.y + Math.sin(ang) * len, fl * 1.3 + k * 4.1, 5.5, 5);
+      v1391Stroke3(p, 1.7, V1391_PAL.volt.outer, k === 1 ? '#ffd166' : '#6fe6ff', '#ffffff', fade * 0.9);
+    }
+    v139Glow(w.x, w.y, 30, V1391_PAL.volt.glow, 0.7 * fade);
+    ctx.restore();
+  }
+}
+
+/* =====================================================================
+   ② EMP 링 / 발할라 링 / 발키리 X·십자 돌진 — 분지 아크 + 수직 낙뢰 기둥
+   ===================================================================== */
+function v1391RingElecOverlay(b, K) {
+  const volt = K.id === 'volt_valkyrie';
+  const pal = volt ? V1391_PAL.volt : V1391_PAL.tesla;
+  const t = G.t, fl = Math.floor(t * 30) + (b.seed || 0) * 2.7;
+  const rr = b.r, th = b.thick;
+  /* 링을 타고 흐르는 지그재그 방전 아크 (틈 없는 구간마다 — 메인 + 보조 2겹) */
+  for (let i = 0; i < b.gapN; i++) {
+    const g0 = b.gapRot + (i / b.gapN) * TAU;
+    const a0 = g0 + b.gapHalf, a1 = g0 + (TAU / b.gapN) - b.gapHalf;
+    if (a1 <= a0) continue;
+    const N = Math.max(6, Math.round((a1 - a0) * rr / 17));
+    const arc = [], arc2 = [];
+    for (let j = 0; j <= N; j++) {
+      const aa = a0 + (a1 - a0) * j / N;
+      const rj = rr + (v1391Hash(j + i * 17, fl * 0.8) - 0.5) * th * 2.1;
+      const rj2 = rr + (v1391Hash(j * 3 + 5 + i * 11, fl * 1.3 + 7.1) - 0.5) * th * 1.55;
+      arc.push(b.cx + Math.cos(aa) * rj, b.cy + Math.sin(aa) * rj);
+      arc2.push(b.cx + Math.cos(aa) * rj2, b.cy + Math.sin(aa) * rj2);
+    }
+    if (volt) {
+      v1391Stroke3(arc, 4.2, pal.outer, i % 2 ? '#ffd166' : '#6fe6ff', '#ffffff', 0.98);
+      v1391Stroke3(arc2, 2.2, pal.outerGold, '#6fe6ff', '#fff8dc', 0.85);
+    } else {
+      v1391Stroke3(arc, 4.3, pal.outer, i % 2 ? '#66e0ff' : '#b07cff', '#ffffff', 0.98);
+      v1391Stroke3(arc2, 2.2, pal.outer, '#b07cff', '#f2ecff', 0.85);
+    }
+    /* 방사형 가지 번개 2가닥 (안쪽/바깥쪽) */
+    for (let q = 0; q < 2; q++) {
+      const ang = a0 + (a1 - a0) * (0.24 + 0.52 * v1391Hash(i + q * 3 + 2, fl * 0.6));
+      const dir = q ? 1 : -1;
+      const fx = b.cx + Math.cos(ang) * (rr + dir * th * 0.1), fy = b.cy + Math.sin(ang) * (rr + dir * th * 0.1);
+      const len = th * (1.3 + 0.8 * v1391Hash(i + q * 5 + 6, fl * 1.1));
+      const fp = [fx, fy];
+      for (let j = 1; j <= 3; j++) {
+        const ff = j / 3, wob = (v1391Hash(j + i * 5 + q * 9, fl) - 0.5) * th * 1.0;
+        fp.push(fx + Math.cos(ang) * dir * len * ff - Math.sin(ang) * wob, fy + Math.sin(ang) * dir * len * ff + Math.cos(ang) * wob);
+      }
+      v1391Stroke3(fp, 1.6, pal.outer, volt ? '#ffd166' : '#b07cff', '#ffffff', 0.88);
+    }
+  }
+  /* 발사 순간 — 하늘에서 꽂히는 수직 굵은 번개 기둥 (백색 코어 + 시안 글로우) */
+  if (b.age < 0.44) {
+    const fade = 1 - b.age / 0.44;
+    const af = fade * fade;
+    const topY = b.cy - 320;
+    const jx = (v1391Hash(1, fl * 0.3) - 0.5) * 16;
+    const p1 = v1391ArcPts(b.cx + jx, topY, b.cx, b.cy, fl * 1.3 + 1.7, 12, 8);
+    if (volt) {
+      v1391Stroke3(p1, 4.6, pal.outer, '#7fe6ff', '#ffffff', 0.95 * af);
+      const p2 = v1391ArcPts(b.cx - jx * 1.4, topY + 20, b.cx, b.cy, fl * 2.1 + 5.2, 16, 8);
+      v1391Stroke3(p2, 2.4, pal.outerGold, '#ffd166', '#fff7d6', 0.7 * af);
+    } else {
+      v1391Stroke3(p1, 4.8, pal.outer, '#66e0ff', '#ffffff', 0.95 * af);
+      const p2 = v1391ArcPts(b.cx - jx * 1.4, topY + 20, b.cx, b.cy, fl * 2.1 + 5.2, 16, 8);
+      v1391Stroke3(p2, 2.4, pal.outer, '#b07cff', '#f2ecff', 0.7 * af);
+    }
+    const fk1 = v1391ForkFrom(p1, 6, 30, fl + 2.9, 7, 4);
+    v1391Stroke3(fk1, 1.8, pal.outer, volt ? '#ffd166' : '#b07cff', '#ffffff', 0.8 * af);
+    const fk2 = v1391ForkFrom(p1, 10, 26, fl + 6.3, 6, 4);
+    v1391Stroke3(fk2, 1.6, pal.outer, volt ? '#6fe6ff' : '#66e0ff', '#ffffff', 0.8 * af);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    v139Glow(b.cx, b.cy, 64 + 30 * fade, pal.glow, 0.8 * af);
+    v139Glow(b.cx, b.cy, 30, '242,251,255', 0.85 * af);
+    ctx.restore();
+  }
+}
+/* 링 예고(form) 상태 — 원형 예고 위를 찍찍거리는 사전 방전 */
+function v1391RingFormElec(b, K) {
+  const t = G.t, fl = Math.floor(t * 30) + (b.seed || 0) * 1.9;
+  const k = clamp(b.t / b.warnT, 0, 1);
+  const volt = K.id === 'volt_valkyrie';
+  const pal = volt ? V1391_PAL.volt : V1391_PAL.tesla;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 4; i++) {
+    const a0 = b.gapRot + (i / 4) * TAU + fl * 0.11;
+    const a1 = a0 + 0.5 + 0.25 * v1391Hash(i + 1, fl * 0.4);
+    const N = 5, arc = [];
+    for (let j = 0; j <= N; j++) {
+      const aa = a0 + (a1 - a0) * j / N, rj = b.r0 + (v1391Hash(j + i * 7, fl * 0.9) - 0.5) * 12;
+      arc.push(b.cx + Math.cos(aa) * rj, b.cy + Math.sin(aa) * rj);
+    }
+    v1391Stroke3(arc, 1.6, pal.outer, volt ? '#6fe6ff' : '#b07cff', '#ffffff', 0.45 + 0.45 * k);
+  }
+  ctx.restore();
+}
+/* 발키리 X·십자·격자 돌진 — 시전 순간 번개 예열 + 낙뢰 발사 순간 수직 기둥 */
+function v1391CrossCharge(P, box, K) {
+  if (!P.crossAt || !P.crossAt.length) return;
+  const t = G.t, fl = Math.floor(t * 30);
+  const x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h, cx = x0 + box.w / 2, cy = y0 + box.h / 2;
+  const pal = V1391_PAL.volt;
+  const lines = (kind) => {
+    if (kind === 'X') return [[x0, y0, x1, y1], [x1, y0, x0, y1]];
+    if (kind === '+') return [[x0, cy, x1, cy], [cx, y0, cx, y1]];
+    if (kind === 'N') return [[x0 + box.w * 0.30, y0, x0 + box.w * 0.70, y1], [x0 + box.w * 0.70, y0, x0 + box.w * 0.30, y1]];
+    return [[x0, y0 + box.h * 0.30, x1, y0 + box.h * 0.30], [x0, y0 + box.h * 0.70, x1, y0 + box.h * 0.70], [x0 + box.w * 0.30, y0, x0 + box.w * 0.30, y1], [x0 + box.w * 0.70, y0, x0 + box.w * 0.70, y1]];
+  };
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const c of P.crossAt) {
+    const dt = P.t - c.t;
+    if (dt < 0) continue;
+    /* 시전 순간(0~0.42초): 창이 그어질 선을 따라 번개가 지직지직 예열 */
+    if (dt < 0.42) {
+      const fade = 1 - dt / 0.42;
+      const ls = lines(c.kind);
+      for (let i = 0; i < ls.length; i++) {
+        const l = ls[i];
+        const p = v1391ArcPts(l[0], l[1], l[2], l[3], fl * 1.3 + i * 5.1, 7.5, 9);
+        v1391Stroke3(p, 2.0, pal.outerGold, '#6fe6ff', '#ffffff', 0.8 * fade);
+        const fk = v1391ForkFrom(p, 8 + (i % 2) * 4, 22, fl + i * 3.3, 5, 3);
+        v1391Stroke3(fk, 1.3, pal.outer, '#ffd166', '#ffffff', 0.7 * fade);
+      }
+    }
+    /* 발사 순간(dt≈wr): 하늘에서 꽂히는 수직 번개 기둥 */
+    const wr = c.wr != null ? c.wr : 0.84;
+    const df = dt - wr;
+    if (df >= 0 && df < 0.36) {
+      const fade = 1 - df / 0.36;
+      const af = fade * fade;
+      for (let i = 0; i < 2; i++) {
+        const px = cx + (i ? box.w * 0.16 : -box.w * 0.16) + (v1391Hash(i + 1, fl * 0.4) - 0.5) * 14;
+        const p = v1391ArcPts(px, y0 - 20, px + (cx - px) * 0.25, cy + (i ? -box.h * 0.14 : box.h * 0.14), fl * 1.7 + i * 4.3, 12, 8);
+        v1391Stroke3(p, 4.2, pal.outer, i ? '#ffd166' : '#6fe6ff', '#ffffff', 0.95 * af);
+        v1391Stroke3(v1391ForkFrom(p, 6, 28, fl + i * 5.7, 6, 4), 1.8, pal.outerGold, '#ffd166', '#ffffff', 0.8 * af);
+      }
+      v139Glow(cx, cy, 70 + 24 * fade, pal.glow, 0.7 * af);
+    }
+  }
+  ctx.restore();
+}
+/* 체인 라이트닝(vvChain) — 지그재그 사슬을 타고 번쩍이는 분지 번개 + 낙뢰 기둥 */
+function v1391ChainBolts(P, box) {
+  if (!P.bolts || !P.bolts.length) return;
+  const t = G.t, fl = Math.floor(t * 30);
+  const pal = V1391_PAL.volt;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const b of P.bolts) {
+    const ft = b.fireT != null ? b.fireT : 0.84;
+    const dt = b.t - ft;
+    if (dt < 0 || dt > 0.36) continue;
+    const fade = 1 - dt / 0.36;
+    const af = fade * fade;
+    const pts = b.pts;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p = v1391ArcPts(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], fl * 1.9 + i * 4.7 + (b.id || 0), 8.5, Math.max(5, Math.round(Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) / 26)));
+      v1391Stroke3(p, 2.8, pal.outerGold, '#6fe6ff', '#ffffff', 0.95 * af);
+      if (i % 2 === 0) v1391Stroke3(v1391ForkFrom(p, 4, 26, fl + i * 3.1, 6, 4), 1.5, pal.outer, '#ffd166', '#ffffff', 0.8 * af);
+    }
+    for (let i = 0; i < pts.length; i++) v139Glow(pts[i][0], pts[i][1], 22, pal.glow, 0.75 * af);
+    /* 사슬 시작점 위로 하늘에서 꽂히는 수직 번개 기둥 */
+    if (dt < 0.3) {
+      const p2 = v1391ArcPts(pts[0][0], box.y - 10, pts[0][0], pts[0][1], fl * 1.4 + 8.1, 9, 6);
+      v1391Stroke3(p2, 3.6, pal.outer, '#6fe6ff', '#ffffff', 0.9 * (1 - dt / 0.3));
+      v1391Stroke3(v1391ForkFrom(p2, 4, 20, fl + 2.2, 5, 3), 1.4, pal.outerGold, '#ffd166', '#ffffff', 0.8 * (1 - dt / 0.3));
+    }
+  }
+  ctx.restore();
+}
+
+/* =====================================================================
+   ③ 테슬라 아르콘 — 고압 아크 방전 직선(코일 빔 · 쌍코일 빔 · 특이점 빔)
+   ===================================================================== */
+function v1391TeslaArcLine(ax, ay, bx, by, w, seed, alpha, forks) {
+  const t = G.t, fl = Math.floor(t * 30) + seed;
+  const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1;
+  const nx = -dy / L, ny = dx / L;
+  const a = alpha == null ? 1 : alpha;
+  if (a <= 0.02) return;
+  const pal = V1391_PAL.tesla;
+  /* 1) 몸통 글로우 — 퍼플 → 시안 */
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  ctx.globalAlpha = 0.36 * a; ctx.strokeStyle = 'rgb(116,64,240)'; ctx.lineWidth = w * 1.62;
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+  ctx.globalAlpha = 0.5 * a; ctx.strokeStyle = '#66e0ff'; ctx.lineWidth = w * 0.62;
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+  ctx.restore();
+  /* 2) 중심 백색 지그재그 전류 줄기 */
+  const nMain = Math.max(8, Math.round(L / 28));
+  const main = v1391ArcPts(ax, ay, bx, by, fl * 2.3, w * 0.26, nMain);
+  v1391Stroke3(main, w * 0.31, pal.outer, '#66e0ff', '#ffffff', a);
+  /* 3) 양옆을 뒤틀며 흐르는 헬릭스(나선) 방전 아크 3가닥 */
+  const nH = Math.max(8, Math.round(L / 19));
+  const turns = Math.max(0.8, L / 86);
+  for (let j = 0; j < 3; j++) {
+    const amp = w * (0.52 + j * 0.2);
+    const hp = [];
+    const ph0 = t * 20 * (j % 2 ? -1 : 1) + j * 2.2 + seed;
+    for (let i = 0; i <= nH; i++) {
+      const f = i / nH;
+      const off = Math.sin(f * Math.PI * 2 * turns + ph0) * amp + (v1391Hash(i + j * 31, fl * 0.9) - 0.5) * 5.5;
+      hp.push(ax + dx * f + nx * off, ay + dy * f + ny * off);
+    }
+    if (j === 1) v1391Stroke3(hp, w * 0.16, pal.outerCyan, '#66e0ff', '#ffffff', 0.88 * a);
+    else v1391Stroke3(hp, w * 0.16, pal.outer, j === 0 ? '#b07cff' : '#9a6cff', '#f2ecff', 0.85 * a);
+  }
+  /* 4) 튀어나가는 분지 스파크 */
+  const nF = forks != null ? forks : 3;
+  for (let k = 0; k < nF; k++) {
+    const f = 0.14 + v1391Hash(k + 1, fl * 0.8 + seed) * 0.72;
+    const px = ax + dx * f, py = ay + dy * f;
+    const sgn = v1391Hash(k + 5, fl + seed) > 0.5 ? 1 : -1;
+    const ang = Math.atan2(dy, dx) + sgn * (0.8 + v1391Hash(k + 9, fl) * 0.7);
+    const len = w * (1.0 + v1391Hash(k + 2, fl * 1.2) * 0.9);
+    const fp = [px, py];
+    for (let i = 1; i <= 3; i++) {
+      const ff = i / 3, jj = (v1391Hash(i + k * 7, fl * 1.7) - 0.5) * 8;
+      fp.push(px + Math.cos(ang) * len * ff - Math.sin(ang) * jj, py + Math.sin(ang) * len * ff + Math.cos(ang) * jj);
+    }
+    v1391Stroke3(fp, w * 0.13, pal.outer, k % 2 ? '#66e0ff' : '#b07cff', '#ffffff', 0.82 * a);
+  }
+  /* 5) 선을 따라 튕기는 스파크 입자 */
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 6; k++) {
+    const f = v1391Hash(k + 3, fl * 1.1 + seed);
+    const side = (v1391Hash(k + 7, fl + 2.2) - 0.5) * w * 2.4;
+    const px = ax + dx * f + nx * side, py = ay + dy * f + ny * side;
+    ctx.fillStyle = k % 2 ? 'rgba(206,180,255,0.95)' : 'rgba(150,236,255,0.95)';
+    ctx.beginPath(); ctx.arc(px, py, 1.4 + v1391Hash(k, fl) * 1.5, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+  /* 6) 양끝 섬광 */
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  v139Glow(ax, ay, w * 1.55, pal.glow, 0.75 * a);
+  v139Glow(bx, by, w * 1.25, pal.glow2, 0.7 * a);
+  ctx.restore();
+}
+
+/* v139beam — 볼트(체인) / 테슬라(쌍코일·특이점) 전용 드로우 (warn + fire) */
+function v1391BeamElec(b) {
+  const K = b.kit, id = K.id, t = G.t;
+  const volt = id === 'volt_valkyrie';
+  const fire = b.state === 'fire';
+  const dx = b.bx - b.ax, dy = b.by - b.ay, L = Math.hypot(dx, dy) || 1;
+  const nx = -dy / L, ny = dx / L;
+  const fl = Math.floor(t * 30) + Math.round((b.seed || 0) * 10);
+  const pul = 0.5 + 0.5 * Math.sin(t * 9 + (b.seed || 0));
+  ctx.save();
+  if (!fire) {
+    const k = clamp(b.t / b.warnT, 0, 1);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    /* 위험 띠 */
+    ctx.globalAlpha = 0.10 + 0.14 * k + 0.05 * pul;
+    ctx.strokeStyle = K.c0; ctx.lineWidth = b.w; ctx.lineCap = 'butt';
+    ctx.beginPath(); ctx.moveTo(b.ax, b.ay); ctx.lineTo(b.bx, b.by); ctx.stroke();
+    /* 점선 테두리 */
+    ctx.globalAlpha = 0.75 + 0.2 * k;
+    ctx.setLineDash([8, 6]); ctx.lineDashOffset = -(t * 70) % 14;
+    ctx.strokeStyle = K.c1; ctx.lineWidth = 1.8;
+    const ox = nx * (b.w * 0.5 + 2), oy = ny * (b.w * 0.5 + 2);
+    ctx.beginPath(); ctx.moveTo(b.ax + ox, b.ay + oy); ctx.lineTo(b.bx + ox, b.by + oy); ctx.moveTo(b.ax - ox, b.ay - oy); ctx.lineTo(b.bx - ox, b.by - oy); ctx.stroke();
+    ctx.setLineDash([]);
+    /* 중심 조준선 */
+    ctx.globalAlpha = 0.6; ctx.strokeStyle = K.c2; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(b.ax, b.ay); ctx.lineTo(b.bx, b.by); ctx.stroke();
+    ctx.restore();
+    /* 예고 중에도 지직거리는 사전 방전 (점점 선명) */
+    const a = 0.25 + 0.55 * k;
+    if (volt) {
+      const p = v1391ArcPts(b.ax, b.ay, b.bx, b.by, fl * 1.9, 4.4, Math.max(7, Math.round(L / 34)));
+      v1391Stroke3(p, 1.5, V1391_PAL.volt.outer, '#6fe6ff', '#ffe9a8', a);
+    } else {
+      for (const sgn of [-1, 1]) {
+        const p = v1391ArcPts(b.ax + nx * b.w * 0.42 * sgn, b.ay + ny * b.w * 0.42 * sgn, b.bx + nx * b.w * 0.42 * sgn, b.by + ny * b.w * 0.42 * sgn, fl * 1.7 + sgn * 4.2, 4.6, Math.max(7, Math.round(L / 36)));
+        v1391Stroke3(p, 1.5, V1391_PAL.tesla.outer, sgn > 0 ? '#66e0ff' : '#b07cff', '#ffffff', 0.75 * a);
+      }
+    }
+    ctx.restore();
+    return;
+  }
+  const grow = easeOut(clamp(b.t / 0.09, 0, 1));
+  const w = b.w * (0.4 + 0.6 * grow);
+  if (volt) {
+    const pal = V1391_PAL.volt;
+    /* 1) 부드러운 시안 몸통 */
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.32 * grow; ctx.strokeStyle = 'rgb(46,160,255)'; ctx.lineWidth = w * 1.5;
+    ctx.beginPath(); ctx.moveTo(b.ax, b.ay); ctx.lineTo(b.bx, b.by); ctx.stroke();
+    ctx.globalAlpha = 0.5 * grow; ctx.strokeStyle = '#5fdcff'; ctx.lineWidth = w * 0.74;
+    ctx.beginPath(); ctx.moveTo(b.ax, b.ay); ctx.lineTo(b.bx, b.by); ctx.stroke();
+    ctx.restore();
+    /* 2) 메인 체인-라이트닝 지그재그 (골드 아우라 → 일렉트릭 시안 → 백색 코어) */
+    const n = Math.max(8, Math.round(L / 26));
+    const main = v1391ArcPts(b.ax, b.ay, b.bx, b.by, fl * 2.7, w * 0.42, n);
+    v1391Stroke3(main, w * 0.32, pal.outerGold, '#6fe6ff', '#ffffff', 0.98 * grow);
+    /* 3) 분지(branching) 번개 가지 2개 */
+    for (let k = 0; k < 2; k++) {
+      const fpos = 0.22 + 0.56 * v1391Hash(k + 1, fl * 0.7 + (b.seed || 0));
+      const idx = 2 * Math.max(1, Math.min(n - 2, Math.round(fpos * n)));
+      const fork = v1391ForkFrom(main, idx, w * (1.0 + 0.5 * k), fl + k * 13.3, w * 0.22, 4);
+      v1391Stroke3(fork, w * 0.17, pal.outerGold, k ? '#ffd166' : '#7fe6ff', '#ffffff', 0.85 * grow);
+    }
+    /* 4) 양끝 스파크 섬광 */
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    v139Glow(b.ax, b.ay, w * 1.25, pal.glow, 0.75 * grow);
+    v139Glow(b.bx, b.by, w * 1.25, pal.glow2, 0.75 * grow);
+    ctx.restore();
+  } else {
+    v1391TeslaArcLine(b.ax, b.ay, b.bx, b.by, w, (b.seed || 0) * 7.3, 1, 3);
+  }
+  ctx.restore();
+}
+
+/* v139sweep (테슬라 taCoils) — 회전 빔: 형광등 탈피, 백색 지그재그 + 헬릭스 */
+function v1391SweepTeslaFire(b) {
+  const t = G.t;
+  const a = b.curAng(), grow = easeOut(clamp(b.t / 0.1, 0, 1));
+  const w = b.w * (0.45 + 0.55 * grow);
+  const qx = b.qx, qy = b.qy, ex = qx + Math.cos(a) * b.len, ey = qy + Math.sin(a) * b.len;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  v1391TeslaArcLine(qx, qy, ex, ey, w, (b.seed || 0) * 5.1 + 3, 1, 2);
+  /* 회전 빔 뒤를 따라오는 잔상 아크 2줄 (바로 뒤 각도) */
+  for (let k = 1; k <= 2; k++) {
+    const a2 = a - Math.sign(b.dang || 1) * 0.07 * k;
+    const x2 = qx + Math.cos(a2) * b.len, y2 = qy + Math.sin(a2) * b.len;
+    const p = v1391ArcPts(qx, qy, x2, y2, Math.floor(t * 30) * 1.1 + k * 4.3, w * 0.34, 9);
+    v1391Stroke3(p, w * (0.16 - k * 0.03), V1391_PAL.tesla.outer, k === 1 ? '#b07cff' : '#66e0ff', '#f2ecff', (0.42 - k * 0.12) * grow);
+  }
+  ctx.restore();
+}
+function v1391SweepWarnTesla(b) {
+  const t = G.t, fl = Math.floor(t * 30) + Math.round((b.seed || 0) * 10);
+  const a0 = b.ang0, k = clamp(b.t / b.warnT, 0, 1);
+  const p = v1391ArcPts(b.qx, b.qy, b.qx + Math.cos(a0) * b.len, b.qy + Math.sin(a0) * b.len, fl * 1.6, 5.5, 10);
+  v1391Stroke3(p, 1.8, V1391_PAL.tesla.outer, '#b07cff', '#ffffff', 0.3 + 0.55 * k);
+}
+
+/* =====================================================================
+   ④ 고압 구체(taOrbs) 표면 전류 고리 + 코로나 / 극성 레인 전기 울타리 / 낙뢰 폭발
+   ===================================================================== */
+function v1391OrbElec(b) {
+  const r = b.r, t = G.t, fl = Math.floor(t * 30) + (b.seed || 0) * 3.3;
+  const pal = V1391_PAL.tesla;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'miter';
+  /* 표면을 지글거리는 원호 아크 3가닥 */
+  for (let k = 0; k < 3; k++) {
+    const a0 = t * 4.5 + k * TAU / 3, a1 = a0 + 1.1 + 0.4 * Math.sin(t * 7 + k);
+    const N = 6, p = [];
+    for (let i = 0; i <= N; i++) {
+      const aa = a0 + (a1 - a0) * i / N, rr = r + (v1391Hash(i + k * 9, fl * 0.7) - 0.5) * r * 0.3;
+      p.push(b.x + Math.cos(aa) * rr, b.y + Math.sin(aa) * rr);
+    }
+    v1391Stroke3(p, 1.6, pal.outer, k === 1 ? '#66e0ff' : '#b07cff', '#ffffff', 0.92);
+  }
+  /* 코로나 방전 가시 5개 (방사형 짧은 번개) */
+  for (let k = 0; k < 5; k++) {
+    const aa = k * TAU / 5 + t * 2.2 + (v1391Hash(k, fl * 0.6) - 0.5) * 0.5;
+    const len = r * (0.5 + v1391Hash(k + 2, fl * 1.1) * 0.7);
+    const p = v1391ArcPts(b.x + Math.cos(aa) * r * 0.95, b.y + Math.sin(aa) * r * 0.95, b.x + Math.cos(aa) * (r + len), b.y + Math.sin(aa) * (r + len), fl + k * 3.1, 2.8, 3);
+    v1391Stroke3(p, 1.25, pal.outer, k % 2 ? '#66e0ff' : '#b07cff', '#ffffff', 0.85);
+  }
+  /* 구체 표면을 가로지르는 화이트 번개 한 줄 */
+  const bp = v1391ArcPts(b.x - r * 0.72, b.y - r * 0.46, b.x + r * 0.72, b.y + r * 0.46, fl * 1.9 + 4.4, r * 0.28, 5);
+  v1391Stroke3(bp, 1.3, pal.outer, '#b07cff', '#ffffff', 0.92);
+  ctx.restore();
+}
+function v1391OrbTrailElec(b, tx, ty) {
+  const t = G.t, fl = Math.floor(t * 30) + (b.seed || 0) * 2.1;
+  const pal = V1391_PAL.tesla;
+  const p = v1391ArcPts(tx, ty, b.x, b.y, fl * 1.9 + 3, 7.5, 6);
+  v1391Stroke3(p, 2.6, pal.outer, '#66e0ff', '#ffffff', 0.95);
+  const fk = v1391ForkFrom(p, 4, 13, fl + 5.2, 4, 3);
+  v1391Stroke3(fk, 1.3, pal.outer, '#b07cff', '#f2ecff', 0.8);
+}
+/* 극성 레인 — unsafe 레인 가장자리에 흐르는 전기 울타리 아크 + 레인 중심 번개 */
+function v1391LaneElec(b, laneRectFn, alphaFire) {
+  const t = G.t, flBase = Math.floor(t * 30) + Math.round((b.seed || 0) * 10);
+  const pal = V1391_PAL.tesla;
+  const box = b.box;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const j of b.unsafe) {
+    const r = laneRectFn(j);
+    const horiz = b.axis === 'h';
+    const L = horiz ? r.w : r.h;
+    const edges = horiz ? [r.y + 1.5, r.y + r.h - 1.5] : [r.x + 1.5, r.x + r.w - 1.5];
+    for (let e = 0; e < 2; e++) {
+      const line = edges[e];
+      const chunks = 3;
+      for (let c = 0; c < chunks; c++) {
+        const f0 = c / chunks + 0.02, f1 = (c + 1) / chunks - 0.02;
+        const s0 = (horiz ? r.x : r.y) + L * f0, s1 = (horiz ? r.x : r.y) + L * f1;
+        const fl = flBase + j * 7.1 + e * 3.3 + c * 5.7;
+        const p = horiz
+          ? v1391ArcPts(s0, line, s1, line, fl * 1.3, 4.6, 5)
+          : v1391ArcPts(line, s0, line, s1, fl * 1.3, 4.6, 5);
+        v1391Stroke3(p, 1.7, pal.outer, (e + c) % 2 ? '#b07cff' : '#66e0ff', '#ffffff', alphaFire * 0.95);
+        if (c === 1) {
+          const fk = v1391ForkFrom(p, 4, 12, fl + 2.7, 3.5, 3);
+          v1391Stroke3(fk, 1.2, pal.outer, '#b07cff', '#f2ecff', alphaFire * 0.8);
+        }
+      }
+    }
+    /* 레인 중심선을 가로지르는 백색 번개 (전류가 흐르는 통로) */
+    const mid = horiz ? r.y + r.h / 2 : r.x + r.w / 2;
+    const c0 = horiz ? r.x + 2 : r.y + 2, c1 = horiz ? r.x + r.w - 2 : r.y + r.h - 2;
+    const p2 = horiz ? v1391ArcPts(c0, mid, c1, mid, flBase * 1.7 + j * 3.7, 5.5, 9) : v1391ArcPts(mid, c0, mid, c1, flBase * 1.7 + j * 3.7, 5.5, 9);
+    v1391Stroke3(p2, 2.2, pal.outer, '#66e0ff', '#ffffff', alphaFire);
+  }
+  ctx.restore();
+}
+/* taSingularity 낙뢰 폭발 (v139drop style 'bolt') — 하늘에서 꽂히는 기둥 + 전기 파동 고리 */
+function v1391DropBoltWarn(b) {
+  const t = G.t, fl = Math.floor(t * 30) + (b.seed || 0) * 2.9;
+  const k = clamp(b.t / b.warnT, 0, 1);
+  const pal = V1391_PAL.tesla;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 4; i++) {
+    const a0 = i * TAU / 4 + t * 1.6, a1 = a0 + 0.9;
+    const p = [];
+    for (let j = 0; j <= 5; j++) {
+      const aa = a0 + (a1 - a0) * j / 5, rr = b.r + (v1391Hash(j + i * 5, fl * 0.7) - 0.5) * 10;
+      p.push(b.x + Math.cos(aa) * rr, b.y + Math.sin(aa) * rr);
+    }
+    v1391Stroke3(p, 1.5, pal.outer, i % 2 ? '#b07cff' : '#66e0ff', '#ffffff', 0.4 + 0.5 * k);
+  }
+  /* 위에서 응축되는 불꽃(방전) 줄기 */
+  const p2 = v1391ArcPts(b.x, b.y - 120, b.x, b.y - b.r * 0.4, fl * 1.3 + 1.1, 8, 5);
+  v1391Stroke3(p2, 1.8, pal.outer, '#66e0ff', '#ffffff', 0.3 + 0.55 * k);
+  ctx.restore();
+}
+function v1391DropBoltBlast(b, alpha) {
+  const cx = b.x, cy = b.y, R = b.r, t = G.t, fl = Math.floor(t * 30) + (b.seed || 0) * 2.3;
+  const a = alpha, pal = V1391_PAL.tesla;
+  if (a <= 0.02) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'miter';
+  /* 하늘에서 꽂히는 수직 낙뢰 기둥 */
+  const top = b.box ? b.box.y - 10 : cy - R - 200;
+  const p1 = v1391ArcPts(cx + (v1391Hash(1, fl) - 0.5) * 14, top, cx, cy, fl * 1.3, 11, 8);
+  v1391Stroke3(p1, 4.4, pal.outer, '#66e0ff', '#ffffff', 0.95 * a);
+  const p2 = v1391ArcPts(cx + (v1391Hash(2, fl) - 0.5) * 26, top + 16, cx, cy, fl * 2.1 + 5, 15, 8);
+  v1391Stroke3(p2, 2.2, pal.outer, '#b07cff', '#f2ecff', 0.7 * a);
+  v1391Stroke3(v1391ForkFrom(p1, 6, R * 0.9 + 18, fl + 3.1, 9, 4), 1.8, pal.outer, '#b07cff', '#ffffff', 0.8 * a);
+  /* 퍼지는 전기 파동 고리 */
+  const rr = R * (1.0 + (1 - a) * 0.3);
+  const ring = [];
+  for (let i = 0; i <= 16; i++) {
+    const aa = i / 16 * TAU, rj = rr + (v1391Hash(i, fl * 0.5) - 0.5) * 8;
+    ring.push(cx + Math.cos(aa) * rj, cy + Math.sin(aa) * rj);
+  }
+  v1391Stroke3(ring, 2.6, pal.outer, '#66e0ff', '#ffffff', 0.9 * a);
+  /* 방사형 짧은 방전 6가닥 */
+  for (let k = 0; k < 6; k++) {
+    const aa = k * TAU / 6 + fl * 0.5;
+    const rp = v1391ArcPts(cx + Math.cos(aa) * R * 0.4, cy + Math.sin(aa) * R * 0.4, cx + Math.cos(aa) * R * (1.15 + 0.15 * a), cy + Math.sin(aa) * R * (1.15 + 0.15 * a), fl + k, 4, 4);
+    v1391Stroke3(rp, 1.5, pal.outer, k % 2 ? '#b07cff' : '#66e0ff', '#ffffff', 0.78 * a);
+  }
+  v139Glow(cx, cy, R * 2.0, '140,90,255', 0.7 * a);
+  v139Glow(cx, cy, R * 1.0, '242,236,255', 0.8 * a);
+  ctx.restore();
+}
+
+/* =====================================================================
+   ⑤ 박스 안 코일 — 코로나 방사형 번개 가시 + 인접 코일 간 / 코어 간 고압 아크
+   ===================================================================== */
+function v1391CoilCorona(cx, cy, rb, fl, seed, t) {
+  const pal = V1391_PAL.tesla;
+  const n = 5;
+  for (let k = 0; k < n; k++) {
+    const aa = k * TAU / n + t * 1.6 * (k % 2 ? 1 : -1) + (v1391Hash(k, seed) - 0.5) * 0.5;
+    const len = 5 + fl * 9 + v1391Hash(k + 3, seed * 1.7) * 5;
+    const p = v1391ArcPts(cx + Math.cos(aa) * rb, cy + Math.sin(aa) * rb, cx + Math.cos(aa) * (rb + len), cy + Math.sin(aa) * (rb + len), seed + k * 3.7, 2.2, 3);
+    v1391Stroke3(p, 1.3, pal.outer, k % 2 ? '#66e0ff' : '#b07cff', '#ffffff', 0.6 + 0.35 * Math.min(1, fl + 0.3));
+  }
+}
+function v1391CoilsElec(box, P) {
+  const CO = P.coils; if (!CO) return;
+  const t = G.t, flBase = Math.floor(t * 28);
+  const pal = V1391_PAL.tesla;
+  for (let i = 0; i < CO.length; i++) {
+    const c = CO[i], fl = (P.coilFlare && P.coilFlare[i]) || 0;
+    v1391CoilCorona(c.x, c.y, 7 + fl * 2.4, fl, flBase * 0.9 + i * 5.3, t);
+  }
+  /* 인접 코일 간 간헐적 고압 아크 (교차/활성 중엔 항상 강하게) */
+  const cx = box.x + box.w * 0.5, cy = box.y + box.h * 0.5;
+  const pairs = [[0, 2], [2, 1], [1, 3], [3, 0], [0, 1], [2, 3]];
+  for (let p = 0; p < pairs.length; p++) {
+    const i = pairs[p][0], j = pairs[p][1];
+    const fA = (P.coilFlare && P.coilFlare[i]) || 0, fB = (P.coilFlare && P.coilFlare[j]) || 0;
+    const active = Math.max(fA, fB, P.coreFx || 0);
+    const gate = Math.sin(t * (3.1 + p * 0.6) + p * 2.3 + (P.seed || 0));
+    let a = 0;
+    if (active > 0.08) a = 0.55 + 0.4 * active;
+    else if (gate > 0.25) a = (gate - 0.25) / 0.75 * 0.8;
+    if (a <= 0.02) continue;
+    const seed = flBase * 1.3 + p * 6.7;
+    const p2 = v1391ArcPts(CO[i].x, CO[i].y, CO[j].x, CO[j].y, seed, 9.5, 6);
+    v1391Stroke3(p2, 1.9, pal.outer, p % 2 ? '#b07cff' : '#66e0ff', '#ffffff', a);
+    if (active > 0.2) v1391Stroke3(v1391ForkFrom(p2, 4, 12, seed + 2.9, 4, 3), 1.2, pal.outer, '#b07cff', '#f2ecff', a * 0.8);
+  }
+  /* 특이점(taSingularity): 코어 ↔ 코일 4기 고압 아크 */
+  if ((P.coreFx || 0) > 0.1) {
+    for (let i = 0; i < CO.length; i++) {
+      const p2 = v1391ArcPts(cx, cy, CO[i].x, CO[i].y, flBase * 1.1 + i * 4.1, 8, 5);
+      v1391Stroke3(p2, 1.7, pal.outer, i % 2 ? '#66e0ff' : '#b07cff', '#ffffff', 0.5 + 0.4 * P.coreFx);
+    }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    v139Glow(cx, cy, 26 + 12 * P.coreFx, pal.glow2, 0.5 + 0.3 * P.coreFx);
+    ctx.restore();
+  }
+}
+function v1391TwinCoilsElec(box, P) {
+  const t = G.t, fl = P.twinFlare || 0, flBase = Math.floor(t * 28);
+  const pal = V1391_PAL.tesla;
+  const x0 = box.x + 2, y0 = box.y + box.h * 0.5, x1 = box.x + box.w - 2;
+  v1391CoilCorona(x0, y0, 6.5 + fl * 2, fl, flBase * 0.9 + 1.7, t);
+  v1391CoilCorona(x1, y0, 6.5 + fl * 2, fl, flBase * 0.9 + 8.3, t);
+  /* 좌우 코일을 잇는 고압 아크 (발사 중 강하게) */
+  const gate = Math.sin(t * 4.2 + 0.7);
+  const a = fl > 0.08 ? 0.55 + 0.4 * fl : (gate > 0.55 ? 0.35 : 0);
+  if (a > 0.02) {
+    const p = v1391ArcPts(x0, y0, x1, y0, flBase * 1.5 + 2.2, 16, 10);
+    v1391Stroke3(p, 2.1, pal.outer, '#66e0ff', '#ffffff', a);
+  }
+}
+
+/* =====================================================================
+   ⑥ 전투 박스 테두리 — 미세하게 튀는 정전기 스파크
+   ===================================================================== */
+function v1391BoxSparks(b, id, t, aw) {
+  const volt = id === 'volt_valkyrie';
+  const pal = volt ? V1391_PAL.volt : V1391_PAL.tesla;
+  const fl = Math.floor(t * 24);
+  const x = b.x, y = b.y, w = b.w, h = b.h;
+  const N = volt ? 6 : 7;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'miter'; ctx.lineCap = 'round';
+  for (let i = 0; i < N; i++) {
+    const r0 = v1391Hash(i + 1, fl * 0.77 + 1.3);
+    if (r0 < 0.32) continue;                      // 일부만 매 프레임 점멸
+    const edge = Math.floor(v1391Hash(i + 2, fl * 0.51 + 2.7) * 4);
+    const pos = v1391Hash(i + 3, fl * 0.39 + 4.1);
+    let px, py, nx, ny;
+    if (edge === 0) { px = x + 4 + pos * (w - 8); py = y + 2.5; nx = 0; ny = 1; }
+    else if (edge === 1) { px = x + 4 + pos * (w - 8); py = y + h - 2.5; nx = 0; ny = -1; }
+    else if (edge === 2) { px = x + 2.5; py = y + 4 + pos * (h - 8); nx = 1; ny = 0; }
+    else { px = x + w - 2.5; py = y + 4 + pos * (h - 8); nx = -1; ny = 0; }
+    const len = (5 + v1391Hash(i + 4, fl) * 8) * (aw ? 1.25 : 1);
+    const side = v1391Hash(i + 5, fl * 1.3) > 0.5 ? 1 : -1;
+    // 테두리 접선 방향 + 안쪽으로 살짝 꺾인 3점 스파크
+    const tx = -ny * side, ty = nx * side;
+    const p = [px, py,
+      px + nx * len * 0.5 + tx * len * 0.35, py + ny * len * 0.5 + ty * len * 0.35,
+      px + nx * len + tx * len * 0.1 + (v1391Hash(i + 6, fl) - 0.5) * 6, py + ny * len + ty * len * 0.1 + (v1391Hash(i + 7, fl) - 0.5) * 6,
+      px + nx * len * 0.7 - tx * len * 0.4, py + ny * len * 0.7 - ty * len * 0.4];
+    v1391Stroke3(p, 1.25, pal.outer, volt ? (i % 2 ? '#ffd166' : '#6fe6ff') : (i % 2 ? '#b07cff' : '#66e0ff'), '#ffffff', 0.55 + 0.35 * v1391Hash(i + 8, fl));
+    ctx.fillStyle = volt ? 'rgba(255,244,200,0.95)' : 'rgba(232,220,255,0.95)';
+    ctx.beginPath(); ctx.arc(px, py, 1.5 + v1391Hash(i + 9, fl) * 1.3, 0, TAU); ctx.fill();
+  }
+  /* 네 모서리에서 안쪽으로 튀는 미세 아크 */
+  const corners = [[x + 4, y + 4, 1, 1], [x + w - 4, y + 4, -1, 1], [x + 4, y + h - 4, 1, -1], [x + w - 4, y + h - 4, -1, -1]];
+  for (let c = 0; c < 4; c++) {
+    if (v1391Hash(c + 11, fl * 0.9) < 0.4) continue;
+    const co = corners[c];
+    const len = 7 + v1391Hash(c + 13, fl) * 6;
+    const p = v1391ArcPts(co[0], co[1], co[0] + co[2] * len, co[1] + co[3] * len, fl * 1.7 + c * 3.1, 2.6, 3);
+    v1391Stroke3(p, 1.3, pal.outer, volt ? '#ffd166' : '#66e0ff', '#ffffff', 0.65 + 0.25 * aw);
+  }
+  ctx.restore();
+}
+
+/* =====================================================================
+   ⑦ 배경 · 보스 오라 — 실제 갈라지는 고전압 번개 줄기 (분지형)
+   ===================================================================== */
+function v1391BgVoltStorm(tt, W, H) {
+  const t = G.t || tt, flBase = Math.floor(tt * 30);
+  const pal = V1391_PAL.volt;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  /* 보스 주변을 감싸는 굵은 분지 번개 4줄 (버스트 점멸) */
+  const bolts = [
+    [W * 0.10, 36, W * 0.43, 244, 1.1, 0.0, 15, 16],
+    [W * 0.90, 28, W * 0.57, 236, 1.7, 1.3, 15, 15],
+    [W * 0.26, 78, W * 0.74, 170, 2.3, 2.4, 11, 12],
+    [W * 0.78, 96, W * 0.30, 210, 2.9, 3.5, 11, 12]
+  ];
+  for (let i = 0; i < bolts.length; i++) {
+    const b = bolts[i];
+    const f = Math.max(0, Math.sin(tt * b[4] + b[5]) - 0.32) / 0.68;
+    if (f <= 0.02) continue;
+    const fl = flBase + i * 7.3;
+    const p = v1391ArcPts(b[0], b[1], b[2], b[3], fl * 1.3 + i * 3.3, b[6], 8);
+    v1391Stroke3(p, 3.2 * f + 1.0, pal.outerGold, i % 2 ? '#ffd166' : '#6fe6ff', '#ffffff', 0.85 * f);
+    v1391Stroke3(v1391ForkFrom(p, 6, b[7] * 1.2, fl + 1.9, 7, 4), 1.8, pal.outer, '#ffd166', '#ffffff', 0.75 * f);
+    v1391Stroke3(v1391ForkFrom(p, 10, b[7] * 0.8, fl + 5.1, 6, 3), 1.4, pal.outer, '#6fe6ff', '#ffffff', 0.65 * f);
+    if (f > 0.5) {
+      v139Glow(b[0], b[1], 42 * f, pal.glow, 0.55 * f);
+      v139Glow(b[2], b[3], 56 * f, pal.glow, 0.6 * f);
+    }
+  }
+  ctx.restore();
+  void t;
+}
+function v1391BgTeslaStorm(tt, W, H) {
+  const flBase = Math.floor(tt * 30);
+  const pal = V1391_PAL.tesla;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  /* 보스 어깨 코일탑(좌우 상단) ↔ 부유 코일·아크탑 사이로 튀는 굵은 보라-백색 방전 */
+  const arcs = [
+    [W * 0.17, 208, W * 0.44, 250, 3.3, 0.2, 14, 18],
+    [W * 0.83, 214, W * 0.56, 252, 3.7, 1.5, 14, 18],
+    [W * 0.30, 196, W * 0.72, 214, 4.3, 0.9, 12, 15],
+    [W * 0.22, 300, W * 0.46, 268, 2.9, 2.6, 10, 13],
+    [W * 0.78, 304, W * 0.54, 270, 3.1, 3.5, 10, 13]
+  ];
+  for (let i = 0; i < arcs.length; i++) {
+    const b = arcs[i];
+    const f = Math.max(0, Math.sin(tt * b[4] + b[5]) - 0.28) / 0.72;
+    if (f <= 0.02) continue;
+    const fl = flBase + i * 5.1;
+    const p = v1391ArcPts(b[0], b[1], b[2], b[3], fl * 1.2 + i * 2.7, b[6], 7);
+    v1391Stroke3(p, 3.0 * f + 0.9, pal.outer, i % 2 ? '#b07cff' : '#66e0ff', '#ffffff', 0.85 * f);
+    v1391Stroke3(v1391ForkFrom(p, 6, b[7], fl + 3.3, 7, 4), 1.7, pal.outer, '#b07cff', '#f2ecff', 0.75 * f);
+    v1391Stroke3(v1391ForkFrom(p, 4, b[7] * 0.7, fl + 6.9, 5, 3), 1.3, pal.outer, '#66e0ff', '#ffffff', 0.65 * f);
+    if (f > 0.5) {
+      v139Glow(b[0], b[1], 40 * f, pal.glow, 0.55 * f);
+      v139Glow(b[2], b[3], 52 * f, pal.glow, 0.6 * f);
+    }
+  }
+  /* 아크탑 코일(중앙 상단) 주변 코로나 섬광 */
+  const cx = W / 2, cy = 130;
+  for (let k = 0; k < 6; k++) {
+    const aa = k * TAU / 6 + tt * 1.9 + Math.sin(tt * 3 + k) * 0.3;
+    const len = 16 + 14 * Math.abs(Math.sin(tt * 4.5 + k * 1.7));
+    const p = v1391ArcPts(cx + Math.cos(aa) * 34, cy + 26 + Math.sin(aa) * 22, cx + Math.cos(aa) * (34 + len), cy + 26 + Math.sin(aa) * (22 + len), flBase * 0.9 + k * 2.3, 4, 3);
+    v1391Stroke3(p, 1.6, pal.outer, k % 2 ? '#b07cff' : '#66e0ff', '#ffffff', 0.55 + 0.35 * Math.abs(Math.sin(tt * 5 + k)));
+  }
+  ctx.restore();
+}
+/* 보스 뒤 아우라 로컬 좌표(발밑 0,0 · 위 -340) — 볼트 발키리 번개 날개 줄기 */
+function v1391AuraValkyrieElec(t, aw, pul) {
+  const flBase = Math.floor(t * 30);
+  const pal = V1391_PAL.volt;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const bolts = [
+    [-150, -322, -44, -128, 2.6, 0.2, 14, 24],
+    [150, -318, 44, -128, 3.0, 1.4, 14, 24],
+    [-168, -214, -84, -86, 3.7, 2.3, 10, 18],
+    [168, -212, 84, -86, 4.1, 3.2, 10, 18],
+    [-98, -252, 82, -236, 3.4, 4.1, 10, 20],
+    [92, -206, -70, -190, 4.6, 5.3, 9, 18]
+  ];
+  for (let i = 0; i < bolts.length; i++) {
+    const b = bolts[i];
+    const f = Math.max(0, Math.sin(t * b[4] + b[5]) - 0.28) / 0.72;
+    if (f <= 0.02) continue;
+    const fl = flBase + i * 6.1;
+    const p = v1391ArcPts(b[0], b[1], b[2], b[3], fl * 1.3 + i * 2.9, b[6], 7);
+    v1391Stroke3(p, 4.2 * f + 1.2, i % 2 ? pal.outerGold : pal.outer, i % 2 ? '#ffd166' : '#6fe6ff', '#ffffff', 0.85 * (aw ? 1 : 0.72) * f);
+    v1391Stroke3(v1391ForkFrom(p, 6, b[7], fl + 2.7, 7, 4), 2.2, i % 2 ? pal.outerGold : pal.outer, i % 2 ? '#ffd166' : '#7fe6ff', '#ffffff', 0.75 * (aw ? 1 : 0.7) * f);
+    if (f > 0.55) v139Glow(b[2], b[3], 34 * f, pal.glow, 0.5 * f);
+  }
+  ctx.restore();
+}
+/* 보스 뒤 아우라 로컬 좌표 — 테슬라 아르콘 코일탑 사이 방전 아크 */
+function v1391AuraTeslaElec(t, aw, pul) {
+  const flBase = Math.floor(t * 30);
+  const pal = V1391_PAL.tesla;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const bolts = [
+    [-112, -236, 108, -244, 3.6, 0.2, 14, 24],
+    [-118, -178, 112, -186, 4.2, 1.5, 12, 22],
+    [-80, -286, 78, -268, 4.7, 2.8, 10, 20],
+    [0, -318, 0, -214, 5.3, 3.9, 12, 22],
+    [-150, -206, -84, -120, 3.1, 4.5, 10, 18],
+    [150, -204, 84, -120, 3.4, 5.4, 10, 18]
+  ];
+  for (let i = 0; i < bolts.length; i++) {
+    const b = bolts[i];
+    const f = Math.max(0, Math.sin(t * b[4] + b[5]) - 0.26) / 0.74;
+    if (f <= 0.02) continue;
+    const fl = flBase + i * 5.7;
+    const p = v1391ArcPts(b[0], b[1], b[2], b[3], fl * 1.2 + i * 3.1, b[6], 7);
+    v1391Stroke3(p, 4.4 * f + 1.2, pal.outer, i % 2 ? '#b07cff' : '#66e0ff', '#ffffff', 0.88 * (aw ? 1 : 0.72) * f);
+    v1391Stroke3(v1391ForkFrom(p, 6, b[7], fl + 3.7, 7, 4), 2.2, pal.outer, '#b07cff', '#f2ecff', 0.78 * (aw ? 1 : 0.7) * f);
+    if (f > 0.55) v139Glow(b[2], b[3], 38 * f, pal.glow2, 0.5 * f);
+  }
+  ctx.restore();
+}
+/* 본체 앞쪽 속성 입자 — 볼트 발키리: 날개·창끝 주변 전류 / 테슬라: 어깨 코일·코어 주변 굵은 아크 */
+function v1391BodyElecVolt(t, aw, ih) {
+  const flBase = Math.floor(t * 30);
+  const pal = V1391_PAL.volt;
+  const arcs = [
+    [-74, -ih * 0.66, -100, -ih * 0.84, 0.9, 11, 10],
+    [74, -ih * 0.66, 100, -ih * 0.84, 1.3, 11, 10],
+    [-40, -ih * 0.52, 42, -ih * 0.56, 1.7, 8, 9],
+    [-88, -ih * 0.42, -52, -ih * 0.30, 2.1, 7, 8],
+    [88, -ih * 0.42, 52, -ih * 0.30, 2.5, 7, 8]
+  ];
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < arcs.length; i++) {
+    const a = arcs[i];
+    const f = Math.max(0, Math.sin(t * a[4] + i * 1.3) - 0.2) / 0.8;
+    if (f <= 0.02) continue;
+    const p = v1391ArcPts(a[0], a[1], a[2], a[3], flBase * 1.3 + i * 4.1, a[5], 5);
+    v1391Stroke3(p, 2.6 * f + 0.8, i % 2 ? pal.outerGold : pal.outer, i % 2 ? '#ffd166' : '#6fe6ff', '#ffffff', 0.85 * (aw ? 1 : 0.7) * f);
+    if (i < 2) v1391Stroke3(v1391ForkFrom(p, 4, a[6], flBase + i * 2.3, 5, 3), 1.5, pal.outer, '#ffd166', '#ffffff', 0.75 * f);
+  }
+  ctx.restore();
+}
+function v1391BodyElecTesla(t, aw, ih) {
+  const flBase = Math.floor(t * 30);
+  const pal = V1391_PAL.tesla;
+  const arcs = [
+    [-88, -ih * 0.72, 86, -ih * 0.78, 0.8, 11, 12],
+    [-92, -ih * 0.58, 92, -ih * 0.52, 1.2, 10, 12],
+    [-58, -ih * 0.84, -20, -ih * 0.60, 1.6, 8, 10],
+    [58, -ih * 0.84, 20, -ih * 0.60, 2.0, 8, 10],
+    [-44, -ih * 0.44, 46, -ih * 0.40, 2.4, 7, 9]
+  ];
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < arcs.length; i++) {
+    const a = arcs[i];
+    const f = Math.max(0, Math.sin(t * a[4] + i * 1.7) - 0.18) / 0.82;
+    if (f <= 0.02) continue;
+    const p = v1391ArcPts(a[0], a[1], a[2], a[3], flBase * 1.2 + i * 4.7, a[5], 7);
+    v1391Stroke3(p, 2.8 * f + 0.8, pal.outer, i % 2 ? '#66e0ff' : '#b07cff', '#ffffff', 0.88 * (aw ? 1 : 0.7) * f);
+    v1391Stroke3(v1391ForkFrom(p, 6, a[6], flBase + i * 3.1, 5, 3), 1.5, pal.outer, '#b07cff', '#f2ecff', 0.78 * f);
+  }
+  /* 코어(가슴) 방전 섬광 */
+  v139Glow(0, -ih * 0.52, 26 + 10 * Math.abs(Math.sin(t * 6)), pal.glow2, 0.55 * (aw ? 1 : 0.75));
   ctx.restore();
 }
 
