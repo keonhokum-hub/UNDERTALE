@@ -1,7 +1,7 @@
 {
-  "name": "UNDERTALE",
-  "short_name": "UNDERTALE",
-  "description": "언더테일 보스전 — 28보스 + 4골렘, 154종 오브와 마스터 모드까지 즐기는 턴제 탄막 배틀",
+  "name": "OVERDRIVE: BREACH",
+  "short_name": "OVERDRIVE",
+  "description": "OVERDRIVE: BREACH — 29보스 + 4골렘, 156종 오브와 마스터 모드까지 즐기는 턴제 탄막 배틀",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
