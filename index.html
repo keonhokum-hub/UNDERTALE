@@ -52,7 +52,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v14.3.1 · 2026-12-29';
+const BUILD_TAG = 'v14.3.2 · 2026-12-29';
 
 /* ------------------------------------------------------------------
    v13.7 — 난이도 3단: normal(일반) / hardcore(하드코어) / master(마스터)
@@ -2330,6 +2330,9 @@ const AU = (function () {
       /* ---- v13.8.0: HIDDEN 초월 성공(짧은 상승음) · 실패 ---- */
       else if (name === 'trans_up') { [659, 880, 1109, 1319, 1760].forEach((f, i) => later(() => blip(f, 0.15, 'triangle', 0.085, f * 1.12), i * 44)); nz(0.12, 0.05, 'highpass', 5200, 1); }
       else if (name === 'trans_fail') { blip(392, 0.12, 'triangle', 0.08, 294); later(() => blip(262, 0.16, 'triangle', 0.07, 196), 70); }
+      /* ---- v14.3.2: 해킹의 오브 — 0101 방어막 전개(깔끔한 사이버 실드) · 1회 방어 파쇄 ---- */
+      else if (name === 'hack_shield') { blip(440, 0.09, 'square', 0.06, 880); later(() => { blip(880, 0.12, 'triangle', 0.075, 1320); blip(1320, 0.16, 'sine', 0.055, 1760); nz(0.18, 0.05, 'highpass', 3200, 1.2, 6200); }, 55); }
+      else if (name === 'hack_block') { blip(1568, 0.05, 'square', 0.055, 1046); nz(0.09, 0.07, 'highpass', 3800, 1.4, 1800); later(() => { blip(1976, 0.07, 'triangle', 0.05, 2637); nz(0.14, 0.06, 'bandpass', 4200, 1.6, 1200); }, 28); }
     } catch (e) { errors.push('sfx ' + name + ' ' + e); }
   }
 
@@ -2718,6 +2721,7 @@ const AU = (function () {
 const ORB_RARITY_ORDER = ['common', 'rare', 'epic', 'legendary'];
 /* v13.7.1 — 표시용 등급 서열: HIDDEN 이 가장 상위 등급 (도감·목록·필터 칩 정렬)
    v13.9.9 — 최상위 ULTRA 등급 추가 (제네시스 에너지 1종 · 도감 155종)
+   v14.3.2 — HIDDEN 「해킹의 오브」 추가 (도감 156종)
    ※ ORB_RARITY_ORDER 는 뽑기 확률표(4등급) 전용으로 그대로 둔다 — HIDDEN·ULTRA 는 절대 넣지 않는다 */
 const ORB_RARITY_SORT = ['ultra', 'hidden', 'legendary', 'epic', 'rare', 'common'];
 function orbRarityRank(r) { const i = ORB_RARITY_SORT.indexOf(r); return i < 0 ? ORB_RARITY_SORT.length : i; }
@@ -3260,11 +3264,11 @@ function _orbRating(o) {
    · 수동 버튼형은 메가 가드 + 대표 4종(총 5종)만 유지하고,
      나머지 기존 버튼형 오브는 조건부 자동 발동으로 전환한다.
    ===================================================================== */
-const ORB_MANUAL_IDS = ['leg_mega_guard', 'ep_hourglass', 'ep_spear', 'ep_step', 'leg_zero', 'hid_flame', 'hid_bolt', 'hid_ice', 'ultra_genesis'];
+const ORB_MANUAL_IDS = ['leg_mega_guard', 'ep_hourglass', 'ep_spear', 'ep_step', 'leg_zero', 'hid_flame', 'hid_bolt', 'hid_ice', 'hid_hack', 'ultra_genesis'];
 const ORB_DIRECT_KINDS = {
   strike: 1, strikeStop: 1, siphon: 1, reflect: 1, purify: 1, heal: 1, fullHeal: 1,
   balance: 1, cleanse: 1, stop: 1, slow: 1, reviveGuard: 1,
-  hid_flame: 1, hid_bolt: 1, hid_ice: 1, genesis: 1
+  hid_flame: 1, hid_bolt: 1, hid_ice: 1, hid_hack: 1, genesis: 1
 };
 const ORB_AUTO_LABEL = {
   battle_start: '전투 시작 시 자동 발동',
@@ -3338,17 +3342,28 @@ _orb('hidden', 'hid_star', '별의 오브', {},
     hid: { elem: 'star', dustPct: 0.15, dustFlat: 20 }, sigil: 'star', accent: 'sigA', vfx: _vfx('star', '#c58bff', '#5a2ad6'),
     desc: '【패시브】 승리 시 얻는 별가루·골렘 파편 +15% + 20개 (기본 보상 × 1.15 내림 + 20)'
   });
+/* ======================= v14.3.2 HIDDEN 5번째 「해킹의 오브」 (코어 엔진 합성 전용 · 뽑기 풀 제외) =======================
+   · 획득: 코어 엔진 클리어로 모으는 「해킹 코드」 ×200 → HIDDEN 합성 탭 5번째 카드에서 합성 (제작·선택상자·상점 제외)
+   · ULTRA 제네시스 합체 대상(V1399_FUSE_IDS)에는 포함하지 않는다 — 기존 4종 합체 조건 100% 보존
+   · 패시브: 피격 무적 +0.12초 (디지털 재부팅)
+   · ACTIVE 「해킹 방어막」 — 전투당 5회 · 내 턴이 아닐 때(보스 공격 회피 턴)에만 발동 · 정확히 3.0초 동안 0101 코드 방어막으로 피해 0 완전 무효(BLOCKED) */
+_orb('hidden', 'hid_hack', '해킹의 오브', { invulnAdd: 0.12 },
+  {
+    hid: { elem: 'hack' }, sigil: 'shield', accent: 'sigA', vfx: _vfx('shield', '#00ff88', '#45f5ff'),
+    active: _active('해킹 방어막', 'hid_hack', 5, { dur: 3.0, cd: 0.5, enemyOnly: true }, _vfx('shield', '#00ff88', '#45f5ff')),
+    desc: '【패시브】 피격 무적 +0.12초 (디지털 재부팅) ｜ 【ACTIVE · 해킹 방어막】 내 턴 아닐 때 발동 · 전투당 5회 · 3초 지속 (1회 방어 시 깨짐) — 0101 코드 방어막이 보스 공격·탄환·빔 피해 0 완전 무효(BLOCKED) + 방어 직후 짧은 무적 0.4초'
+  });
 
 /* ======================= v13.9.9 ULTRA 1종 (최상위 등급 · 제네시스 에너지) =======================
    · HIDDEN 4종(화염·뇌전·빙결·별)을 모두 15성 MAX 로 승급한 뒤 HIDDEN 합성 탭에서 「ULTRA 각성 · 합체」 로 획득
    · HIDDEN 4종은 1개도 소모되지 않고 그대로 보존 · 신규 제네시스 에너지 1개만 추가 (1회성)
    · rarity 'ultra' — ORB_RARITY_ORDER(뽑기 4등급)에 없어 제작(뽑기)·선택상자·상점에서 절대 나오거나 갈리지 않는다
-   · 능력: HIDDEN 4종의 모든 능력을 100% 합산(현재 초월·강화 수치 반영) + 통합 액티브 「제네시스 각성」 (전투당 3회) */
+   · 능력: HIDDEN 4종의 능력을 78% 합산(현재 초월·강화 수치 반영 · v14.3.2 밸런스 완화 — 별가루·골렘 파편 파밍 보너스는 100% 유지) + 통합 액티브 「제네시스 각성」 (전투당 3회 · 효과량 78%) */
 _orb('ultra', 'ultra_genesis', '제네시스 에너지', {},
   {
     hid: { elem: 'genesis' }, sigil: 'genesis', accent: 'none', vfx: _vfx('star', '#c58bff', '#ffe27a'),
     active: _active('제네시스 각성', 'genesis', 3, { turns: 1 }, _vfx('star', '#c58bff', '#ffe27a')),
-    desc: '【패시브】 HIDDEN 4종(화염·뇌전·빙결·별의 오브)의 모든 능력을 100% 합산 — 원소 피해 감소·원소 적에게 주는 피해·별가루·골렘 파편 보너스 + 4종 고유 능력 전부 활성 ｜ 【ACTIVE · 제네시스 각성 · 전투당 3회 버튼】 화염(화상 무효+회복) + 뇌전(전기 패턴 감속+회복) + 빙결(동상·빙결 무효+다음 턴 회복) 동시 발동'
+    desc: '【패시브 · 전투 78%】 HIDDEN 4종(화염·뇌전·빙결·별의 오브)의 능력을 78% 합산 — 원소 피해 감소·원소 적에게 주는 피해·4종 고유 능력을 78%로 발휘 (별가루·골렘 파편 보너스는 100% 유지) ｜ 【ACTIVE · 제네시스 각성 · 전투당 3회 버튼 · 효과량 78%】 화염(화상 무효+회복) + 뇌전(전기 패턴 감속+회복) + 빙결(동상·빙결 무효+다음 턴 회복) 동시 발동'
   });
 
 /* ---- 문양(기본+장식) 자동 배정 — 서로 다른 조합 ---- */
@@ -3424,6 +3439,7 @@ function orbActiveLines(a) {
       case 'hid_flame': s.push('1턴 화상 데미지 무효 + 최대 HP ' + _pct(e.healPct || 0.10) + '% 회복'); break;
       case 'hid_bolt': s.push('1턴 전기 계열 패턴 속도 ' + Math.round((1 - (e.patSpdMul || 0.5)) * 100) + '% 감소 + 체력 ' + (e.heal || 15) + ' 회복'); break;
       case 'hid_ice': s.push('1턴 동상·빙결 무효 + 다음 턴 체력 +' + (e.nextHeal || 5) + ' 추가 회복'); break;
+      case 'hid_hack': s.push('내 턴 아닐 때 발동 · 전투당 ' + (e.charges || 5) + '회 · ' + (e.dur || 3.0) + '초 지속 (1회 방어 시 깨짐) — 0101 코드 방어막 피해 0 완전 무효'); break;
       /* v13.9.9 — ULTRA 통합 액티브 */
       case 'genesis': s.push('화염·뇌전·빙결 각성 동시 발동 (화상·동상·빙결 무효 + 감속 + 회복)'); break;
       default: s.push('');
@@ -3570,7 +3586,7 @@ function orbDefaultState() {
     boxes: 0,                   // v13.1 — 오브 선택상자
     redBoxDate: '',             // v13.1 — 빨간날 선택상자 마지막 지급 날짜 (YYYY-MM-DD)
     /* v13.3 — 골렘 보상 파편 3종 + 골렘 일일 클리어 5회 통합 제한 */
-    frags: { flame: 0, bolt: 0, ice: 0 },
+    frags: { flame: 0, bolt: 0, ice: 0, hack: 0 },
     golemDate: '',              // 마지막 골렘 클리어 날짜 (KST YYYY-MM-DD)
     golemClears: 0,             // 그날 4종 골렘 합산 클리어 횟수 (v13.6 무제한 — 기록용)
     /* v13.9.8 — 오브 상점: 결정 · 만능 승급석 (기존 세이브에는 없어도 0 으로 안전 병합) */
@@ -3688,8 +3704,8 @@ function orbLoad() {
   orbStore.boxes = Math.max(0, Math.floor(Number(orbStore.boxes) || 0));
   if (typeof orbStore.redBoxDate !== 'string') orbStore.redBoxDate = '';
   /* v13.3 — 파편 3종 · 골렘 일일 클리어 저장 정리 (기존 저장과 호환) */
-  if (!orbStore.frags || typeof orbStore.frags !== 'object') orbStore.frags = { flame: 0, bolt: 0, ice: 0 };
-  for (const fk of ['flame', 'bolt', 'ice']) orbStore.frags[fk] = Math.max(0, Math.floor(Number(orbStore.frags[fk]) || 0));
+  if (!orbStore.frags || typeof orbStore.frags !== 'object') orbStore.frags = { flame: 0, bolt: 0, ice: 0, hack: 0 };
+  for (const fk of ['flame', 'bolt', 'ice', 'hack']) orbStore.frags[fk] = Math.max(0, Math.floor(Number(orbStore.frags[fk]) || 0));
   if (typeof orbStore.golemDate !== 'string') orbStore.golemDate = '';
   orbStore.golemClears = Math.max(0, Math.floor(Number(orbStore.golemClears) || 0));
   /* v13.9.8 — 결정 · 만능 승급석 정리 (구 세이브 호환: 없으면 0) */
@@ -5897,7 +5913,7 @@ function drawOrbGachaTab() {
   bgd.addColorStop(0, '#fff3b0'); bgd.addColorStop(0.5, '#ffe27a'); bgd.addColorStop(1, '#9ff0ff');
   ctx.strokeStyle = bgd; ctx.lineWidth = 2.2; ctx.stroke(); ctx.restore();
   txt('파워 오브 제작', bx + 16, by + 11, 17.5, '#ffffff', { kfont: true, df: true, shadow: true });
-  txt('150종의 파워 오브를 제작한다! (HIDDEN 4종 제외)', bx + 16, by + 36, 8.8, 'rgba(216,242,255,0.92)', { kfont: true });
+  txt('150종의 파워 오브를 제작한다! (HIDDEN·ULTRA 제외)', bx + 16, by + 36, 8.8, 'rgba(216,242,255,0.92)', { kfont: true });
   // 확률 칩
   const rates = [
     { r: 'common', w: 62 }, { r: 'rare', w: 56 }, { r: 'epic', w: 52 }, { r: 'legendary', w: 74 }
@@ -7180,6 +7196,9 @@ function orbOnBattleStart(bossId, practice) {
     reviveGuardPct: 0, reviveGuardUsed: false,
     megaStacks: 0, megaDef: 0.15, megaMax: 3,
     skipTurnPending: false,
+    /* v14.3.2 — 해킹의 오브 「해킹 방어막」 상태 (남은 횟수는 O.btns[hid_hack].left) */
+    hackShieldT: 0, hackShieldMax: 0, hackShieldCd: 0, hackShieldBlocks: 0, hackShieldFlash: 0, hackShieldFxCd: 0, hackShieldCracks: 0,
+    hackShieldBreakT: 0, hackShieldBreakMax: 0, hackShieldBreakX: 0, hackShieldBreakY: 0,
     vfx: [], notice: null, msg: null,
     /* v13.1 — 승급(성) 특수 능력 합산 · 8성 가호 보호막 · 쿨타임 회복 진행도 */
     star: (typeof orbEquipStarTotal === 'function') ? orbEquipStarTotal() : null,
@@ -7292,6 +7311,7 @@ function orbOnBattleStart(bossId, practice) {
 function orbOnPlayerTurn() {
   const O = G.orb; if (!O || O.sealed) return;
   if (typeof v133OrbOnPlayerTurn === 'function') v133OrbOnPlayerTurn(O);   // v13.3 — HIDDEN 빙결 각성 다음 턴 +5 회복 · 1턴 지속 해제
+  if (typeof v1432OnPlayerTurn === 'function') v1432OnPlayerTurn(O);   // v14.3.2 — 해킹 방어막은 내 턴이 시작되면 자동 해제
   if (O.regenTurns > 0 && G.player.hp > 0) {
     const before = G.player.hp;
     G.player.hp = Math.min(G.player.maxhp, G.player.hp + O.regenPer);
@@ -7553,6 +7573,11 @@ function orbUseActive(i) {
   if (O.sealed) { orbBattleToast('심연에서는 오브 효과가 봉인되어 있어요!'); return { ok: false, err: 'sealed' }; }
   if (!orbCanAct()) return { ok: false, err: 'not-turn' };
   const b = O.btns[i]; if (!b) return { ok: false, err: 'no-btn' };
+  /* v14.3.2 — 해킹 방어막은 내 턴이 아닐 때(적 턴) 전용: 적 턴 전용 경로로 위임 (내 턴이면 소모 없이 거부) */
+  if (b.kind === 'hid_hack' || b.orbId === 'hid_hack') {
+    if (typeof v1432UseHackShield === 'function') return v1432UseHackShield('orb');
+    return { ok: false, err: 'enemy-only' };
+  }
   if (b.left <= 0) {
     if (b.kind === 'mega_guard') orbBattleToast('메가 가드는 최대 ' + (O.megaMax || 3) + '회까지 사용할 수 있어요!');
     else orbBattleToast('이 스킬은 이번 전투에서 모두 사용했어요!');
@@ -7724,6 +7749,8 @@ function orbUpdateBattle(dt) {
   for (const v of O.vfx) v.t += dt;
   if (O.vfx.length) O.vfx = O.vfx.filter(v => v.t < v.dur);
   if (O.rage.active) O.rage.t += dt;
+  /* v14.3.2 — 해킹 방어막: 남은 시간 · 쿨다운 · 1회 방어 시 즉시 파괴 타이머 */
+  if (typeof v1432HackUpdate === 'function') v1432HackUpdate(dt);
   if (O.sealed) { O.skipTurnPending = false; return; }
   // 시간의 조각 부활 → 이번 턴 건너뛰기
   if (O.skipTurnPending) {
@@ -7818,7 +7845,11 @@ function orbDockItems() {
   let bi = 0;
   for (let s = 0; s < 2; s++) {
     const o = eq[s]; if (!o) continue;
-    if (o.active && !o.auto) { items.push({ kind: 'btn', btnIdx: bi, orb: o, b: O.btns[bi] }); bi++; }
+    if (o.active && !o.auto) {
+      /* v14.3.2 — 해킹 방어막은 내 턴 도크에 표시하지 않는다 (적 턴 전용 버튼 v1432DrawHackUI 가 따로 그림) */
+      if (o.active.kind !== 'hid_hack') items.push({ kind: 'btn', btnIdx: bi, orb: o, b: O.btns[bi] });
+      bi++;
+    }
     else items.push({ kind: 'passive', orb: o });
   }
   return items;
@@ -7948,6 +7979,8 @@ function drawOrbBattleUI() {
       }
     }
   }
+  /* v14.3.2 — 해킹의 오브: 적 턴 전용 「해킹 방어막」 버튼 + 0101 방어막 VFX */
+  if (typeof v1432DrawHackUI === 'function') v1432DrawHackUI();
 }
 
 /* 격분 상시 오라 — 하트 주변 붉은 기운 */
@@ -12550,18 +12583,19 @@ function v131InvItems() {
     icon: (cx, cy, s) => drawDustIcon(cx, cy, s),
     desc: '반짝이는 오색 결정 별가루. 오브 상세 창의 [강화 +1~+10]과 HIDDEN 「별의 오브」 합성(×200)·「초월」(1회 ×100)에 사용해요. 보스 격파·웰컴 보상(300)·주말·공휴일·별의 골렘(일반 120 / 하드코어 150)으로 모을 수 있어요.'
   });
-  /* v13.3 — HIDDEN 합성 재료 파편 3종 (1칸=1아이템 · orbStore.frags 에 영구 저장) */
+  /* v13.3 — HIDDEN 합성 재료 파편 3종 (1칸=1아이템 · orbStore.frags 에 영구 저장) · v14.3.2 — 해킹 코드 */
   const fragDefs = [
-    { key: 'flame', name: '화염의 파편', tint: '#ff8a4a', col: '#ffb347', orb: 'hid_flame', src: '화염의 골렘' },
-    { key: 'bolt', name: '뇌전의 파편', tint: '#ffe14d', col: '#fff36a', orb: 'hid_bolt', src: '뇌전의 골렘' },
-    { key: 'ice', name: '빙결의 파편', tint: '#7fe4ff', col: '#bff2ff', orb: 'hid_ice', src: '빙결의 골렘' }
+    { key: 'flame', name: '화염의 파편', tint: '#ff8a4a', col: '#ffb347', orb: 'hid_flame', src: '화염의 골렘', get: '화염의 골렘을 쓰러뜨리면 얻어요(일반 100 / 하드코어 120)' },
+    { key: 'bolt', name: '뇌전의 파편', tint: '#ffe14d', col: '#fff36a', orb: 'hid_bolt', src: '뇌전의 골렘', get: '뇌전의 골렘을 쓰러뜨리면 얻어요(일반 100 / 하드코어 120)' },
+    { key: 'ice', name: '빙결의 파편', tint: '#7fe4ff', col: '#bff2ff', orb: 'hid_ice', src: '빙결의 골렘', get: '빙결의 골렘을 쓰러뜨리면 얻어요(일반 100 / 하드코어 120)' },
+    { key: 'hack', name: '해킹 코드', tint: '#00ff88', col: '#7dffd0', orb: 'hid_hack', src: '코어 엔진', get: '「코어 엔진」 클리어로 얻어요(단계·등급 보너스 + 첫 클리어 +30)' }
   ];
   for (const fd of fragDefs) {
     list.push({
       key: 'frag_' + fd.key, cat: 'mat', name: fd.name, grade: '재료', tint: fd.tint, col: fd.col, col2: fd.tint,
       count: (orbStore.frags && orbStore.frags[fd.key]) || 0, btn: 'HIDDEN 합성으로', action: 'frag',
       icon: (cx, cy, s) => { if (typeof v133DrawFragmentIcon === 'function') v133DrawFragmentIcon(cx, cy, s, fd.key); },
-      desc: fd.name + ' — ' + fd.src + '를 쓰러뜨리면 얻어요(일반 100 / 하드코어 120). HIDDEN 「' + ORB_BY_ID[fd.orb].name + '」 합성에 ×200, 왕별 12성 「초월」 1회에 ×100 필요해요.'
+      desc: fd.name + ' — ' + fd.get + '. HIDDEN 「' + ORB_BY_ID[fd.orb].name + '」 합성에 ×200, 왕별 12성 「초월」 1회에 ×100 필요해요.'
     });
   }
   return list;
@@ -14493,8 +14527,8 @@ const V132_THEME_MAP = {
   'leg_royalseal': 'guard', 'leg_valormark': 'blade', 'leg_guardianoath': 'guard', 'leg_blastcore': 'flame', 'leg_frostcrown': 'frost',
   'leg_darkchalice': 'chalice', 'leg_lightsword': 'light', 'leg_windseal': 'storm', 'leg_steelheart': 'earth', 'leg_starcluster': 'star',
   'leg_eternalclock': 'time', 'leg_finalseal': 'void', 'leg_genesislight': 'star', 'leg_sunheart': 'star', 'leg_moonchalice': 'chalice',
-  /* v13.3 — HIDDEN 4종 */
-  'hid_flame': 'flame', 'hid_bolt': 'storm', 'hid_ice': 'frost', 'hid_star': 'star'
+  /* v13.3 — HIDDEN 4종 · v14.3.2 — HIDDEN 5번째 해킹 */
+  'hid_flame': 'flame', 'hid_bolt': 'storm', 'hid_ice': 'frost', 'hid_star': 'star', 'hid_hack': 'void'
 };
 function v132ThemeOf(def) { return (def && V132_THEME_MAP[def.id]) || 'light'; }
 /* 오브 고유 수치에서 뽑는 개성 계수 — 같은 테마·등급이라도 오브마다 수치가 다르게 */
@@ -14934,6 +14968,17 @@ const V132_SPECIAL_MS = {
       12: c => { const dmg = v132R0(11 * c.P, 3); const crit = v132PC(0.03 * c.P, 0.02, 0.1); return { ops: [{ type: 'turnStrike', dmg }, { type: 'critAdd', pct: crit }], text: '매 턴 별빛 — ' + dmg + ' 피해 · 치명타 확률 +' + v132PctStr(crit) }; }
     }
   },
+  /* v14.3.2 — HIDDEN 5번째 「해킹의 오브」: 3·6·9·12·15성 고유 능력 (디지털 방화벽 테마) */
+  hid_hack: {
+    names: { 3: '코드 각성', 6: '패킷 차단', 9: '트레이스 정화', 12: '제로데이 프로토콜', 15: '오버라이트 코어' },
+    ms: {
+      3: c => { const hits = Math.min(3, v132R0(0.75 * c.P, 1)); return { ops: [{ type: 'startShield', hits }], text: '전투 시작 파이어월 — 피격 ' + hits + '회 무효' }; },
+      6: c => { const pct = v132PC(0.02 * c.P, 0.03, 0.12); return { ops: [{ type: 'dmgCut', pct }], text: '패킷 차단 — 받는 피해 -' + v132PctStr(pct) }; },
+      9: c => { const n = Math.min(3, v132R0(0.35 * c.P, 1)); return { ops: [{ type: 'purifyTurn', count: n }], text: '적 턴마다 코드가 탄환 ' + n + '발 자동 정화' }; },
+      12: c => { const hits = Math.min(3, v132R0(0.25 * c.P, 1)); const pct = v132PC(0.01 * c.P, 0.02, 0.08); return { ops: [{ type: 'lowHpShield', hits }, { type: 'dmgCut', pct }], text: 'HP 50% 이하 1회 방어막 +' + hits + '회 · 받는 피해 -' + v132PctStr(pct) }; },
+      15: c => { const hits = Math.min(4, v132R0(0.50 * c.P, 2)); const n = Math.min(4, v132R0(0.35 * c.P, 2)); const pct = v132PC(0.012 * c.P, 0.03, 0.15); return { ops: [{ type: 'startShield', hits }, { type: 'purifyTurn', count: n }, { type: 'dmgCut', pct }], text: '전투 시작 방화벽 ' + hits + '회 무효 · 적 턴마다 탄환 ' + n + '발 정화 · 받는 피해 -' + v132PctStr(pct) }; }
+    }
+  },
   leg_time_shard: {
     names: { 3: '되감긴 순간', 6: '균열의 파동', 9: '멈춘 톱니', 12: '영겁의 조각' , 15: '영겁의 톱니' },
     ms: {
@@ -15348,12 +15393,16 @@ function orbEquipStarTotal() {
     counted[id] = true;
     v132MergeStar(total, orbStarBonus(orbEnhLevel(id), def));
   }
-  /* v13.9.9 — ULTRA 장착 시: HIDDEN 4종의 3·6·9·12·15성 고유 능력을 100% 합산 (이미 장착 중인 HIDDEN 은 중복 없이 1회만) */
+  /* v13.9.9 — ULTRA 장착 시: HIDDEN 4종의 3·6·9·12·15성 고유 능력을 합산 (이미 장착 중인 HIDDEN 은 중복 없이 1회만)
+     v14.3.2 — ULTRA 가 대신 발휘하는 몫은 전투 효율 V1399_EFF(78%) 적용 — 직접 장착한 HIDDEN 은 원래 값 그대로 */
   if (hasUltra && typeof v1399UltraSourceIds === 'function') {
     for (const sid of v1399UltraSourceIds()) {
       if (counted[sid]) continue;
       const sdef = ORB_BY_ID[sid]; if (!sdef) continue;
-      v132MergeStar(total, orbStarBonus(orbEnhLevel(sid), sdef));
+      let sb = orbStarBonus(orbEnhLevel(sid), sdef);
+      const eff = (typeof v1399HiddenEffMul === 'function') ? v1399HiddenEffMul(sid) : 1;
+      if (typeof v1399ScaleStarBonus === 'function' && eff !== 1) sb = v1399ScaleStarBonus(sb, eff);
+      v132MergeStar(total, sb);
     }
   }
   return v132ClampStar(total);
@@ -15960,15 +16009,16 @@ function utNavDebug() {
    ===================================================================== */
 
 /* ---------------------------------------------------------- 0) 합성 레시피 */
-const V133_HIDDEN_ORDER = ['hid_flame', 'hid_bolt', 'hid_ice', 'hid_star'];
+const V133_HIDDEN_ORDER = ['hid_flame', 'hid_bolt', 'hid_ice', 'hid_star', 'hid_hack'];
 const V133_HIDDEN_RECIPE = {
   hid_flame: { orbId: 'hid_flame', kind: 'frag', fragKey: 'flame', need: 200, matName: '화염의 파편' },
   hid_bolt: { orbId: 'hid_bolt', kind: 'frag', fragKey: 'bolt', need: 200, matName: '뇌전의 파편' },
   hid_ice: { orbId: 'hid_ice', kind: 'frag', fragKey: 'ice', need: 200, matName: '빙결의 파편' },
-  hid_star: { orbId: 'hid_star', kind: 'dust', need: 200, matName: '별가루' }
+  hid_star: { orbId: 'hid_star', kind: 'dust', need: 200, matName: '별가루' },
+  hid_hack: { orbId: 'hid_hack', kind: 'frag', fragKey: 'hack', need: 200, matName: '해킹 코드' }   /* v14.3.2 — 코어 엔진 클리어 보상 ×200 */
 };
-const V133_FRAG_LABEL = { flame: '화염의 파편', bolt: '뇌전의 파편', ice: '빙결의 파편' };
-const V133_ELEM_LABEL = { fire: '화염', bolt: '뇌전', ice: '빙결', star: '별' };
+const V133_FRAG_LABEL = { flame: '화염의 파편', bolt: '뇌전의 파편', ice: '빙결의 파편', hack: '해킹 코드' };
+const V133_ELEM_LABEL = { fire: '화염', bolt: '뇌전', ice: '빙결', star: '별', hack: '해킹' };
 
 /* HIDDEN 오브별 외형 팔레트 */
 const V133_HIDDEN_LOOK = {
@@ -15991,6 +16041,12 @@ const V133_HIDDEN_LOOK = {
     halo0: 'rgba(212,150,255,0.65)', halo1: 'rgba(130,70,240,0.28)', halo2: 'rgba(30,8,70,0)',
     body0: '#fbf0ff', body1: '#c58bff', body2: '#6a2ad6', body3: '#1a0a4a',
     sym: '#fff6ff', sym2: '#ecd2ff', rim: '#c58bff', accent: '#e2c4ff', ring: 'star'
+  },
+  /* v14.3.2 — 해킹의 오브: 흑요석-금속 껍질 + 에메랄드/매트릭스 그린 + 시안 오로라 */
+  hid_hack: {
+    halo0: 'rgba(0,255,136,0.62)', halo1: 'rgba(20,190,140,0.26)', halo2: 'rgba(4,40,30,0)',
+    body0: '#eafff4', body1: '#00ff88', body2: '#0e8a5a', body3: '#021a10',
+    sym: '#f0fff6', sym2: '#b8ffd8', rim: '#7dffd0', accent: '#45f5ff', ring: 'hack'
   }
 };
 
@@ -16003,9 +16059,10 @@ function v133DrawHiddenOrbIcon(g, cx, cy, R, def) {
     hid_flame: { c0: '#fff6d6', c1: '#ffb43a', c2: '#ff5a1e', c3: '#5a0a12', glow: '255,150,60', halo: '255,90,30', rim: '#ff9a4a', aur: '255,110,200' },
     hid_bolt:  { c0: '#fffff0', c1: '#ffec55', c2: '#f2a618', c3: '#4a2a04', glow: '255,235,90', halo: '255,200,40', rim: '#ffe14d', aur: '255,120,220' },
     hid_ice:   { c0: '#ffffff', c1: '#9feaff', c2: '#3a9cf0', c3: '#0c2c5e', glow: '150,230,255', halo: '80,180,255', rim: '#a8ecff', aur: '190,130,255' },
-    hid_star:  { c0: '#ffffff', c1: '#d49bff', c2: '#7a3ae8', c3: '#1a0a4a', glow: '200,140,255', halo: '150,80,255', rim: '#c58bff', aur: '110,240,255' }
+    hid_star:  { c0: '#ffffff', c1: '#d49bff', c2: '#7a3ae8', c3: '#1a0a4a', glow: '200,140,255', halo: '150,80,255', rim: '#c58bff', aur: '110,240,255' },
+    hid_hack:  { c0: '#f0fff6', c1: '#b8ffd8', c2: '#00ff88', c3: '#0e5a38', glow: '0,255,136', halo: '0,255,136', rim: '#7dffd0', aur: '70,245,255', rim2: '#45f5ff', rim3: '#0e5a38', aur1: 'rgba(0,255,136,0.55)', aur2: 'rgba(69,245,255,0.65)' }   /* v14.3.2 — 해킹 */
   }[id] || { c0: '#ffffff', c1: '#d49bff', c2: '#7a3ae8', c3: '#1a0a4a', glow: '200,140,255', halo: '150,80,255', rim: '#c58bff', aur: '110,240,255' };
-  const kind = id === 'hid_flame' ? 'flame' : id === 'hid_bolt' ? 'bolt' : id === 'hid_ice' ? 'ice' : 'star';
+  const kind = id === 'hid_flame' ? 'flame' : id === 'hid_bolt' ? 'bolt' : id === 'hid_ice' ? 'ice' : id === 'hid_hack' ? 'hack' : 'star';
   const r = R * 0.92, lw = Math.max(0.8, R * 0.04);
   g.save();
 
@@ -16150,6 +16207,56 @@ function v133DrawHiddenOrbIcon(g, cx, cy, R, def) {
     for (let i = 0; i <= 6; i++) { const a = i * TAU / 6 - Math.PI / 2; const px = Math.cos(a) * r * 0.38, py = Math.sin(a) * r * 0.38; if (i === 0) g.moveTo(px, py); else g.lineTo(px, py); }
     g.stroke();
     g.restore();
+  } else if (kind === 'hack') {
+    /* ---- v14.3.2 해킹의 오브: 0/1 코드 폭포 + 네온 헥사 방패 코어 ---- */
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const hgs = Math.max(6, r * 0.29);
+    g.font = hgs.toFixed(1) + 'px "Press Start 2P", monospace';
+    for (let c = 0; c < 5; c++) {
+      const colX = (c - 2) * r * 0.30;
+      for (let k = 0; k < 4; k++) {
+        const tt = (((k / 4) + c * 0.17 + 0.12) % 1 + 1) % 1;
+        const yy = (tt - 0.5) * r * 1.56;
+        const glyph = ((k + c) % 2) ? '0' : '1';
+        g.fillStyle = k === 0 ? 'rgba(216,255,236,0.95)' : (k === 1 ? 'rgba(0,255,136,0.72)' : 'rgba(0,255,136,0.40)');
+        g.fillText(glyph, colX, yy);
+      }
+    }
+    g.restore();
+    /* 네온 헥사 방패 (3겹 스트로크) */
+    g.save();
+    const hexPath = (rad) => {
+      g.beginPath();
+      for (let i = 0; i <= 6; i++) { const a = i * TAU / 6 - Math.PI / 2; const px = Math.cos(a) * rad, py = Math.sin(a) * rad; if (i === 0) g.moveTo(px, py); else g.lineTo(px, py); }
+      g.closePath();
+    };
+    g.globalCompositeOperation = 'lighter';
+    const sr0 = r * 0.64;
+    hexPath(sr0); g.fillStyle = 'rgba(0,255,136,0.14)'; g.fill();
+    for (const pass of [[R * 0.17, 'rgba(0,255,136,0.26)'], [R * 0.085, 'rgba(0,255,136,0.72)'], [R * 0.035, '#d8ffe8']]) {
+      hexPath(sr0); g.strokeStyle = pass[1]; g.lineWidth = pass[0]; g.lineJoin = 'round'; g.stroke();
+    }
+    /* 안쪽 실드 코어 (방패형 아웃라인 + 01) */
+    const sc = r * 0.36;
+    g.beginPath();
+    g.moveTo(0, -sc * 1.05); g.lineTo(sc * 0.86, -sc * 0.74); g.lineTo(sc * 0.86, sc * 0.10);
+    g.quadraticCurveTo(sc * 0.80, sc * 0.74, 0, sc * 1.08);
+    g.quadraticCurveTo(-sc * 0.80, sc * 0.74, -sc * 0.86, sc * 0.10);
+    g.lineTo(-sc * 0.86, -sc * 0.74); g.closePath();
+    g.fillStyle = 'rgba(2,26,16,0.72)'; g.fill();
+    const sg = g.createLinearGradient(0, -sc, 0, sc);
+    sg.addColorStop(0, 'rgba(216,255,236,0.95)'); sg.addColorStop(1, 'rgba(0,255,136,0.6)');
+    g.strokeStyle = sg; g.lineWidth = Math.max(1.2, R * 0.055); g.stroke();
+    g.fillStyle = '#f0fff6'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = Math.max(5, r * 0.23).toFixed(1) + 'px "Press Start 2P", monospace';
+    g.fillText('01', 0, -r * 0.05);
+    g.fillStyle = 'rgba(0,255,136,0.92)';
+    g.font = Math.max(4, r * 0.18).toFixed(1) + 'px "Press Start 2P", monospace';
+    g.fillText('10', 0, r * 0.16);
+    for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.6, rr = sr0 * 0.98; g.fillStyle = 'rgba(216,255,236,0.95)'; g.beginPath(); g.arc(Math.cos(a) * rr, Math.sin(a) * rr, Math.max(0.8, R * 0.035), 0, TAU); g.fill(); }
+    g.restore();
   } else {
     /* ---- 별의 오브: 은하 나선 팔 + 별빛 코어 ---- */
     g.save(); g.globalCompositeOperation = 'lighter';
@@ -16208,7 +16315,7 @@ function v133DrawHiddenOrbIcon(g, cx, cy, R, def) {
 
   /* 4) 오로라 하이라이트 (우하단 림 안쪽 시안→마젠타 크레센트) */
   g.save();
-  g.strokeStyle = (() => { const ag = g.createLinearGradient(cx, cy, cx + r, cy + r); ag.addColorStop(0, 'rgba(110,240,255,0.0)'); ag.addColorStop(0.45, 'rgba(110,240,255,0.55)'); ag.addColorStop(1, 'rgba(255,120,220,0.65)'); return ag; })();
+  g.strokeStyle = (() => { const ag = g.createLinearGradient(cx, cy, cx + r, cy + r); ag.addColorStop(0, 'rgba(110,240,255,0.0)'); ag.addColorStop(0.45, E.aur1 || 'rgba(110,240,255,0.55)'); ag.addColorStop(1, E.aur2 || 'rgba(255,120,220,0.65)'); return ag; })();
   g.lineWidth = Math.max(1.0, R * 0.055); g.lineCap = 'round';
   g.beginPath(); g.arc(cx, cy, r * 0.87, 0.20, 1.42); g.stroke();
   g.restore();
@@ -16219,7 +16326,7 @@ function v133DrawHiddenOrbIcon(g, cx, cy, R, def) {
   g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke();
   const rim = g.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
   rim.addColorStop(0, '#ffffff'); rim.addColorStop(0.22, '#f0e8ff'); rim.addColorStop(0.46, E.rim);
-  rim.addColorStop(0.72, '#ff62b4'); rim.addColorStop(1, '#7a2ad0');
+  rim.addColorStop(0.72, E.rim2 || '#ff62b4'); rim.addColorStop(1, E.rim3 || '#7a2ad0');
   g.strokeStyle = rim; g.lineWidth = rw; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke();
   g.strokeStyle = 'rgba(255,255,255,0.60)'; g.lineWidth = Math.max(0.8, R * 0.03);
   g.beginPath(); g.arc(cx, cy, r - rw * 0.86, 0, TAU); g.stroke();
@@ -16341,7 +16448,9 @@ function v133DrawFragmentIcon(cx, cy, s, key) {
   const pal = {
     flame: { a: '#ffe08a', b: '#ff8a2a', c: '#c8141e', edge: '#5a1a08', rim: '#ffe6a8', glow: '255,140,60', sym: 'flame' },
     bolt: { a: '#fffbd0', b: '#ffe14d', c: '#e09a00', edge: '#5a3c00', rim: '#fff6b0', glow: '255,226,80', sym: 'bolt' },
-    ice: { a: '#f0fdff', b: '#8fe4ff', c: '#2a8ae0', edge: '#0a2c56', rim: '#d8f8ff', glow: '140,220,255', sym: 'snow' }
+    ice: { a: '#f0fdff', b: '#8fe4ff', c: '#2a8ae0', edge: '#0a2c56', rim: '#d8f8ff', glow: '140,220,255', sym: 'snow' },
+    /* v14.3.2 — 해킹 코드: 에메랄드 매트릭스 다이아 + 방패 문양 */
+    hack: { a: '#eafff4', b: '#00ff88', c: '#0e8a5a', edge: '#021a10', rim: '#b8ffd8', glow: '0,255,136', sym: 'shield' }
   }[key] || { a: '#ffe08a', b: '#ff8a2a', c: '#c8141e', edge: '#5a1a08', rim: '#ffe6a8', glow: '255,140,60', sym: 'flame' };
   ctx.save();
   // 후광
@@ -16406,7 +16515,7 @@ function v133CraftHidden(orbId) {
     const _josa = (_lc >= 0 && _lc % 28 > 0) ? '이' : '가';
     return { ok: false, err: rc.matName + _josa + ' 부족해요! (' + have + ' / ' + rc.need + ')' };
   }
-  if (rc.kind === 'frag') { if (!orbStore.frags) orbStore.frags = { flame: 0, bolt: 0, ice: 0 }; orbStore.frags[rc.fragKey] = have - rc.need; }
+  if (rc.kind === 'frag') { if (!orbStore.frags) orbStore.frags = { flame: 0, bolt: 0, ice: 0, hack: 0 }; orbStore.frags[rc.fragKey] = have - rc.need; }
   else orbStore.dust = have - rc.need;
   const before = orbStore.owned[orbId] || 0;
   orbStore.owned[orbId] = before + 1;
@@ -16420,11 +16529,13 @@ function v133CraftHidden(orbId) {
 
 /* ---------------------------------------------------------- 5) HIDDEN 합성 탭 UI */
 function v133HiddenTabGeom() {
+  /* v14.3.2 — 5번째 「해킹의 오브」 카드까지 390×844 무스크롤 한 화면에 */
   const top = 86;
-  const bannerH = 62, matY = top + bannerH + 8, matH = 38;
-  const listTop = matY + matH + 10;
-  const cardH = Math.floor((838 - listTop - 3 * 7) / 4);
-  return { top, bannerH, matY, matH, listTop, cardH };
+  const bannerH = 62, matY = top + bannerH + 8, matH = 36;
+  const listTop = matY + matH + 8;
+  const gap = 5;
+  const cardH = Math.floor((838 - listTop - 4 * gap) / 5);
+  return { top, bannerH, matY, matH, listTop, cardH, gap };
 }
 function v133DrawHiddenTab() {
   const t = G.t, st = orbStore;
@@ -16448,41 +16559,42 @@ function v133DrawHiddenTab() {
   ctx.strokeStyle = eg; ctx.lineWidth = 2.2; ctx.stroke();
   txt('<<HIDDEN>>', x + 14, L.top + 7, 16.5, '#ffffff', { kfont: false, df: true, shadow: true });
   txt('비스트 합성', x + 140, L.top + 11, 11.0, '#ffd0f4', { kfont: true, df: true, shadow: true });
-  txt('파편 ×200 → 해당 속성 오브 · 별가루 ×200 → 별의 오브', x + 14, L.top + 29, 7.0, 'rgba(244,226,255,0.92)', { kfont: true });
-  txt('제작(뽑기)·선택상자·상점 제외 — 합성 전용 4종', x + 14, L.top + 40, 6.8, 'rgba(255,208,244,0.85)', { kfont: true });
-  txt('HIDDEN 4종 15성 MAX → ULTRA 각성!', x + 14, L.top + 51, 6.9, '#ffe58a', { kfont: true, kb: true });
+  txt('파편·별가루 ×200 합성 · 해킹 코드 ×200 → 해킹의 오브', x + 14, L.top + 29, 7.0, 'rgba(244,226,255,0.92)', { kfont: true });
+  txt('제작·선택상자·상점 제외 — 합성 전용 5종', x + 14, L.top + 40, 6.8, 'rgba(255,208,244,0.85)', { kfont: true });
+  txt('ULTRA 합체 = 화염·뇌전·빙결·별 4종 15성 MAX (해킹 제외)', x + 14, L.top + 51, 6.4, '#ffe58a', { kfont: true, kb: true });
   /* v13.9.9 — 최상위 ULTRA 「제네시스 에너지」 각성 / 합체 버튼 (배너 오른쪽) */
   if (typeof v1399DrawUltraFuseButton === 'function') v1399DrawUltraFuseButton(x + w - 10 - 114, L.top + 8, 114, 46);
 
-  // ---- 재료 현황 스트립 (파편 3종 + 오브 가루)
+  // ---- 재료 현황 스트립 (파편 3종 + 별가루 + v14.3.2 해킹 코드)
   const mats = [
     { key: 'flame', label: '화염 파편', col: '#ff9a4a' },
     { key: 'bolt', label: '뇌전 파편', col: '#ffe14d' },
     { key: 'ice', label: '빙결 파편', col: '#8fe4ff' },
-    { key: 'dust', label: '별가루', col: '#ffe9a8' }
+    { key: 'dust', label: '별가루', col: '#ffe9a8' },
+    { key: 'hack', label: '해킹 코드', col: '#7dffd0' }
   ];
-  const gap = 5, mw = Math.floor((w - gap * 3) / 4);
-  for (let i = 0; i < 4; i++) {
+  const gap = 4, mw = Math.floor((w - gap * 4) / 5);
+  for (let i = 0; i < mats.length; i++) {
     const mt = mats[i], mx = x + i * (mw + gap);
     roundRect(mx, L.matY, mw, L.matH, 8);
     const mg0 = ctx.createLinearGradient(mx, L.matY, mx, L.matY + L.matH);
-    mg0.addColorStop(0, 'rgba(34,16,56,0.94)'); mg0.addColorStop(1, 'rgba(12,6,22,0.94)');
+    mg0.addColorStop(0, mt.key === 'hack' ? 'rgba(6,40,28,0.95)' : 'rgba(34,16,56,0.94)'); mg0.addColorStop(1, 'rgba(12,6,22,0.94)');
     ctx.fillStyle = mg0; ctx.fill();
-    ctx.strokeStyle = 'rgba(200,160,255,0.45)'; ctx.lineWidth = 1.1; ctx.stroke();
-    if (mt.key === 'dust') { if (typeof drawDustIcon === 'function') drawDustIcon(mx + 14, L.matY + L.matH / 2, 8.5); }
-    else v133DrawFragmentIcon(mx + 14, L.matY + L.matH / 2, 10.5, mt.key);
-    txt(mt.label, mx + 27, L.matY + 4.5, 7.0, 'rgba(240,226,255,0.88)', { kfont: true, kb: true });
+    ctx.strokeStyle = mt.key === 'hack' ? 'rgba(125,255,208,0.62)' : 'rgba(200,160,255,0.45)'; ctx.lineWidth = 1.1; ctx.stroke();
+    if (mt.key === 'dust') { if (typeof drawDustIcon === 'function') drawDustIcon(mx + 12, L.matY + L.matH / 2, 8.0); }
+    else v133DrawFragmentIcon(mx + 12, L.matY + L.matH / 2, 9.6, mt.key);
+    txt(mt.label, mx + 23, L.matY + 4.2, mt.key === 'hack' ? 6.3 : 6.8, 'rgba(240,226,255,0.88)', { kfont: true, kb: true });
     const cnt = mt.key === 'dust' ? (st.dust || 0) : ((st.frags && st.frags[mt.key]) || 0);
-    txt('×' + orbFmtK(cnt), mx + 27, L.matY + 15.4, 10.2, cnt >= 200 ? mt.col : '#ffffff', { kfont: false, df: true });
+    txt('×' + orbFmtK(cnt), mx + 23, L.matY + 14.2, 9.6, cnt >= 200 ? mt.col : '#ffffff', { kfont: false, df: true });
   }
 
-  // ---- HIDDEN 오브 4종 합성 카드
-  for (let i = 0; i < 4; i++) {
+  // ---- HIDDEN 오브 5종 합성 카드 (v14.3.2 — 5번째 해킹의 오브)
+  for (let i = 0; i < V133_HIDDEN_ORDER.length; i++) {
     const orbId = V133_HIDDEN_ORDER[i];
     const def = ORB_BY_ID[orbId];
     const rc = V133_HIDDEN_RECIPE[orbId];
     const chk = v133HiddenCanCraft(orbId);
-    const cy0 = L.listTop + i * (L.cardH + 7);
+    const cy0 = L.listTop + i * (L.cardH + L.gap);
     const owned = orbStore.owned[orbId] || 0;
     const lv = orbEnhLevel(orbId);
     roundRect(x, cy0, w, L.cardH, 12);
@@ -16496,55 +16608,57 @@ function v133DrawHiddenTab() {
     rg.addColorStop(0, '#ffffff'); rg.addColorStop(0.38, '#e6d8ff'); rg.addColorStop(0.7, look.rim); rg.addColorStop(1, '#a44cff');
     ctx.strokeStyle = rg; ctx.lineWidth = 1.7; ctx.stroke(); ctx.restore();
     // 오브 아이콘 (탭하면 상세)
-    drawOrbMini(x + 42, cy0 + 44, 30, def, 1);
+    const cxI = x + 40, cyI = cy0 + 40;
+    drawOrbMini(cxI, cyI, 25, def, 1);
     orbCardHitRect('orb_card_' + orbId, x, cy0, w - 96, L.cardH);
     // 이름 + HIDDEN 배지 (이름 폭을 재어 배지 왼쪽 끝을 이름 뒤 9px에 딱 맞춤 — 겹침 없음)
-    const nameW = measure(def.name, 14.6, true, { df: true });
-    txt(def.name, x + 82, cy0 + 8.2, 14.6, '#ffffff', { kfont: true, df: true, shadow: true });
-    const hbH = 15, hbW = hbH * 4.7;
-    drawOrbHexBadge(x + 82 + nameW + 9 + hbW / 2, cy0 + 16.5, hbH, 'hidden', {});
+    const nameW = measure(def.name, 14.0, true, { df: true });
+    txt(def.name, x + 78, cy0 + 7.4, 14.0, '#ffffff', { kfont: true, df: true, shadow: true });
+    const hbH = 14.5, hbW = hbH * 4.7;
+    drawOrbHexBadge(x + 78 + nameW + 9 + hbW / 2, cy0 + 15.4, hbH, 'hidden', {});
     const trN = (typeof v138TransLevel === 'function') ? v138TransLevel(orbId) : 0;
-    txt(owned ? ('보유 ×' + owned + '  ·  승급 ' + lv + '성') : '미보유', x + w - 12, cy0 + 9.4, 8.4, owned ? '#ffe9a8' : 'rgba(255,255,255,0.55)', { align: 'right', kfont: true, kb: true });
-    /* v13.8.0 — 초월 +N 배지 · v13.9.4: 오브 아이콘 바로 아래 중앙에 단정하게 */
+    txt(owned ? ('보유 ×' + owned + '  ·  승급 ' + lv + '성') : '미보유', x + w - 10, cy0 + 8.6, 8.2, owned ? '#ffe9a8' : 'rgba(255,255,255,0.55)', { align: 'right', kfont: true, kb: true });
+    /* v13.8.0 — 초월 +N 배지 · v14.3.2: 5카드 컴팩트 — 아이콘 아래 */
     if (owned && trN > 0 && typeof v138DrawTransBadge === 'function') {
-      const tbh = 12.5, tbw = Math.max(tbh * 2.4, v138TransBadgeW(trN, 6.2));
-      v138DrawTransBadge(x + 42 + tbw / 2, cy0 + 80, tbh, trN, 6.2);
+      const tbh = 11.5, tbw = Math.max(tbh * 2.4, v138TransBadgeW(trN, 5.8));
+      v138DrawTransBadge(cxI + tbw / 2, cy0 + 73, tbh, trN, 5.8);
     }
-    /* v13.9.5 — 승급 별 배지(1~15성): 아이콘 아래 왼쪽 빈 공간에 겹침 없이 (진행 바 x+82 왼쪽) */
+    /* v13.9.5 — 승급 별 배지(1~15성): 아이콘 아래 왼쪽 빈 공간에 겹침 없이 (진행 바 x+78 왼쪽) */
     if (owned && lv >= 1 && typeof drawOrbEnhRow === 'function') {
-      drawOrbEnhRow(x + 46, cy0 + L.cardH - 30, 4.0, lv, { big: true, maxW: 64, maxH: 22, fs: 5.4, pill: 'corner', padX: 0.5, padY: 0.5 });
+      drawOrbEnhRow(cxI, cy0 + L.cardH - 29, 3.8, lv, { big: true, maxW: 58, maxH: 20, fs: 5.2, pill: 'corner', padX: 0.4, padY: 0.4 });
     }
-    // 효과 요약 (2~3줄)
+    // 효과 요약 (최대 5줄 — 카드 높이에 맞춤, 진행 바 위까지)
     const lines = orbEffectLines(def, lv);
-    let ly = cy0 + 32, fs = 7.8;
-    const tw = w - 82 - 12;
+    let ly = cy0 + 27, fs = 7.6;
+    const tw = w - 78 - 10;
     const wrapped = [];
     for (const ln of lines) for (const ww of wrapText(ln, tw, fs, true)) wrapped.push(ww);
-    for (let k = 0; k < Math.min(wrapped.length, L.cardH > 150 ? 7 : 6); k++) {
+    const maxLines = L.cardH >= 140 ? 7 : 5;
+    for (let k = 0; k < Math.min(wrapped.length, maxLines); k++) {
       let s = wrapped[k];
-      if (k === wrapped.length - 1 && wrapped.length > (L.cardH > 150 ? 7 : 6)) s = s.slice(0, Math.max(1, s.length - 1)) + '…';
-      txt(s, x + 82, ly, fs, k === 0 ? '#ffd8f6' : '#e8dcff', { kfont: true });
-      ly += 11.6;
+      if (k === wrapped.length - 1 && wrapped.length > maxLines) s = s.slice(0, Math.max(1, s.length - 1)) + '…';
+      txt(s, x + 78, ly, fs, k === 0 ? '#ffd8f6' : '#e8dcff', { kfont: true });
+      ly += 11.2;
     }
     // 진행 바 + 합성 버튼
-    const bx = x + 82, bw = w - 82 - 12 - 86, by = cy0 + L.cardH - 26, bh = 7;
-    roundRect(bx, by, bw, bh, 3.5); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
+    const bx = x + 78, bw = w - 78 - 10 - 84, by = cy0 + L.cardH - 24, bh = 6.5;
+    roundRect(bx, by, bw, bh, 3.25); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
     const pk = clamp(chk.have / Math.max(1, chk.need), 0, 1);
     if (pk > 0) {
-      roundRect(bx, by, Math.max(4, bw * pk), bh, 3.5);
+      roundRect(bx, by, Math.max(4, bw * pk), bh, 3.25);
       const pg = ctx.createLinearGradient(bx, by, bx + bw, by);
-      pg.addColorStop(0, '#ff9ad4'); pg.addColorStop(1, '#c58bff');
+      pg.addColorStop(0, orbId === 'hid_hack' ? '#7dffd0' : '#ff9ad4'); pg.addColorStop(1, orbId === 'hid_hack' ? '#45f5ff' : '#c58bff');
       ctx.fillStyle = pk >= 1 ? '#ffe58a' : pg; ctx.fill();
     }
-    txt(rc.matName + ' ' + orbFmtK(chk.have) + ' / ' + chk.need, bx, by - 12, 7.8, chk.ok ? '#ffe58a' : 'rgba(225,235,255,0.78)', { kfont: true });
-    const ubw = 80, ubh = 28, ubx = x + w - 12 - ubw, uby = cy0 + L.cardH - 38;
+    txt(rc.matName + ' ' + orbFmtK(chk.have) + ' / ' + chk.need, bx, by - 11, 7.4, chk.ok ? '#ffe58a' : 'rgba(225,235,255,0.78)', { kfont: true });
+    const ubw = 80, ubh = 27, ubx = x + w - 10 - ubw, uby = cy0 + L.cardH - 36;
     roundRect(ubx, uby, ubw, ubh, 9);
     if (chk.ok) {
       const ug = ctx.createLinearGradient(ubx, uby, ubx, uby + ubh);
       ug.addColorStop(0, '#ffe6ff'); ug.addColorStop(0.45, '#ff8ad0'); ug.addColorStop(1, '#8a34e0');
       ctx.fillStyle = ug; ctx.fill(); ctx.strokeStyle = '#fff6ff'; ctx.lineWidth = 1.5; ctx.stroke();
-      txt(owned ? '합성 +1' : '합성', ubx + ubw / 2, uby + 3.6, 10.2, '#2a0630', { align: 'center', kfont: true, df: true });
-      txt(rc.need + '개 소모', ubx + ubw / 2, uby + 15.6, 7.0, 'rgba(42,6,48,0.85)', { align: 'center', kfont: true, kb: true });
+      txt(owned ? '합성 +1' : '합성', ubx + ubw / 2, uby + 3.2, 9.8, '#2a0630', { align: 'center', kfont: true, df: true });
+      txt(rc.need + '개 소모', ubx + ubw / 2, uby + 14.8, 6.8, 'rgba(42,6,48,0.85)', { align: 'center', kfont: true, kb: true });
     } else {
       ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.2; ctx.stroke();
@@ -16552,8 +16666,8 @@ function v133DrawHiddenTab() {
       ubg2.addColorStop(0, 'rgba(40,32,66,0.7)'); ubg2.addColorStop(1, 'rgba(14,10,26,0.82)');
       ctx.fillStyle = ubg2; ctx.fill();
       ctx.strokeStyle = 'rgba(190,160,245,0.26)'; ctx.lineWidth = 1.1; ctx.stroke();
-      txt('재료 부족', ubx + ubw / 2, uby + 3.8, 9.2, 'rgba(215,225,250,0.55)', { align: 'center', kfont: true, df: true });
-      txt(orbFmtK(Math.max(0, rc.need - chk.have)) + '개 더', ubx + ubw / 2, uby + 15.6, 7.0, 'rgba(215,225,250,0.45)', { align: 'center', kfont: true });
+      txt('재료 부족', ubx + ubw / 2, uby + 3.4, 9.0, 'rgba(215,225,250,0.55)', { align: 'center', kfont: true, df: true });
+      txt(orbFmtK(Math.max(0, rc.need - chk.have)) + '개 더', ubx + ubw / 2, uby + 14.8, 6.8, 'rgba(215,225,250,0.45)', { align: 'center', kfont: true });
     }
     uiRect('v133_craft_' + orbId, ubx, uby, ubw, ubh);
   }
@@ -16615,7 +16729,7 @@ function v133ElemDamageScale(n, kind, status) {
     if (status === 'fire') {
       let m0 = 1;
       const f = v133HiddenEquipped().find(d => d.hid.elem === 'fire');
-      if (f) m0 *= (1 - _resOf(f));
+      if (f) m0 *= (1 - _resOf(f) * ((typeof v1399HiddenEffMul === 'function') ? v1399HiddenEffMul(f.id) : 1));   /* v14.3.2 — ULTRA 합산 몫은 78% */
       const br0 = _bondRes('fire');
       if (br0 > 0) m0 *= (1 - br0);
       return m0 === 1 ? n : Math.max(1, Math.round(n * m0));
@@ -16624,8 +16738,8 @@ function v133ElemDamageScale(n, kind, status) {
   }
   let m = 1;
   for (const d of v133HiddenEquipped()) {
-    if (!d.hid || !d.hid.elem || d.hid.elem === 'star') continue;
-    if (be === 'all' || be === d.hid.elem) m *= (1 - _resOf(d));
+    if (!d.hid || !d.hid.elem || d.hid.elem === 'star' || d.hid.elem === 'hack') continue;   /* v14.3.2 — 해킹은 원소 상성 없음 */
+    if (be === 'all' || be === d.hid.elem) m *= (1 - _resOf(d) * ((typeof v1399HiddenEffMul === 'function') ? v1399HiddenEffMul(d.id) : 1));   /* v14.3.2 — ULTRA 합산 몫 78% */
   }
   /* v14.1.0 — 오브 인연 「4대 원소의 지배자」·「화염의 맹세」·「뇌전의 교향곡」·「만년설의 서약」: 원소 피해 추가 감소 */
   const br = _bondRes(be);
@@ -16639,22 +16753,24 @@ function v133ElemAtkMul() {
   const be = v133BossElem(); if (!be) return 1;
   let m = 1;
   for (const d of v133HiddenEquipped()) {
-    if (!d.hid || !d.hid.elem || d.hid.elem === 'star') continue;
-    if (be === 'all' || be === d.hid.elem) m *= (1 + ((typeof v138HidVs === 'function') ? v138HidVs(d) : (d.hid.vs != null ? d.hid.vs : 0.15)));
+    if (!d.hid || !d.hid.elem || d.hid.elem === 'star' || d.hid.elem === 'hack') continue;   /* v14.3.2 — 해킹은 원소 상성 없음 */
+    if (be === 'all' || be === d.hid.elem) m *= (1 + ((typeof v138HidVs === 'function') ? v138HidVs(d) : (d.hid.vs != null ? d.hid.vs : 0.15)) * ((typeof v1399HiddenEffMul === 'function') ? v1399HiddenEffMul(d.id) : 1));   /* v14.3.2 — ULTRA 합산 몫 78% */
   }
   return m;
 }
 /* 전투 중인 HIDDEN 오브의 현재(강화·승급·v13.8.0 초월 반영) 패시브 수치 — UI/검증용 */
 function v133HiddenStats() {
-  const out = { equipped: [], elemRes: {}, elemVs: {}, dustPct: 0, dustFlat: 20, dustMul: 1, transcend: {} };
+  const out = { equipped: [], elemRes: {}, elemVs: {}, dustPct: 0, dustFlat: 20, dustMul: 1, transcend: {}, ultraEff: (typeof V1399_EFF === 'number') ? V1399_EFF : 1 };
   for (const d of v133HiddenEquipped()) {
     const lv = (typeof orbEnhLevel === 'function') ? orbEnhLevel(d.id) : 0;
     const tr = (typeof v138TransLevel === 'function') ? v138TransLevel(d.id) : 0;
     const st = (typeof v138HidStat === 'function') ? v138HidStat(d, tr) : null;
     const e = d.hid.elem;
-    /* 원소 피해 감소·주는 피해: 기본(25%/15%) + 초월 성장 (상한 65%/100%) — 실제 전투 공식과 동일 */
-    if (d.hid.res || (st && st.res != null)) out.elemRes[e] = (st && st.res != null) ? st.res : (d.hid.res != null ? d.hid.res : 0.25);
-    if (d.hid.vs || (st && st.vs != null)) out.elemVs[e] = (st && st.vs != null) ? st.vs : (d.hid.vs != null ? d.hid.vs : 0.15);
+    /* 원소 피해 감소·주는 피해: 기본(25%/15%) + 초월 성장 (상한 65%/100%) — 실제 전투 공식과 동일 (ULTRA 합산 몫은 78%) */
+    const elemOrb = (e === 'fire' || e === 'bolt' || e === 'ice');
+    const eff = (typeof v1399HiddenEffMul === 'function') ? v1399HiddenEffMul(d.id) : 1;
+    if (elemOrb && (d.hid.res || (st && st.res != null))) { const rv = (st && st.res != null) ? st.res : (d.hid.res != null ? d.hid.res : 0.25); out.elemRes[e] = Math.round(rv * eff * 1000) / 1000; }
+    if (elemOrb && (d.hid.vs || (st && st.vs != null))) { const vv = (st && st.vs != null) ? st.vs : (d.hid.vs != null ? d.hid.vs : 0.15); out.elemVs[e] = Math.round(vv * eff * 1000) / 1000; }
     if (d.hid.dustPct) {
       /* 별가루: 기존처럼 강화·승급 고유배율 반영 + 초월 성장 */
       const fm = (typeof orbForgeMul === 'function') ? orbForgeMul(typeof orbForgeLevel === 'function' ? orbForgeLevel(d.id) : 0) : 1;
@@ -16664,6 +16780,7 @@ function v133HiddenStats() {
       out.dustPct = (st && st.dustPct != null) ? Math.min(1.0, st.dustPct * mul) : d.hid.dustPct * mul;
       out.dustFlat = (st && st.dustFlat != null) ? st.dustFlat : (d.hid.dustFlat || 20);
     }
+    if (d.id === 'hid_hack') { out.hackDur = (st && st.hackDur != null) ? st.hackDur : (typeof v1432HackBaseDur === 'function' ? v1432HackBaseDur() : 3.0); out.hackUses = 5; }
     out.transcend[d.id] = tr;
     out.equipped.push({ id: d.id, name: d.name, lv: lv, trans: tr });
   }
@@ -16745,7 +16862,7 @@ const V133_HIDDEN_DEBUG = {
   craft(id) { return v133CraftHidden(id); },
   inv() { return { frags: Object.assign({}, orbStore.frags), dust: orbStore.dust, owned: Object.assign({}, orbStore.owned), shards: Object.assign({}, orbStore.shards), enhance: Object.assign({}, orbStore.enhance) }; },
   stats() { return v133HiddenStats(); },
-  setFrag(key, n) { if (!orbStore.frags) orbStore.frags = { flame: 0, bolt: 0, ice: 0 }; orbStore.frags[key] = n; orbSave(); return orbStore.frags[key]; },
+  setFrag(key, n) { if (!orbStore.frags) orbStore.frags = { flame: 0, bolt: 0, ice: 0, hack: 0 }; orbStore.frags[key] = n; orbSave(); return orbStore.frags[key]; },
   setDust(n) { orbStore.dust = n; orbSave(); return orbStore.dust; },
   elemOfBoss(id) { return v133BossElem(id); }
 };
@@ -16945,7 +17062,7 @@ function v133GolemClearAndReward(id) {
   const info = v133GolemRewardInfo(id);
   orbStore.golemClears += 1;
   if (info.kind === 'dust') orbStore.dust = (orbStore.dust || 0) + info.amount;
-  else { if (!orbStore.frags) orbStore.frags = { flame: 0, bolt: 0, ice: 0 }; orbStore.frags[info.fragKey] = (orbStore.frags[info.fragKey] || 0) + info.amount; }
+  else { if (!orbStore.frags) orbStore.frags = { flame: 0, bolt: 0, ice: 0, hack: 0 }; orbStore.frags[info.fragKey] = (orbStore.frags[info.fragKey] || 0) + info.amount; }
   orbSave();
   return { ok: true, clears: orbStore.golemClears, left: Infinity, reward: info };
 }
@@ -23669,7 +23786,9 @@ const V138_TR = {
   FLAME_HEAL_STEP: 0.005, FLAME_HEAL_CAP: 0.35, // 화염 각성 회복: 최대 HP 10% → 35%
   BOLT_SLOW_STEP: 0.005, BOLT_SLOW_CAP: 0.75,   // 뇌전 각성 감속: 50% → 75%
   BOLT_HEAL_STEP: 0.5, BOLT_HEAL_CAP: 60,       // 뇌전 각성 회복: 15 → 40
-  ICE_HEAL_STEP: 0.5, ICE_HEAL_CAP: 40          // 빙결 각성 추가 회복: +5 → +30
+  ICE_HEAL_STEP: 0.5, ICE_HEAL_CAP: 40,         // 빙결 각성 추가 회복: +5 → +30
+  /* v14.3.2 — 해킹의 오브 「해킹 방어막」 최대 지속: 3.0초 → 4.0초 (1회 방어 시 깨짐은 그대로) */
+  HACK_DUR_STEP: 0.02, HACK_DUR_CAP: 4.0
 };
 /* 확률 곡선 — 목표 초월 단계(t = 현재+1) 밴드별 선형 하강 */
 const V138_TR_BANDS = [
@@ -23740,7 +23859,7 @@ function v138TryTranscend(id, forceRoll) {
   /* 재료 소모 (성공·실패 무관) */
   for (let i = 0; i < chk.mats.length; i++) {
     const m = chk.mats[i];
-    if (m.kind === 'frag') { if (!orbStore.frags) orbStore.frags = { flame: 0, bolt: 0, ice: 0 }; orbStore.frags[m.fragKey] = Math.max(0, m.have - m.need); }
+    if (m.kind === 'frag') { if (!orbStore.frags) orbStore.frags = { flame: 0, bolt: 0, ice: 0, hack: 0 }; orbStore.frags[m.fragKey] = Math.max(0, m.have - m.need); }
     else orbStore.dust = Math.max(0, (orbStore.dust || 0) - m.need);
   }
   const roll = (forceRoll != null) ? Number(forceRoll) : Math.random();
@@ -23768,13 +23887,18 @@ function v138HidStat(def, t) {
   if (!def || !def.hid) return out;
   t = clamp(Math.floor(Number(t) || 0), 0, V138_TR_MAX);
   const hid = def.hid;
-  if (hid.elem && hid.elem !== 'star') {
+  if (hid.elem && hid.elem !== 'star' && hid.elem !== 'hack' && hid.elem !== 'genesis') {
     out.res = Math.min(V138_TR.RES_CAP, Math.round(((hid.res != null ? hid.res : 0.25) + V138_TR.RES_STEP * t) * 1000) / 1000);
     out.vs = Math.min(V138_TR.VS_CAP, Math.round(((hid.vs != null ? hid.vs : 0.15) + V138_TR.VS_STEP * t) * 1000) / 1000);
   }
   if (hid.elem === 'star') {
     out.dustPct = Math.min(V138_TR.DUST_PCT_CAP, Math.round(((hid.dustPct != null ? hid.dustPct : 0.15) + V138_TR.DUST_PCT_STEP * t) * 1000) / 1000);
     out.dustFlat = Math.min(V138_TR.DUST_FLAT_CAP, Math.round((hid.dustFlat != null ? hid.dustFlat : 20) + V138_TR.DUST_FLAT_STEP * t));
+  }
+  /* v14.3.2 — 해킹의 오브: 해킹 방어막 최대 지속 시간 (0초월 = 3.0초 정확) */
+  if (hid.elem === 'hack' || def.id === 'hid_hack') {
+    const baseDur = (def.active && def.active.dur != null) ? def.active.dur : 3.0;
+    out.hackDur = Math.min(V138_TR.HACK_DUR_CAP, Math.round((baseDur + V138_TR.HACK_DUR_STEP * t) * 100) / 100);
   }
   const a = def.active || {};
   if (a.kind === 'hid_flame') out.healPct = Math.min(V138_TR.FLAME_HEAL_CAP, Math.round(((a.healPct != null ? a.healPct : 0.10) + V138_TR.FLAME_HEAL_STEP * t) * 1000) / 1000);
@@ -23800,6 +23924,7 @@ function v138ScaleHiddenActive(def, out) {
     if (st.slowPct != null) o.patSpdMul = Math.round((1 - st.slowPct) * 1000) / 1000;
     if (st.boltHeal != null) o.heal = st.boltHeal;
   } else if (o.kind === 'hid_ice' && st.iceHeal != null) o.nextHeal = st.iceHeal;
+  else if (o.kind === 'hid_hack' && st.hackDur != null) o.dur = st.hackDur;
   return o;
 }
 /* 히든 오브 실시간 설명문 (초월 수치 반영 · × 배수 표기 없음) */
@@ -23819,6 +23944,13 @@ function v138HiddenDesc(def) {
   if (def.id === 'hid_star') {
     return '【패시브】 승리 시 얻는 별가루·골렘 파편 +' + v138PctStr(st.dustPct) + '% + ' + st.dustFlat + '개';
   }
+  if (def.id === 'hid_hack') {
+    const lvH = (typeof orbEnhLevel === 'function') ? orbEnhLevel(def.id) : 0;
+    const pH = (typeof orbEnhPass === 'function') ? orbEnhPass(def, lvH) : (def.pass || {});
+    const iv = pH.invulnAdd != null ? pH.invulnAdd : 0.12;
+    const dur = st.hackDur != null ? st.hackDur : 3.0;
+    return '【패시브】 피격 무적 +' + (Math.round(iv * 1000) / 1000) + '초 (디지털 재부팅) ｜ 【ACTIVE · 해킹 방어막】 내 턴 아닐 때 발동 · 전투당 5회 · ' + (Math.round(dur * 10) / 10).toFixed(1) + '초 지속 (1회 방어 시 깨짐) — 0101 코드 방어막이 보스 공격·탄환·빔 피해 0 완전 무효(BLOCKED) + 방어 직후 짧은 무적 0.4초';
+  }
   return def.desc || '';
 }
 /* 다음 초월(+1) 미리보기 문구 줄 (최대 2줄) */
@@ -23835,6 +23967,7 @@ function v138PreviewLines(def) {
     if (A.slowPct != null) fin.push('뇌전 각성 감속 ' + Math.round(A.slowPct * 100) + '%');
     if (A.boltHeal != null) fin.push('뇌전 각성 회복 ' + A.boltHeal);
     if (A.iceHeal != null) fin.push('빙결 각성 회복 +' + A.iceHeal);
+    if (A.hackDur != null) fin.push('해킹 방어막 최대 ' + A.hackDur.toFixed(1) + '초 (1회 방어 시 깨짐)');
     return [fin.slice(0, 2).join(' · '), fin.slice(2, 4).join(' · ')].filter(s => s);
   }
   const out = [];
@@ -23844,6 +23977,7 @@ function v138PreviewLines(def) {
   if (A.slowPct != null) out.push('뇌전 각성 감속  ' + Math.round(A.slowPct * 100) + '% → ' + Math.round(B.slowPct * 100) + '%');
   if (A.boltHeal != null) out.push('뇌전 각성 회복  ' + A.boltHeal + ' → ' + B.boltHeal);
   if (A.iceHeal != null) out.push('빙결 각성 추가 회복  +' + A.iceHeal + ' → +' + B.iceHeal);
+  if (A.hackDur != null) out.push('해킹 방어막 최대 지속  ' + A.hackDur.toFixed(1) + '초 → ' + B.hackDur.toFixed(1) + '초 (1회 방어 시 깨짐)');
   return out;
 }
 
@@ -24755,7 +24889,7 @@ function v1398Exchange(id, qty, reward, sub) {
     orbStore.dust = (orbStore.dust || 0) + pv.gain;
     res.gain = pv.gain; res.dust = orbStore.dust;
   } else if (reward === 'frag') {
-    if (!orbStore.frags) orbStore.frags = { flame: 0, bolt: 0, ice: 0 };
+    if (!orbStore.frags) orbStore.frags = { flame: 0, bolt: 0, ice: 0, hack: 0 };
     orbStore.frags[pv.fragKey] = (orbStore.frags[pv.fragKey] || 0) + pv.gain;
     res.gain = pv.gain; res.fragKey = pv.fragKey; res.frag = orbStore.frags[pv.fragKey];
   } else if (reward === 'ticket') {
@@ -25127,7 +25261,40 @@ const V1398_DEBUG = {
 /* ---------------------------------------------------------- 0) 상수 */
 const V1399_ULTRA_ID = 'ultra_genesis';
 const V1399_FUSE_IDS = ['hid_flame', 'hid_bolt', 'hid_ice', 'hid_star'];
+const V1399_EFF = 0.78;   /* v14.3.2 — ULTRA 「제네시스 에너지」 HIDDEN 4종 합산 전투 효율 78% (밸런스 완화: 100% → 78%) */
 const V1399_ADMIN_CODE = 'QTRNMMFR';
+/* v14.3.2 — ULTRA 로 합산 발휘되는 HIDDEN 효과에만 적용하는 효율 배율.
+   · 직접 장착한 HIDDEN 오브(hid_flame 등)는 원래 수치 그대로 (eff = 1)
+   · ULTRA 「제네시스 에너지」가 대신 발휘하는 몫만 V1399_EFF (0.78) */
+function v1399HiddenEffMul(id) {
+  if (typeof orbStore === 'undefined' || !orbStore || !Array.isArray(orbStore.equipped)) return 1;
+  let hasUltra = false;
+  for (let i = 0; i < orbStore.equipped.length; i++) { const d = ORB_BY_ID[orbStore.equipped[i]]; if (d && d.rarity === 'ultra') { hasUltra = true; break; } }
+  if (!hasUltra) return 1;
+  if (id && orbStore.equipped.indexOf(id) >= 0) return 1;   /* 직접 장착 HIDDEN 은 원래 값 그대로 */
+  return V1399_EFF;
+}
+/* v14.3.2 — ULTRA 가 합산하는 HIDDEN 승급 성(고유 능력) 보너스를 전투 효율 78% 로 스케일 */
+function v1399ScaleStarBonus(src, eff) {
+  if (!src) return src;
+  if (eff == null) eff = V1399_EFF;
+  if (eff === 1) return src;
+  const o = Object.assign({}, src);
+  o.ward = Object.assign({}, src.ward || {});
+  const round4 = (v) => Math.round(v * 10000) / 10000;
+  for (const k in src) {
+    if (k === 'ward') continue;
+    const v = src[k]; if (typeof v !== 'number' || !v) continue;
+    if (k === 'effectMul') o[k] = round4(1 + (v - 1) * eff);
+    else if (k === 'startSlowMul') o[k] = round4(1 - (1 - v) * eff);
+    else if (k === 'executeThresh' || k === 'firstCrit') o[k] = v;
+    else if (k === 'thornsDmg' || k === 'startStrike' || k === 'turnStrike' || k === 'siphonDmg' || k === 'hpFlat') o[k] = Math.round(v * eff);
+    else if (k === 'startShield' || k === 'thornsMax' || k === 'purifyTurn' || k === 'extraCharge' || k === 'lowHpShield' || k === 'reviveCount' || k === 'reviveExtra') o[k] = Math.max(1, Math.round(v * eff));
+    else o[k] = round4(v * eff);
+  }
+  for (const g in o.ward) o.ward[g] = Math.round((src.ward[g] || 0) * eff * 1000) / 1000;
+  return o;
+}
 function v1399AtkKnee() { return 1.8; }
 function v1399AtkSlope() { return 0.25; }
 function v1399AtkCap() { return 2.0; }
@@ -25364,21 +25531,25 @@ function v1399ExecGenesisActive(e, O) {
   const af = fl ? orbEnhActive(fl, orbEnhLevel('hid_flame')) : null;
   const ab = bo ? orbEnhActive(bo, orbEnhLevel('hid_bolt')) : null;
   const ai = ic ? orbEnhActive(ic, orbEnhLevel('hid_ice')) : null;
+  const E = V1399_EFF;   /* v14.3.2 — 통합 액티브 효과량 78% */
   /* 화염 — 1턴 화상 무효 + 최대 HP % 회복 */
   O.hidFireTurn = 1; O.hidBurnNull = true;
-  const healF = Math.round(G.player.maxhp * ((af && af.healPct != null) ? af.healPct : 0.10));
+  const healF = Math.max(1, Math.round(G.player.maxhp * ((af && af.healPct != null) ? af.healPct : 0.10) * E));
   if (typeof orbHealNow === 'function' && healF > 0) orbHealNow(healF);
   /* 뇌전 — 1턴 전기 계열 패턴 감속 + 체력 회복 */
-  O.hidBoltTurn = 1; O.hidBoltMul = (ab && ab.patSpdMul != null) ? ab.patSpdMul : 0.5;
-  if (typeof orbHealNow === 'function') orbHealNow((ab && ab.heal != null) ? ab.heal : 15);
+  const baseBoltMul = (ab && ab.patSpdMul != null) ? ab.patSpdMul : 0.5;
+  O.hidBoltTurn = 1; O.hidBoltMul = Math.max(0.1, Math.round((1 - (1 - baseBoltMul) * E) * 1000) / 1000);
+  if (typeof orbHealNow === 'function') orbHealNow(Math.max(1, Math.round(((ab && ab.heal != null) ? ab.heal : 15) * E)));
   /* 빙결 — 1턴 동상·빙결 무효 + 다음 턴 추가 회복 */
   O.hidIceTurn = 1; O.hidFreezeNull = true;
-  O.hidIceHealPending = (O.hidIceHealPending || 0) + ((ai && ai.nextHeal != null) ? ai.nextHeal : 5);
+  O.hidIceHealPending = (O.hidIceHealPending || 0) + Math.max(1, Math.round(((ai && ai.nextHeal != null) ? ai.nextHeal : 5) * E));
   if (typeof addFx === 'function') addFx('제네시스 각성!', G.soul.x, G.soul.y - 60, '#ffe27a', 1.35);
 }
 /* ULTRA 실시간 능력 요약 (상세 모달·검증용) — 각 HIDDEN 의 현재 초월·강화 수치 반영 */
 function v1399UltraLiveStats() {
-  const out = { res: {}, vs: {}, dustPct: 0, dustFlat: 0, flameHealPct: 0.10, boltSlowPct: 50, boltHeal: 15, iceHeal: 5, trans: {}, forge: {}, lv: {} };
+  const E = V1399_EFF;   /* v14.3.2 — 전투 수치는 78% 합산 (별가루·골렘 파편 보너스만 100% 유지) */
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  const out = { eff: V1399_EFF, res: {}, vs: {}, dustPct: 0, dustFlat: 0, flameHealPct: 0.078, boltSlowPct: 39, boltHeal: 12, iceHeal: 4, trans: {}, forge: {}, lv: {}, hidden4: {} };
   for (const id of V1399_FUSE_IDS) {
     const d = ORB_BY_ID[id]; if (!d) continue;
     out.lv[id] = (typeof orbEnhLevel === 'function') ? orbEnhLevel(id) : 0;
@@ -25386,43 +25557,51 @@ function v1399UltraLiveStats() {
     out.forge[id] = (typeof orbForgeLevel === 'function') ? orbForgeLevel(id) : 0;
   }
   const fl = ORB_BY_ID.hid_flame, bo = ORB_BY_ID.hid_bolt, ic = ORB_BY_ID.hid_ice, st = ORB_BY_ID.hid_star;
-  if (fl) { out.res.fire = v138HidRes(fl); out.vs.fire = v138HidVs(fl); }
-  if (bo) { out.res.bolt = v138HidRes(bo); out.vs.bolt = v138HidVs(bo); }
-  if (ic) { out.res.ice = v138HidRes(ic); out.vs.ice = v138HidVs(ic); }
+  /* 각 HIDDEN 4종 자체 수치(원본) 도 기록 — 검증용 */
+  if (fl) { out.hidden4.fire = { res: v138HidRes(fl), vs: v138HidVs(fl) }; out.res.fire = r3(v138HidRes(fl) * E); out.vs.fire = r3(v138HidVs(fl) * E); }
+  if (bo) { out.hidden4.bolt = { res: v138HidRes(bo), vs: v138HidVs(bo) }; out.res.bolt = r3(v138HidRes(bo) * E); out.vs.bolt = r3(v138HidVs(bo) * E); }
+  if (ic) { out.hidden4.ice = { res: v138HidRes(ic), vs: v138HidVs(ic) }; out.res.ice = r3(v138HidRes(ic) * E); out.vs.ice = r3(v138HidVs(ic) * E); }
   if (st) {
     const sst = v138HidStat(st, out.trans.hid_star || 0);
     const fm = (typeof orbForgeMul === 'function') ? orbForgeMul(out.forge.hid_star || 0) : 1;
     const sb = (typeof orbStarBonus === 'function') ? orbStarBonus(out.lv.hid_star || 0, st) : null;
     const mul = fm * ((sb && sb.effectMul) ? sb.effectMul : 1);
+    /* 별가루·골렘 파편 파밍 보너스는 기존(100%) 유지 */
     out.dustPct = Math.min(1.0, (sst.dustPct != null ? sst.dustPct : 0.15) * mul);
     out.dustFlat = (sst.dustFlat != null) ? sst.dustFlat : 20;
   }
-  if (fl) { const af = orbEnhActive(fl, out.lv.hid_flame || 0); out.flameHealPct = (af && af.healPct != null) ? af.healPct : 0.10; }
-  if (bo) { const ab = orbEnhActive(bo, out.lv.hid_bolt || 0); const mulB = (ab && ab.patSpdMul != null) ? ab.patSpdMul : 0.5; out.boltSlowPct = Math.round((1 - mulB) * 1000) / 10; out.boltHeal = (ab && ab.heal != null) ? ab.heal : 15; }
-  if (ic) { const ai = orbEnhActive(ic, out.lv.hid_ice || 0); out.iceHeal = (ai && ai.nextHeal != null) ? ai.nextHeal : 5; }
+  if (fl) { const af = orbEnhActive(fl, out.lv.hid_flame || 0); out.hidden4.flameHealPct = (af && af.healPct != null) ? af.healPct : 0.10; out.flameHealPct = r3(out.hidden4.flameHealPct * E); }
+  if (bo) {
+    const ab = orbEnhActive(bo, out.lv.hid_bolt || 0);
+    const mulB = (ab && ab.patSpdMul != null) ? ab.patSpdMul : 0.5;
+    const slowRaw = Math.round((1 - mulB) * 1000) / 10, healRaw = (ab && ab.heal != null) ? ab.heal : 15;
+    out.hidden4.boltSlowPct = slowRaw; out.hidden4.boltHeal = healRaw;
+    out.boltSlowPct = Math.round(slowRaw * E * 10) / 10; out.boltHeal = Math.round(healRaw * E * 10) / 10;
+  }
+  if (ic) { const ai = orbEnhActive(ic, out.lv.hid_ice || 0); out.hidden4.iceHeal = (ai && ai.nextHeal != null) ? ai.nextHeal : 5; out.iceHeal = Math.round(out.hidden4.iceHeal * E * 10) / 10; }
   return out;
 }
 function v1399PctStr(v) { const p = Math.round((Number(v) || 0) * 1000) / 10; return (Math.abs(p - Math.round(p)) < 1e-9) ? String(Math.round(p)) : p.toFixed(1); }
 function v1399UltraDescText() {
   const s = v1399UltraLiveStats();
-  return '【합산 패시브】 HIDDEN 4종의 모든 능력 100% 합산 — 불·뇌전·빙결 피해 -' + v1399PctStr(s.res.fire) + '% / -' + v1399PctStr(s.res.bolt) + '% / -' + v1399PctStr(s.res.ice) +
+  return '【합산 패시브 · 전투 78%】 HIDDEN 4종 능력을 78% 합산(밸런스) — 불·뇌전·빙결 피해 -' + v1399PctStr(s.res.fire) + '% / -' + v1399PctStr(s.res.bolt) + '% / -' + v1399PctStr(s.res.ice) +
     '% · 속성 적에게 주는 피해 +' + v1399PctStr(s.vs.fire) + '% / +' + v1399PctStr(s.vs.bolt) + '% / +' + v1399PctStr(s.vs.ice) +
-    '% · 별가루·골렘 파편 +' + v1399PctStr(s.dustPct) + '% + ' + s.dustFlat +
-    ' ｜ 【ACTIVE · 제네시스 각성 · 전투당 3회】 화염(화상 무효 + 최대 HP ' + v1399PctStr(s.flameHealPct) + '% 회복) + 뇌전(전기 패턴 ' + Math.round(s.boltSlowPct) + '% 감속 + 체력 ' + s.boltHeal + ' 회복) + 빙결(동상·빙결 무효 + 다음 턴 +' + s.iceHeal + ' 회복) 동시 발동';
+    '% · 별가루·골렘 파편 +' + v1399PctStr(s.dustPct) + '% + ' + s.dustFlat + ' (파밍 보너스는 100% 유지)' +
+    ' ｜ 【ACTIVE · 제네시스 각성 · 전투당 3회 · 효과량 78%】 화염(화상 무효 + 최대 HP ' + v1399PctStr(s.flameHealPct) + '% 회복) + 뇌전(전기 패턴 ' + Math.round(s.boltSlowPct) + '% 감속 + 체력 ' + s.boltHeal + ' 회복) + 빙결(동상·빙결 무효 + 다음 턴 +' + s.iceHeal + ' 회복) 동시 발동';
 }
 function v1399UltraShortText() {
   /* 장착 슬롯 카드 요약 (2줄 이내로 짧게) */
-  return 'HIDDEN 4종 100% 합산 · 제네시스 각성 ×3';
+  return 'HIDDEN 4종 78% 합산 · 제네시스 각성 ×3';
 }
 function v1399UltraEffectLines() {
   const s = v1399UltraLiveStats();
   const L = [];
-  L.push('【합산 패시브】 HIDDEN 4종(화염·뇌전·빙결·별)의 모든 능력을 100% 합산 — 현재 초월·강화 수치 반영');
+  L.push('【합산 패시브 · 전투 78%】 HIDDEN 4종(화염·뇌전·빙결·별)의 능력을 78% 합산 — v14.3.2 밸런스 완화 (현재 초월·강화 수치 반영)');
   L.push('원소 피해 감소 — 불 -' + v1399PctStr(s.res.fire) + '% · 뇌전 -' + v1399PctStr(s.res.bolt) + '% · 빙결 -' + v1399PctStr(s.res.ice) + '%');
   L.push('속성 적에게 주는 피해 — 불 +' + v1399PctStr(s.vs.fire) + '% · 뇌전 +' + v1399PctStr(s.vs.bolt) + '% · 빙결 +' + v1399PctStr(s.vs.ice) + '% (용은 전 속성 적용)');
-  L.push('별의 오브 — 승리 별가루·골렘 파편 +' + v1399PctStr(s.dustPct) + '% + ' + s.dustFlat + ' (HIDDEN 과 함께 껴도 2배 없이 1회 반영)');
-  L.push('고유 능력 전부 활성 — 불멸의 홍염 · 천공의 뇌제 · 극한의 빙하 · 은하의 유성우 (3성·6성·9성·12성·15성 전부 합산)');
-  L.push('【ACTIVE · 제네시스 각성 · 전투당 3회】 1턴 동안 화염(화상 무효 + 최대 HP ' + v1399PctStr(s.flameHealPct) + '% 회복) + 뇌전(전기 패턴 ' + Math.round(s.boltSlowPct) + '% 감속 + 체력 ' + s.boltHeal + ' 회복) + 빙결(동상·빙결 무효 + 다음 턴 +' + s.iceHeal + ' 회복) 동시 발동');
+  L.push('별의 오브 — 승리 별가루·골렘 파편 +' + v1399PctStr(s.dustPct) + '% + ' + s.dustFlat + ' (파밍 보너스는 100% 유지 · HIDDEN 과 함께 껴도 2배 없이 1회)');
+  L.push('고유 능력(3성·6성·9성·12성·15성) 전투 수치 78% 적용 — 불멸의 홍염 · 천공의 뇌제 · 극한의 빙하 · 은하의 유성우');
+  L.push('【ACTIVE · 제네시스 각성 · 전투당 3회 · 효과량 78%】 1턴 동안 화염(화상 무효 + 최대 HP ' + v1399PctStr(s.flameHealPct) + '% 회복) + 뇌전(전기 패턴 ' + Math.round(s.boltSlowPct) + '% 감속 + 체력 ' + s.boltHeal + ' 회복) + 빙결(동상·빙결 무효 + 다음 턴 +' + s.iceHeal + ' 회복) 동시 발동');
   return L;
 }
 
@@ -25581,7 +25760,7 @@ function v1399DrawUltraDetailModal(id) {
   ctx.fillStyle = hlg; ctx.fillRect(px + 14, py + 1.2, pw - 28, 1.1);
   /* 효과 설명 */
   let ly = py + HEAD + 8;
-  txt('효과  ·  ULTRA 합산 능력  ·  승급 ' + lv + '성 MAX', px + 16, ly, 8.4, 'rgba(255,226,170,0.82)', { kfont: true, kb: true });
+  txt('효과  ·  ULTRA 78% 합산 능력  ·  승급 ' + lv + '성 MAX', px + 16, ly, 8.4, 'rgba(255,226,170,0.82)', { kfont: true, kb: true });
   ly += 15;
   for (let i = 0; i < wrapped.length; i++) { txt(wrapped[i], px + 16, ly, effFs, i === 0 ? '#fff2d6' : '#efe6ff', { kfont: true }); ly += 13.8; }
   /* 보라 5별 MAX 패널 (8591 누끼) — 추가 승급 없음 */
@@ -26458,7 +26637,7 @@ function v13910BuyPointItem(key, opt) {
     const k = opt.frag;
     if (V1398_FRAG_KEYS.indexOf(k) < 0) return { ok: false, err: '파편 원소(화염·뇌전·빙결)를 선택하세요' };
     orbStore.exchPts = bank - it.price;
-    if (!orbStore.frags) orbStore.frags = { flame: 0, bolt: 0, ice: 0 };
+    if (!orbStore.frags) orbStore.frags = { flame: 0, bolt: 0, ice: 0, hack: 0 };
     orbStore.frags[k] = (orbStore.frags[k] || 0) + (act.amount || 0);
     orbSave();
     const ln = (typeof V133_FRAG_LABEL !== 'undefined' && V133_FRAG_LABEL[k]) || (V1398_FRAG_NAME[k] + ' 파편');
@@ -26931,7 +27110,7 @@ const V13910_SHOP_DEBUG = {
   shopRectIds() { return UI.rects.map(r => r.id).filter(id => id.indexOf('shop_') === 0 || id.indexOf('pts_buy_') === 0); },
   setDust(n) { orbStore.dust = Math.max(0, Math.floor(Number(n) || 0)); orbSave(); return orbStore.dust; },
   setPts(n) { orbStore.exchPts = Math.max(0, Math.floor(Number(n) || 0)); orbSave(); return orbStore.exchPts; },
-  setFrag(k, n) { if (!orbStore.frags) orbStore.frags = { flame: 0, bolt: 0, ice: 0 }; if (V1398_FRAG_KEYS.indexOf(k) >= 0) orbStore.frags[k] = Math.max(0, Math.floor(Number(n) || 0)); orbSave(); return orbStore.frags; }
+  setFrag(k, n) { if (!orbStore.frags) orbStore.frags = { flame: 0, bolt: 0, ice: 0, hack: 0 }; if (V1398_FRAG_KEYS.indexOf(k) >= 0) orbStore.frags[k] = Math.max(0, Math.floor(Number(n) || 0)); orbSave(); return orbStore.frags; }
 };
 /* 탭 아이콘 포함 실측(자동 축소 여부) — V1398_DEBUG.tabMetrics 덮어쓰기 */
 if (typeof V1398_DEBUG !== 'undefined') {
@@ -35010,7 +35189,22 @@ const V1421PN_HTML =
   '<div class="pn-sub">언더테일 보스전 — 최신 업데이트 내역</div></div>' +
   '<button id="v1421pnClose" class="pn-x" type="button" aria-label="닫기">✕</button></div>' +
 
-  '<div class="pn-ver"><span class="pn-ver-tag">최신</span><span class="pn-ver-num">v14.3.1</span><span class="pn-ver-date">2026-12-29</span></div>' +
+  '<div class="pn-ver"><span class="pn-ver-tag">최신</span><span class="pn-ver-num">v14.3.2</span><span class="pn-ver-date">2026-12-29</span></div>' +
+  '<div class="pn-lead">🕶️ 신규 HIDDEN 오브 「해킹의 오브」 — 0101 방어막 (내 턴 아닐 때 발동 · 전투당 5회 · 3초 지속 · 1회 방어 시 깨짐)</div>' +
+  '<ul class="pn-list">' +
+    '<li><b>🕶️ 신규 HIDDEN 오브 「해킹」</b> — 도감 <span class="pn-hi">155종 → 156종</span>. 획득처는 <span class="pn-hi">「코어 엔진」</span>: 클리어로 모으는 <span class="pn-hi">해킹 코드 ×200</span>을 <span class="pn-hi">HIDDEN 합성 탭 5번째 카드</span>에서 합성! (제작·선택상자·상점 제외 · 1~15성 승급 · 12성↑ 1~50초월 지원)</li>' +
+    '<li><b>🛡️ 패시브 — 디지털 재부팅</b> — 피격 무적 <span class="pn-hi">+0.12초</span>. 3성 코드 각성(전투 시작 파이어월 1회 무효) · 6성 패킷 차단(받는 피해 감소) · 9성 트레이스 정화(적 턴마다 탄환 자동 정화) · 12성 제로데이 프로토콜(HP 50% 이하 방어막) · 15성 오버라이트 코어.</li>' +
+    '<li><b>🛡️ ACTIVE — 0101 해킹 방어막</b> — <span class="pn-hi">내 턴 아닐 때 발동 · 전투당 5회 · 3초 지속 (1회 방어 시 깨짐)</span>. 보스 공격 회피 턴(내 턴이 아닐 때)에만 하단에 <span class="pn-hi">「해킹 방어막 (5/5)」</span> 버튼이 나타나고(PC는 <span class="pn-hi">E</span>키), 내 턴(FIGHT/ACT/ITEM/MERCY)에는 버튼이 숨겨집니다. 3초 안에 피격이 없으면 시간 만료로 자동 해제.</li>' +
+    '<li><b>💥 1회 방어 = 완벽 방어 + 즉시 파괴</b> — 방어막이 켜진 동안 보스 공격·탄환·빔에 <span class="pn-hi">1회 피격되면 피해 0</span>으로 완전 무효(<span class="pn-hi">BLOCKED!</span>) → <span class="pn-hi">방어막이 그 자리에서 즉시 깨지고</span> 0/1 디지털 실드 파편이 사방으로 흩어지는 파쇄 버스트 + 짧은 무적 <span class="pn-hi">0.4초</span>(같은 빔·겹친 투사체 후속 타격 방지!). 지속 중에는 탄환·빔·근접 공격·카르마 도트 피해도 0.</li>' +
+    '<li><b>🌧️ 0101 방어막 VFX</b> — 영혼을 감싸는 <span class="pn-hi">에메랄드/시안 헥사 실드 링</span> + 실드 안팎을 위→아래로 계속 떨어지는 <span class="pn-hi">0/1 코드 폭포</span> + 남은 시간 게이지 아크(3.0 → 0.0) + 실드 위 <span class="pn-hi">0101</span> 라벨. (shadowBlur 없이 다층 반투명 스트로크)</li>' +
+    '<li><b>🧪 코어 엔진 — 해킹 코드 보상</b> — 단계 클리어 시 <span class="pn-hi">기본 10 + 단계×4</span> (LV.1 14 · LV.8 42 · LV.16 74) + <span class="pn-hi">등급 보너스 S +20 / A +12 / B +6</span> + <span class="pn-hi">첫 클리어 +30</span>. 코어 엔진 <span class="pn-hi">허브</span>와 <span class="pn-hi">결과 화면</span>에 획득량·보유량 <span class="pn-hi">X / 200</span> 표시, HIDDEN 합성 탭 재료 스트립에 <span class="pn-hi">해킹 코드</span> 추가.</li>' +
+    '<li><b>🎨 해킹의 오브 아이콘 / 해킹 코드 조각</b> — 흑요석-금속 껍질 + 에메랄드/매트릭스 그린(<span class="pn-hi">#00ff88 · #b8ffd8 · #0e5a38</span>) + 시안/라임 오로라 후광. 내부에 떨어지는 <span class="pn-hi">0/1 코드 스트림 + 네온 헥사 방패</span> 문양. 해킹 코드 조각은 에메랄드 다이아 + 방패 문양.</li>' +
+    '<li><b>🔒 기존 보호</b> — ULTRA 「제네시스 에너지」 합체 조건 <span class="pn-hi">화염·뇌전·빙결·별 4종 15성 MAX</span> 그대로 유지(해킹은 합체 제외 · 기존 합체 불가 영향 0). 기존 세이브엔 <span class="pn-hi">해킹 코드 0</span>으로 안전 초기화, 오브 분해·결정 상점·4자리 PIN 백업 모두 호환.</li>' +
+    '<li><b>⚖️ ULTRA 「제네시스 에너지」 전투 합산 효율 100% → 78% 완화</b> — 너무 사기였던 합산 성능을 조정했습니다. ULTRA 단독으로 발휘하는 <span class="pn-hi">공격·피해 감소·회복·보호막·유틸·고유 능력·통합 액티브 「제네시스 각성」 효과량에 ×0.78</span> 적용. <span class="pn-hi">기존 HIDDEN 4종(화염·뇌전·빙결·별) 오브 자체 수치는 그대로</span>, 별가루·골렘 파편 파밍 보너스도 100% 유지. 오브 상세 설명·툴팁의 “100% 합산” 문구를 “78% 합산”으로 현행화.</li>' +
+    '<li><b>👑 코어 엔진 「스페셜」 탭 정식 보스 승격</b> — 타이틀 <span class="pn-hi">스페셜</span> 탭에 <span class="pn-hi">코어 엔진 정식 보스 카드</span> 추가(스페셜 7 → 8 · 총 29보스). 확정 CPU 정면 누끼 + 에메랄드/시안 사이버 네온 테두리 + <span class="pn-hi">LV.1~16 클리어 수·최고 기록/랭크 뱃지</span> 표시. 카드를 탭하면 기존 <span class="pn-hi">16단계 선택 허브</span>가 열리고 실시간 0/1 폭우 · 6종 해킹 공격 · <span class="pn-hi">해킹 코드 드롭</span>이 그대로 이어집니다. 하단 구석의 작은 「연습 · 코어 엔진」 진입 버튼은 제거해 중복 없이 정리.</li>' +
+  '</ul>' +
+
+  '<div class="pn-ver old"><span class="pn-ver-num">v14.3.1</span><span class="pn-ver-date">2026-12-29</span></div>' +
   '<div class="pn-lead">🌧️ 코어 엔진 0/1 코드 비 대폭 강화 · ⚡ 해킹 공격 6종 리메이크 · ⚔️ 경쟁 랜덤=랭크전 / 직접 선택=연습(트로피 X) · ◈ 페인트 브롤 추가 (13종)</div>' +
   '<ul class="pn-list">' +
     '<li><b>🌧️ 코어 엔진 — 0/1 매트릭스 코드 비 대폭 강화</b> — 글리프를 <span class="pn-hi">0과 1 위주(약 84%)</span>로 바꾸고 화면 가로 전체에 <span class="pn-hi">30열(LV.1) → 44열(LV.16)</span>이 촘촘히 떨어지게! <span class="pn-hi">원경 흐림 + 근경 선명 2레이어 패럴랙스</span>, 밝은 백색/형광 선두 글자 + <span class="pn-hi">8~18글자 트레일</span>. 아레나 내부 뒤쪽에도 0/1 코드 비가 은은하게(알파 0.19) 비치며, 하트·예고선 가독성은 그대로.</li>' +
@@ -37507,6 +37701,34 @@ function v1430Update(dt) {
 }
 
 /* =====================================================================
+   v14.3.2 — 코어 엔진 클리어 보상: 「해킹 코드」 (HIDDEN 「해킹의 오브」 합성 재료 ×200)
+   · 기본 = 10 + 단계 × 4 (LV.1 14 / LV.8 42 / LV.16 74)
+   · 등급 보너스 = S +20 / A +12 / B +6 / C +0 · 첫 클리어 보너스 +30
+   · 실패 시 0 · orbStore.frags.hack 에 영구 저장 (기존 세이브 호환)
+   ===================================================================== */
+const V1432_HACK_NEED = 200;
+const V1432_CORE_HACK_BASE = 10, V1432_CORE_HACK_PER_LV = 4;
+const V1432_CORE_HACK_RANK = { S: 20, A: 12, B: 6, C: 0 };
+const V1432_CORE_HACK_FIRST = 30;
+function v1430HackFragHave() {
+  if (typeof orbStore === 'undefined' || !orbStore || !orbStore.frags) return 0;
+  return Math.max(0, Math.floor(Number(orbStore.frags.hack) || 0));
+}
+function v1430HackRewardCalc(lv, rank, firstClear) {
+  const base = V1432_CORE_HACK_BASE + lv * V1432_CORE_HACK_PER_LV;
+  const rb = V1432_CORE_HACK_RANK[rank] || 0;
+  const fb = firstClear ? V1432_CORE_HACK_FIRST : 0;
+  return { base: base, rankBonus: rb, firstBonus: fb, total: base + rb + fb };
+}
+function v1430GrantHackFrag(amount) {
+  if (typeof orbStore === 'undefined' || !orbStore) return v1430HackFragHave();
+  if (!orbStore.frags || typeof orbStore.frags !== 'object') orbStore.frags = { flame: 0, bolt: 0, ice: 0, hack: 0 };
+  orbStore.frags.hack = Math.max(0, Math.floor(Number(orbStore.frags.hack) || 0)) + Math.max(0, Math.floor(Number(amount) || 0));
+  if (typeof orbSave === 'function') orbSave();
+  return orbStore.frags.hack;
+}
+
+/* =====================================================================
    결과 정산 · 저장
    ===================================================================== */
 function v1430Finish(cleared) {
@@ -37540,6 +37762,13 @@ function v1430Finish(cleared) {
     rank: (V1430_RANK_ORDER[rank] || 0) > (V1430_RANK_ORDER[prev.rank] || 0),
     combo: g.bestCombo > (Number(prev.bestCombo) || 0)
   };
+  /* v14.3.2 — 클리어 보상: 해킹 코드 (등급·첫 클리어 보너스 포함) */
+  const firstClear = !!cleared && !(prev && prev.cleared);
+  const rw = cleared ? v1430HackRewardCalc(g.lv, rank, firstClear) : { base: 0, rankBonus: 0, firstBonus: 0, total: 0 };
+  const hackBefore = v1430HackFragHave();
+  const hackAfter = rw.total > 0 ? v1430GrantHackFrag(rw.total) : hackBefore;
+  res.firstClear = firstClear;
+  res.reward = { hack: rw.total, base: rw.base, rankBonus: rw.rankBonus, firstBonus: rw.firstBonus, total: rw.total, haveBefore: hackBefore, haveAfter: hackAfter, need: V1432_HACK_NEED, ready: hackAfter >= V1432_HACK_NEED };
   res.newBest = newBest;
   res.prev = { cleared: !!prev.cleared, bestTime: Number(prev.bestTime) || 0, dodge: Number(prev.dodge) || 0, bestReact: prev.bestReact == null ? null : prev.bestReact, rank: prev.rank || '', plays: Number(prev.plays) || 0, bestCombo: Number(prev.bestCombo) || 0 };
   const L = {
@@ -37714,6 +37943,102 @@ function v1430DrawTitleEntry() {
 }
 
 /* =====================================================================
+   v14.3.2 — 스페셜 탭 정식 보스 카드 「코어 엔진」
+   · 확정 CPU 정면 누끼(IMGS.core_engine = v3_front, holes 0) + 에메랄드/시안 사이버 네온 테두리
+   · LV.1~16 최고 기록/클리어 뱃지 · 탭하면 16단계 허브(v1430OpenHub) → 기존 허브·폭우·6종 패턴·해킹 코드 드롭 그대로
+   ===================================================================== */
+function v1430DrawCoreTitleCard(idx, x, y, w, h, mode, clipTop, clipBot) {
+  if (y + h < clipTop - 4 || y > clipBot + 4) return;
+  const t = G.t || 0, hot = G.hoverCard === idx, list = mode === 'list';
+  const cut = 7;
+  /* 배경 — 딥 에메랄드 → 딥 틸 다크 글래스 + 흐르는 0/1 코드 + 스캔라인 */
+  ctx.save();
+  chamferRect(x, y, w, h, cut); ctx.clip();
+  const bg = ctx.createLinearGradient(x, y, x + w, y + h);
+  bg.addColorStop(0, hot ? 'rgba(10,58,42,0.96)' : 'rgba(5,30,23,0.94)');
+  bg.addColorStop(0.55, 'rgba(4,22,28,0.95)');
+  bg.addColorStop(1, hot ? 'rgba(10,50,62,0.96)' : 'rgba(4,16,24,0.96)');
+  ctx.fillStyle = bg; ctx.fillRect(x, y, w, h);
+  ctx.font = '7px "Press Start 2P", monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  for (let c = 0; c < 5; c++) {
+    const gx = x + 8 + c * 13;
+    const off = ((t * (14 + c * 4) + c * 37) % (h + 20));
+    ctx.fillStyle = 'rgba(0,255,136,' + (0.07 + (c % 2) * 0.04).toFixed(2) + ')';
+    for (let k = 0; k < 3; k++) {
+      const gy = y + ((off + k * 22) % h) - 4;
+      ctx.fillText(((c + k + Math.floor(t * 3)) % 2) ? '0' : '1', gx, gy);
+    }
+  }
+  ctx.fillStyle = 'rgba(0,255,136,0.06)'; ctx.fillRect(x, y + ((t * 24) % h), w, 1.2);
+  ctx.restore();
+
+  /* 네온 테두리 (에메랄드 → 시안 / 호버 시 골드) */
+  ctx.save();
+  if (hot) {
+    chamferRect(x - 1.6, y - 1.6, w + 3.2, h + 3.2, cut + 1.4);
+    ctx.strokeStyle = 'rgba(120,255,200,0.32)'; ctx.lineWidth = 5.5; ctx.stroke();
+  }
+  chamferRect(x + 0.8, y + 0.8, w - 1.6, h - 1.6, cut);
+  const eg = ctx.createLinearGradient(x, y, x + w, y + h);
+  eg.addColorStop(0, hot ? '#ffe875' : '#7dffd0'); eg.addColorStop(0.5, hot ? '#ffe875' : '#00ff88'); eg.addColorStop(1, '#45f5ff');
+  ctx.strokeStyle = eg; ctx.lineWidth = hot ? 2.4 : 1.6; ctx.stroke();
+  ctx.strokeStyle = hot ? 'rgba(255,246,180,0.9)' : 'rgba(0,255,136,0.55)'; ctx.lineWidth = 1.1;
+  ctx.beginPath(); ctx.moveTo(x + cut + 2, y + 2.0); ctx.lineTo(x + w - cut - 2, y + 2.0); ctx.stroke();
+  ctx.restore();
+
+  /* 보스 아트 — 확정 CPU 정면 누끼(v3_front) + 에메랄드 후광 + 홀로그램 링 */
+  const artR = list ? Math.min(38, h * 0.42) : 26;
+  const cxA = list ? x + 52 : x + 34, cyA = y + h / 2 + Math.sin(t * 2 + idx) * 1.0;
+  const hg = ctx.createRadialGradient(cxA, cyA, 2, cxA, cyA, artR * 1.35);
+  hg.addColorStop(0, 'rgba(0,255,136,0.42)'); hg.addColorStop(0.7, 'rgba(69,245,255,0.16)'); hg.addColorStop(1, 'rgba(0,255,136,0)');
+  ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(cxA, cyA, artR * 1.35, 0, TAU); ctx.fill();
+  ctx.save(); ctx.strokeStyle = 'rgba(125,255,208,0.55)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.ellipse(cxA, cyA, artR * 1.12, artR * 0.42, -0.5 + Math.sin(t * 1.4) * 0.2, 0, TAU); ctx.stroke(); ctx.restore();
+  const im = (typeof IMGS !== 'undefined') ? IMGS.core_engine : null;
+  if (im && im.complete && im.naturalWidth > 0) {
+    const d = artR * 2;
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(im, cxA - d / 2, cyA - d / 2, d, d);
+    ctx.restore();
+  } else {
+    roundRect(cxA - artR * 0.72, cyA - artR * 0.72, artR * 1.44, artR * 1.44, 5);
+    ctx.fillStyle = 'rgba(120,150,140,0.8)'; ctx.fill();
+    ctx.strokeStyle = '#d8ffe8'; ctx.lineWidth = 1.4; ctx.stroke();
+    txt('CPU', cxA, cyA - 4, 8, '#0a2a1c', { align: 'center', kfont: false, df: true });
+  }
+
+  const tx = list ? x + 106 : x + 64;
+  const avail = (x + w - (list ? 12 : 10)) - tx;
+  let ns = list ? 19 : 12.8;
+  if (measure('코어 엔진', ns, true, { df: true }) > avail) ns = Math.max(8.2, ns * avail / measure('코어 엔진', ns, true, { df: true }));
+  ctx.fillStyle = 'rgba(0,0,0,0.86)'; setFont(ns, true, { df: true }); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText('코어 엔진', tx + 1.2, y + (list ? 11 : 7) + 1.6);
+  txt('코어 엔진', tx, y + (list ? 11 : 7), ns, hot ? '#fff6c0' : '#f2fff8', { kfont: true, df: true });
+  txt('CORE ENGINE', tx, y + (list ? 37 : 24), list ? 8.2 : 6.2, '#45f5ff', { kfont: false, df: true });
+  txt('스페셜 보스', list ? x + w - 12 : tx + 62, y + (list ? 36 : 24), list ? 8.0 : 6.2, 'rgba(190,255,225,0.8)', { align: list ? 'right' : 'left', kfont: true });
+  /* LV.1~16 최고 기록 / 클리어 뱃지 */
+  const cl = v1430ClearedCount(), bl = v1430BestLevel();
+  const ry = y + (list ? 56 : 37), rw2 = Math.min(avail, list ? 236 : 102);
+  roundRect(tx, ry, rw2, list ? 36 : 34, 6);
+  ctx.fillStyle = 'rgba(0,0,0,0.34)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(0,255,136,0.32)'; ctx.lineWidth = 0.9; ctx.stroke();
+  txt('클리어 ' + cl + ' / 16', tx + 6, ry + 4, list ? 8.4 : 7.2, '#7dffd0', { kfont: true, df: true });
+  if (bl) txt('최고 LV.' + bl.lv + (bl.rank ? ' · ' + bl.rank : ''), tx + rw2 - 6, ry + 4, list ? 8.4 : 7.2, v1430RankColor(bl.rank), { align: 'right', kfont: true, df: true });
+  else txt('기록 없음', tx + rw2 - 6, ry + 4.4, list ? 7.6 : 6.8, 'rgba(190,225,215,0.6)', { align: 'right', kfont: true });
+  /* 하단 줄 — 해킹 코드 드롭 + 안내 */
+  const fy = y + h - (list ? 18 : 15);
+  txt('해킹 코드 드롭 · 16단계 트레이닝', tx, fy, list ? 7.8 : 6.3, 'rgba(170,255,215,0.82)', { kfont: true });
+  /* 탭 화살표 */
+  const pul = 0.5 + 0.5 * Math.sin(G.t * 4 + idx);
+  ctx.fillStyle = 'rgba(180,255,220,' + (0.45 + pul * 0.5).toFixed(2) + ')';
+  const ax = x + w - (list ? 18 : 11), ay = y + h / 2;
+  const asz = list ? 6.5 : 5.2;
+  ctx.beginPath(); ctx.moveTo(ax, ay - asz); ctx.lineTo(ax + asz * 1.25, ay); ctx.lineTo(ax, ay + asz); ctx.closePath(); ctx.fill();
+  const y0 = Math.max(y, clipTop), y1 = Math.min(y + h, clipBot);
+  if (y1 - y0 > 8) uiRect('card_core_engine', x, y0, w, y1 - y0);
+}
+
+/* =====================================================================
    허브 (LV.1 ~ LV.16 · 4×4)
    ===================================================================== */
 function v1430HubGeom() {
@@ -37829,11 +38154,30 @@ function v1430DrawHub() {
   const ptw = measure(pstr, pfs, true);
   if (ptw > 334) pfs = Math.max(5.8, pfs * 334 / ptw);
   txt(pstr, 24, iy + 41, pfs, v1420HexA(P0.accent, 0.92), { kfont: false });
-  txt('※ 연습용 보스 — 별가루·트로피·오브 보상 없음 · 모든 단계 처음부터 자유 선택', 24, iy + 58, 7.6, 'rgba(170,215,200,0.7)', { kfont: true });
+  txt('※ 클리어 시 해킹 코드 획득(등급·첫 클리어 보너스) · 별가루·트로피 보상 없음 · 모든 단계 자유 선택', 24, iy + 58, 7.2, 'rgba(170,215,200,0.7)', { kfont: true });
 
   /* 푸터 */
   txt('아레나·패드 드래그 또는 방향키/WASD · 빈 곳 탭 순간이동 없음 · 기록은 기기에 자동 저장(ut_core_engine_v1)', W / 2, iy + 98, 7.0, 'rgba(200,230,220,0.55)', { align: 'center', kfont: true });
   txt('단계를 탭하면 즉시 시작 · 뒤로가기 = 타이틀', W / 2, iy + 110, 7.0, 'rgba(200,230,220,0.42)', { align: 'center', kfont: true });
+
+  /* v14.3.2 — 해킹 코드 보유량 스트립 (코어 엔진 클리어 보상 · HIDDEN 합성 재료 ×200) */
+  const hkv = v1430HackFragHave();
+  const hsY = 788, hsH = 45;
+  roundRect(14, hsY, 362, hsH, 10);
+  const hg = ctx.createLinearGradient(14, hsY, 14, hsY + hsH);
+  hg.addColorStop(0, 'rgba(6,34,26,0.92)'); hg.addColorStop(1, 'rgba(3,14,12,0.95)');
+  ctx.fillStyle = hg; ctx.fill();
+  ctx.strokeStyle = v1420HexA('#00ff88', 0.62); ctx.lineWidth = 1.3; ctx.stroke();
+  if (typeof v133DrawFragmentIcon === 'function') v133DrawFragmentIcon(36, hsY + hsH / 2, 12, 'hack');
+  txt('해킹 코드', 56, hsY + 5.5, 10.2, '#7dffd0', { kfont: true, df: true });
+  txt('HIDDEN 합성 재료 ×' + V1432_HACK_NEED + ' · 코어 엔진 클리어 보상', 56, hsY + 19.5, 6.6, 'rgba(200,245,225,0.72)', { kfont: true });
+  txt(hkv + ' / ' + V1432_HACK_NEED + (hkv >= V1432_HACK_NEED ? '  합성 가능!' : ''), 366, hsY + 6.5, 11.2, hkv >= V1432_HACK_NEED ? '#ffe58a' : '#f0fff6', { align: 'right', kfont: false, df: true });
+  roundRect(56, hsY + 35, 310, 4.0, 2.0); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
+  const hpk = clamp(hkv / V1432_HACK_NEED, 0, 1);
+  if (hpk > 0) {
+    roundRect(56, hsY + 35, Math.max(3, 310 * hpk), 4.0, 2.0);
+    ctx.fillStyle = hpk >= 1 ? '#ffe58a' : '#00ff88'; ctx.fill();
+  }
 }
 
 /* =====================================================================
@@ -38675,7 +39019,31 @@ function v1430DrawResult() {
   const pvTxt = pv.plays > 0
     ? ('이전 최고 — 회피 ' + pv.dodge + '% · 반응 ' + (pv.bestReact == null ? '—' : pv.bestReact + 'ms') + ' · 콤보 ' + pv.bestCombo + ' · ' + (pv.rank || '–') + '랭크 (' + pv.plays + '회 도전)')
     : '첫 도전! 기록이 저장됐어요 (ut_core_engine_v1)';
-  txt(pvTxt, cx, py + 334, 7.8, 'rgba(200,235,225,0.72)', { align: 'center', kfont: true });
+  txt(pvTxt, cx, py + 324, 7.6, 'rgba(200,235,225,0.72)', { align: 'center', kfont: true });
+
+  /* v14.3.2 — 해킹 코드 보상 박스 (획득량 · 보유 X / 200) */
+  const rw = R.reward || { hack: 0, base: 0, rankBonus: 0, firstBonus: 0, total: 0, haveAfter: v1430HackFragHave(), need: V1432_HACK_NEED };
+  const rby = py + 338, rbh = 50, rbx = px + 12, rbw = pw - 24;
+  roundRect(rbx, rby, rbw, rbh, 10);
+  const rgd = ctx.createLinearGradient(rbx, rby, rbx + rbw, rby + rbh);
+  rgd.addColorStop(0, win ? 'rgba(6,42,32,0.9)' : 'rgba(24,18,26,0.82)'); rgd.addColorStop(1, 'rgba(4,14,14,0.92)');
+  ctx.fillStyle = rgd; ctx.fill();
+  ctx.strokeStyle = win ? 'rgba(0,255,136,0.6)' : 'rgba(150,180,170,0.28)'; ctx.lineWidth = 1.2; ctx.stroke();
+  if (typeof v133DrawFragmentIcon === 'function') v133DrawFragmentIcon(rbx + 22, rby + rbh / 2, 12, 'hack');
+  txt('해킹 코드', rbx + 42, rby + 5.5, 7.2, 'rgba(190,245,225,0.82)', { kfont: true });
+  txt(win ? ('+' + rw.hack) : '+0', rbx + 42, rby + 15.5, 16.5, win ? '#7dffd0' : 'rgba(200,220,210,0.5)', { kfont: false, df: true });
+  const brkTxt = win ? ('기본 ' + rw.base + ' + 등급 ' + rw.rankBonus + (rw.firstBonus ? ' + 첫 클리어 ' + rw.firstBonus : '')) : '클리어하면 해킹 코드를 획득해요';
+  txt(brkTxt, rbx + 42, rby + 36, 6.6, 'rgba(200,235,225,0.75)', { kfont: true });
+  const hAv = rw.haveAfter != null ? rw.haveAfter : v1430HackFragHave();
+  txt('보유 ' + hAv + ' / ' + (rw.need || V1432_HACK_NEED), rbx + rbw - 10, rby + 6.5, 9.4, hAv >= V1432_HACK_NEED ? '#ffe58a' : '#eafcff', { align: 'right', kfont: true });
+  const rpbx = rbx + rbw - 10 - 100, rpby = rby + 25, rpbw = 100;
+  roundRect(rpbx, rpby, rpbw, 5, 2.5); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
+  const rpk = clamp(hAv / V1432_HACK_NEED, 0, 1);
+  if (rpk > 0) {
+    roundRect(rpbx, rpby, Math.max(3, rpbw * rpk), 5, 2.5);
+    ctx.fillStyle = rpk >= 1 ? '#ffe58a' : '#00ff88'; ctx.fill();
+  }
+  txt(hAv >= V1432_HACK_NEED ? '합성 가능! HIDDEN 합성 탭' : 'HIDDEN 합성 재료 ×' + V1432_HACK_NEED, rbx + rbw - 10, rby + 33, 6.4, hAv >= V1432_HACK_NEED ? '#ffe58a' : 'rgba(190,235,215,0.62)', { align: 'right', kfont: true });
 
   /* 버튼 3개 */
   const by = py + ph - 54, bw = Math.floor((pw - 20 - 12) / 3), bh = 38;
@@ -38882,6 +39250,365 @@ const V1430_DEBUG = {
   },
   arena() { return v1430Arena(); },
   titleEntryRect() { const r = UI.rects.find((q) => q.id === 'v1430_title_entry'); return r ? { id: r.id, x: r.x, y: r.y, w: r.w, h: r.h } : null; }
+};
+
+/* =====================================================================
+   v14.3.2 — HIDDEN 「해킹의 오브」 전투 능력: 0101 해킹 방어막
+   · 내 턴이 아닐 때(보스 공격 회피 턴 = G.phase 'enemy')에만 발동하는 전용 버튼
+     — 내 턴(FIGHT/ACT/ITEM/MERCY 메뉴)·대사 중에는 버튼 숨김 (내 턴 도크에도 안 나옴)
+   · 전투당 5회 (hid_hack active.charges = 5) · 최대 3.0초 지속 (dt 기반, 초월 시 최대 4.0초)
+   · 1회 방어 시 깨짐(Break): 피격 1회를 피해 0 완전 무효(BLOCKED!) → 방어막 즉시 종료
+     + 억까 방지 짧은 무적 0.4초 (같은 빔/겹친 투사체 후속 타격 무피해)
+   · 3초 안에 피격이 없으면 시간 만료로 자동 해제
+   · VFX: 에메랄드/시안 헥사 실드 + 내부·표면을 위→아래로 떨어지는 0/1 코드 폭포 + 남은 시간 아크
+     + 파괴 순간 0/1 실드 파편이 사방으로 흩어지는 버스트 (블러 필터 없이 다층 스트로크)
+   · PC 보조 단축키: E (기존 키와 충돌 없음)
+   ===================================================================== */
+
+const V1432_HACK_DUR = 3.0;        /* 기본 최대 지속 시간(초) — 정확히 3.0초 */
+const V1432_HACK_CD = 0.5;         /* 연타 중복 차감 방지 안전 쿨다운(초) */
+const V1432_HACK_GRACE = 0.4;      /* 1회 방어 직후 억까 방지 짧은 무적(초) */
+const V1432_HACK_USES = 5;         /* 전투당 기본 사용 횟수 */
+const V1432_HACK_UI = { x: 76, y: 752, w: 238, h: 52 };
+
+function v1432HackBaseDur() { return V1432_HACK_DUR; }
+function v1432HackBtn() {
+  const O = G.orb; if (!O || !O.btns) return null;
+  for (let i = 0; i < O.btns.length; i++) { const b = O.btns[i]; if (b && (b.kind === 'hid_hack' || b.orbId === 'hid_hack')) return b; }
+  return null;
+}
+function v1432HackEquipped() { return !!v1432HackBtn(); }
+function v1432HackDur() {
+  let d = V1432_HACK_DUR;
+  try {
+    const def = (typeof ORB_BY_ID !== 'undefined') ? ORB_BY_ID.hid_hack : null;
+    if (def && typeof v138HidStat === 'function') {
+      const st = v138HidStat(def, (typeof v138TransLevel === 'function') ? v138TransLevel('hid_hack') : 0);
+      if (st && st.hackDur != null) d = st.hackDur;
+    }
+  } catch (e) { }
+  return d;
+}
+function v1432HackShieldOn() {
+  const O = G.orb;
+  return !!(O && !O.sealed && O.hackShieldT > 0 && G.scene === 'battle' && G.phase === 'enemy');
+}
+function v1432HackSfx(name) { try { if (G.sound && typeof AU !== 'undefined' && AU.sfx) AU.sfx(name); } catch (e) { } }
+
+/* ---------------------------------------------------------- 발동 */
+function v1432UseHackShield(src) {
+  const O = G.orb;
+  if (!O || G.scene !== 'battle') return { ok: false, err: 'no-battle' };
+  const b = v1432HackBtn();
+  if (!b) return { ok: false, err: 'no-orb' };
+  if (O.sealed) { orbBattleToast('심연에서는 오브 효과가 봉인되어 있어요!'); return { ok: false, err: 'sealed' }; }
+  if (G.phase !== 'enemy') {
+    /* 내 턴(menu/sub/fight/dialog)에는 절대 발동·차감하지 않는다 */
+    return { ok: false, err: 'enemy-only', left: b.left };
+  }
+  if (O.hackShieldT > 0) return { ok: false, err: 'active', left: b.left, active: true };
+  if ((O.hackShieldCd || 0) > 0) return { ok: false, err: 'cooldown', left: b.left };
+  if (b.left <= 0) {
+    orbBattleToast('해킹 방어막은 이번 전투에서 모두 사용했어요!');
+    v1432HackSfx('cancel');
+    return { ok: false, err: 'empty', left: 0 };
+  }
+  b.left--;
+  const dur = v1432HackDur();
+  O.hackShieldT = dur; O.hackShieldMax = dur; O.hackShieldCd = V1432_HACK_CD;
+  O.hackShieldFlash = 1; O.hackShieldFxCd = 0; O.hackShieldCracks = 0;
+  addFx('0101 방어막 전개!', G.soul.x, G.soul.y - 48, '#7dffd0', 1.12);
+  if (typeof spawnParts === 'function') spawnParts(G.soul.x, G.soul.y, 14, '#00ff88');
+  v1432HackSfx('hack_shield');
+  return { ok: true, left: b.left, max: b.max, dur: dur, active: true };
+}
+
+/* ---------------------------------------------------------- 피격 1회 방어 → 즉시 깨짐 */
+function v1432HackBlockHit() {
+  const O = G.orb;
+  if (!O || O.sealed || !(O.hackShieldT > 0) || G.scene !== 'battle' || G.phase !== 'enemy') return false;
+  const sx = G.soul.x, sy = G.soul.y;
+  O.hackShieldBlocks = (O.hackShieldBlocks || 0) + 1;
+  O.hackShieldFlash = 1;
+  O.hackShieldCracks = 1;
+  /* 1) 방어막 즉시 해제 (1회 방어 시 깨짐) + 깨진 직후 0.5초 재전개 잠금(연타 중복 차감 방지) */
+  O.hackShieldT = 0;
+  O.hackShieldCd = Math.max(O.hackShieldCd || 0, V1432_HACK_CD);
+  /* 2) 억까 방지 짧은 무적 여유 — 같은 빔/겹친 투사체 후속 타격 방지 */
+  G.invuln = Math.max(G.invuln, V1432_HACK_GRACE);
+  /* 3) 파괴 버스트 VFX 상태 (0/1 실드 파편 사방으로 흩어짐) */
+  O.hackShieldBreakT = 0.75; O.hackShieldBreakMax = 0.75;
+  O.hackShieldBreakX = sx; O.hackShieldBreakY = sy;
+  /* 4) BLOCKED! + 디지털 파편 */
+  addFx('BLOCKED!', sx, sy - 30, '#7dffd0', 1.25);
+  addFx('방어막 파괴', sx, sy - 50, '#45f5ff', 0.95);
+  if (typeof spawnParts === 'function') { spawnParts(sx, sy, 20, '#00ff88'); spawnParts(sx, sy, 10, '#b8ffd8'); }
+  if (typeof addPart === 'function') {
+    for (let i = 0; i < 14; i++) {
+      const a = i / 14 * TAU + rnd(-0.18, 0.18), sp = rnd(130, 270);
+      addPart({ x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 28, life: rnd(0.5, 0.95), max: 0.95, color: i % 2 ? '#7dffd0' : '#45f5ff', size: rnd(2.4, 4.0), noGrav: true });
+    }
+  }
+  v1432HackSfx('hack_block');
+  G.shake = Math.max(G.shake, 6);
+  return true;
+}
+
+/* ---------------------------------------------------------- 매 프레임 갱신 */
+function v1432HackUpdate(dt) {
+  const O = G.orb; if (!O) return;
+  if (O.hackShieldCd > 0) O.hackShieldCd = Math.max(0, O.hackShieldCd - dt);
+  if (O.hackShieldFxCd > 0) O.hackShieldFxCd = Math.max(0, O.hackShieldFxCd - dt);
+  if (O.hackShieldFlash > 0) O.hackShieldFlash = Math.max(0, O.hackShieldFlash - dt * 3.2);
+  if (O.hackShieldBreakT > 0) O.hackShieldBreakT = Math.max(0, O.hackShieldBreakT - dt);
+  if (O.hackShieldT > 0) {
+    if (O.sealed || G.scene !== 'battle' || G.phase !== 'enemy') {
+      O.hackShieldT = 0; O.hackShieldCracks = 0;
+    } else {
+      O.hackShieldT = Math.max(0, O.hackShieldT - dt);
+      if (O.hackShieldT <= 0) {
+        O.hackShieldT = 0; O.hackShieldCracks = 0;
+        addFx('방어막 시간 만료', G.soul.x, G.soul.y - 36, 'rgba(184,255,216,0.95)', 0.9);
+      }
+    }
+  }
+}
+/* 내 턴 시작 — 남아 있던 방어막은 자동 해제 */
+function v1432OnPlayerTurn(O) {
+  if (!O) return;
+  O.hackShieldT = 0; O.hackShieldCracks = 0;
+}
+
+/* ---------------------------------------------------------- 그리기 (적 턴 전용 버튼 + 0101 실드 VFX) */
+function v1432DrawHackUI() {
+  const O = G.orb; if (!O || G.scene !== 'battle') return;
+  const t = G.t || 0;
+
+  /* 파괴 버스트 (BLOCKED 직후 0.75초) */
+  if (O.hackShieldBreakT > 0) v1432DrawHackBreak(O);
+  /* 활성 중 0101 방어막 */
+  if (O.hackShieldT > 0 && !O.sealed && G.phase === 'enemy') v1432DrawHackShield(O, t);
+
+  /* 버튼: 적 턴(보스 공격 회피 중)에만 표시 — 내 턴에는 숨김 */
+  const b = v1432HackBtn();
+  if (!b || O.sealed || G.phase !== 'enemy' || G.fleeAsk || G.player.hp <= 0) return;
+
+  const x = V1432_HACK_UI.x, y = V1432_HACK_UI.y, w = V1432_HACK_UI.w, h = V1432_HACK_UI.h;
+  const active = O.hackShieldT > 0;
+  const left = Math.max(0, b.left | 0), max = Math.max(1, b.max || V1432_HACK_USES);
+  const empty = left <= 0;
+  const cooling = (O.hackShieldCd || 0) > 0;
+  const canUse = !active && !empty && !cooling;
+  const pulse = 0.62 + 0.38 * Math.sin(t * 5.2);
+
+  ctx.save();
+  roundRect(x, y, w, h, 12);
+  const g = ctx.createLinearGradient(x, y, x, y + h);
+  if (active) { g.addColorStop(0, 'rgba(10,74,54,0.96)'); g.addColorStop(1, 'rgba(3,26,20,0.97)'); }
+  else if (empty) { g.addColorStop(0, 'rgba(20,28,26,0.86)'); g.addColorStop(1, 'rgba(8,12,12,0.9)'); }
+  else { g.addColorStop(0, 'rgba(8,54,42,0.95)'); g.addColorStop(1, 'rgba(3,18,16,0.97)'); }
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = active ? 'rgba(184,255,216,0.95)' : (empty ? 'rgba(160,190,180,0.32)' : 'rgba(0,255,136,' + pulse.toFixed(2) + ')');
+  ctx.lineWidth = active ? 2.4 : 1.8;
+  roundRect(x, y, w, h, 12); ctx.stroke();
+  /* 상단 네온 헤어라인 (블러 없는 다층 스트로크) */
+  ctx.fillStyle = active ? 'rgba(184,255,216,0.5)' : 'rgba(0,255,136,0.32)';
+  ctx.fillRect(x + 14, y + 1.2, w - 28, 1.0);
+  /* 미니 오브 아이콘 */
+  if (typeof drawOrbMini === 'function' && ORB_BY_ID.hid_hack) drawOrbMini(x + 26, y + h / 2, 17, ORB_BY_ID.hid_hack, (empty && !active) ? 0.42 : 1);
+  /* 이름 + 남은 횟수 (5/5) */
+  txt('해킹 방어막', x + 48, y + 6.6, 12.2, (empty && !active) ? 'rgba(220,240,230,0.5)' : '#f0fff6', { kfont: true, df: true, shadow: true });
+  txt('(' + left + '/' + max + ')', x + w - 12, y + 7.4, 11.2, left > 0 ? '#ffe58a' : 'rgba(200,220,210,0.45)', { align: 'right', kfont: false, df: true });
+  /* 상태 줄 */
+  let sub;
+  if (active) sub = '0101 방어막 전개 중 · ' + O.hackShieldT.toFixed(1) + '초';
+  else if (empty) sub = '이번 전투 사용 완료';
+  else if (cooling) sub = '재전개 대기...';
+  else sub = '내 턴 아닐 때 · 3초 지속 (1회 방어 시 깨짐)';
+  const smax = w - 48 - 10;
+  let sfs = 6.8;
+  if (measure(sub, sfs, true) > smax) sfs = Math.max(5.0, sfs * smax / measure(sub, sfs, true));
+  txt(sub, x + 48, y + 24.4, sfs, active ? '#b8ffd8' : (empty ? 'rgba(200,220,210,0.5)' : 'rgba(200,245,225,0.86)'), { kfont: true });
+  /* 하단 게이지 — 활성 중엔 남은 시간(3.0→0.0), 대기 중엔 남은 횟수 */
+  const bx = x + 14, bw = w - 28, by = y + h - 8, bh = 3.4;
+  roundRect(bx, by, bw, bh, 1.7); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
+  const frac = active ? clamp(O.hackShieldT / Math.max(0.01, O.hackShieldMax || V1432_HACK_DUR), 0, 1) : clamp(left / max, 0, 1);
+  if (frac > 0) {
+    roundRect(bx, by, Math.max(2, bw * frac), bh, 1.7);
+    ctx.fillStyle = active ? '#7dffd0' : (empty ? 'rgba(120,150,140,0.4)' : '#00d97a');
+    ctx.fill();
+  }
+  /* 탭 판정 등록 (적 턴에만 — 내 턴엔 rect 자체가 없음) */
+  uiRect('v1432_hack_btn', x, y, w, h);
+  ctx.restore();
+}
+
+function v1432DrawHackShield(O, t) {
+  const s = G.soul; if (!s) return;
+  const T = O.hackShieldT, Tmax = Math.max(0.01, O.hackShieldMax || V1432_HACK_DUR);
+  const R = 34 + Math.sin(t * 14) * 1.2;
+  const flash = clamp(O.hackShieldFlash || 0, 0, 1);
+  ctx.save();
+
+  /* 바깥 에메랄드 후광 (반투명 다층 그라데이션) */
+  const ag = ctx.createRadialGradient(s.x, s.y, R * 0.3, s.x, s.y, R * 1.55);
+  ag.addColorStop(0, 'rgba(0,255,136,' + (0.10 + 0.12 * flash).toFixed(3) + ')');
+  ag.addColorStop(0.62, 'rgba(0,255,136,' + (0.20 + 0.16 * flash).toFixed(3) + ')');
+  ag.addColorStop(0.82, 'rgba(69,245,255,0.12)');
+  ag.addColorStop(1, 'rgba(69,245,255,0)');
+  ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(s.x, s.y, R * 1.55, 0, TAU); ctx.fill();
+
+  const hexAt = (rad, rot) => {
+    ctx.beginPath();
+    for (let i = 0; i <= 6; i++) { const a = i * TAU / 6 - Math.PI / 2 + (rot || 0); const px = s.x + Math.cos(a) * rad, py = s.y + Math.sin(a) * rad; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+    ctx.closePath();
+  };
+  /* 실드 내부 반투명 에메랄드 판 */
+  hexAt(R, 0); ctx.fillStyle = 'rgba(4,34,24,0.46)'; ctx.fill();
+
+  /* 내부 0/1 코드 폭포 (위→아래) — 실드 원 안 클립 */
+  ctx.save();
+  ctx.beginPath(); ctx.arc(s.x, s.y, R - 3, 0, TAU); ctx.clip();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '7px "Press Start 2P", monospace';
+  const colStep = 8.4;
+  for (let c = -3; c <= 3; c++) {
+    const gx = s.x + c * colStep;
+    const yy0 = R - 4, span = yy0 * 2;
+    const speed = 50 + ((c + 3) % 2) * 16;
+    const off = ((t * speed + (c * 37 + 11) * 13) % 1000) / 1000;
+    for (let k = 0; k < 5; k++) {
+      const u = ((off + k * 0.21) % 1 + 1) % 1;
+      const gy = s.y - yy0 + u * span;
+      const ch = ((c + k + Math.floor(t * 6)) % 2) ? '0' : '1';
+      const al = k === 0 ? 1.0 : Math.max(0.14, 0.86 - k * 0.17);
+      ctx.fillStyle = k === 0 ? 'rgba(240,255,246,' + al.toFixed(2) + ')' : 'rgba(0,255,136,' + al.toFixed(2) + ')';
+      ctx.fillText(ch, gx, gy);
+    }
+  }
+  ctx.restore();
+
+  /* 표면 0/1 낙하 스트림 — 실드 좌우 바깥으로 계속 흐름 */
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '7px "Press Start 2P", monospace';
+  for (let c = 0; c < 4; c++) {
+    const gx = s.x + (c < 2 ? -1 : 1) * (R + 7) + ((c % 2) ? 4 : -4);
+    const off = ((t * (62 + c * 9) + c * 173) % 1000) / 1000;
+    for (let k = 0; k < 3; k++) {
+      const u = ((off + k * 0.33) % 1 + 1) % 1;
+      const gy = s.y - (R + 16) + u * (R * 2 + 32);
+      const al = k === 0 ? 0.95 : Math.max(0.16, 0.7 - k * 0.22);
+      ctx.fillStyle = k === 0 ? 'rgba(216,255,236,' + al.toFixed(2) + ')' : 'rgba(0,255,136,' + al.toFixed(2) + ')';
+      ctx.fillText(((c + k + Math.floor(t * 7)) % 2) ? '0' : '1', gx, gy);
+    }
+  }
+  ctx.restore();
+
+  /* 헥사 실드 링 — 다층 반투명 스트로크 3겹 */
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const ringPulse = 0.7 + 0.3 * Math.sin(t * 8);
+  hexAt(R, 0); ctx.strokeStyle = 'rgba(0,255,136,' + (0.22 + 0.18 * flash).toFixed(2) + ')'; ctx.lineWidth = 6.5; ctx.lineJoin = 'round'; ctx.stroke();
+  hexAt(R, 0); ctx.strokeStyle = 'rgba(0,255,136,' + Math.min(1, 0.72 * ringPulse + 0.3 * flash).toFixed(2) + ')'; ctx.lineWidth = 2.8; ctx.stroke();
+  hexAt(R - 3.5, 0); ctx.strokeStyle = 'rgba(216,255,236,' + Math.min(1, 0.82 + 0.18 * flash).toFixed(2) + ')'; ctx.lineWidth = 1.2; ctx.stroke();
+  /* 꼭짓점 6개 스파크 */
+  for (let i = 0; i < 6; i++) {
+    const a = i * TAU / 6 - Math.PI / 2;
+    ctx.fillStyle = 'rgba(216,255,236,' + (0.6 + 0.4 * ringPulse).toFixed(2) + ')';
+    ctx.beginPath(); ctx.arc(s.x + Math.cos(a) * R, s.y + Math.sin(a) * R, 1.8, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+
+  /* 남은 시간 게이지 아크 (3.0s → 0.0s) */
+  const arcR = R + 7;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = 'rgba(0,255,136,0.22)'; ctx.lineWidth = 3.0; ctx.beginPath(); ctx.arc(s.x, s.y, arcR, 0, TAU); ctx.stroke();
+  const frac = clamp(T / Tmax, 0, 1);
+  ctx.strokeStyle = '#45f5ff'; ctx.lineWidth = 3.0; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(s.x, s.y, arcR, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke();
+  ctx.strokeStyle = 'rgba(216,255,236,0.9)'; ctx.lineWidth = 1.0;
+  ctx.beginPath(); ctx.arc(s.x, s.y, arcR, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke();
+  ctx.restore();
+
+  /* 실드 위 0101 라벨 */
+  txt('0101', s.x, s.y - arcR - 15, 7.6, 'rgba(184,255,216,' + (0.75 + 0.25 * ringPulse).toFixed(2) + ')', { align: 'center', kfont: false, df: true });
+  ctx.restore();
+}
+
+function v1432DrawHackBreak(O) {
+  const bx = O.hackShieldBreakX != null ? O.hackShieldBreakX : G.soul.x;
+  const by = O.hackShieldBreakY != null ? O.hackShieldBreakY : G.soul.y;
+  const dur = O.hackShieldBreakMax || 0.75;
+  const k = clamp(1 - O.hackShieldBreakT / dur, 0, 1);
+  const a = 1 - k;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  /* 부서지는 헥사 링 2겹 (확산 + 회전) */
+  for (let ring = 0; ring < 2; ring++) {
+    const kk = clamp(k * 1.25 - ring * 0.18, 0, 1);
+    if (kk <= 0 || kk >= 1) continue;
+    ctx.strokeStyle = ring ? 'rgba(69,245,255,' + (a * 0.8).toFixed(2) + ')' : 'rgba(125,255,208,' + (a * 0.9).toFixed(2) + ')';
+    ctx.lineWidth = 4.0 * (1 - kk) + 1;
+    ctx.beginPath();
+    for (let i = 0; i <= 6; i++) {
+      const an = i * TAU / 6 + kk * 0.5;
+      const rr = 34 + kk * 46 + ring * 8;
+      const px = bx + Math.cos(an) * rr, py = by + Math.sin(an) * rr;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.stroke();
+  }
+  /* 0/1 디지털 실드 파편이 사방으로 흩어짐 */
+  ctx.font = '8px "Press Start 2P", monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let i = 0; i < 14; i++) {
+    const an = i / 14 * TAU + 0.3;
+    const dist = 16 + k * 84 * (0.68 + (i % 3) * 0.16);
+    const px = bx + Math.cos(an) * dist, py = by + Math.sin(an) * dist - k * k * 16;
+    ctx.save();
+    ctx.translate(px, py); ctx.rotate(an + k * 2.4);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = i % 2 ? '#7dffd0' : '#45f5ff';
+    ctx.fillText((i % 2) ? '0' : '1', 0, 0);
+    /* 파편 꼬리 선 */
+    ctx.globalAlpha = a * 0.6; ctx.fillRect(-1, 6, 2, 5);
+    ctx.restore();
+  }
+  /* 중심 섬광 */
+  const fg = ctx.createRadialGradient(bx, by, 2, bx, by, 56);
+  fg.addColorStop(0, 'rgba(240,255,246,' + (a * 0.85).toFixed(2) + ')');
+  fg.addColorStop(0.5, 'rgba(125,255,208,' + (a * 0.35).toFixed(2) + ')');
+  fg.addColorStop(1, 'rgba(0,255,136,0)');
+  ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(bx, by, 56, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
+/* ---------------------------------------------------------- 검증용 훅 */
+const V1432_DEBUG = {
+  consts() { return { dur: V1432_HACK_DUR, cd: V1432_HACK_CD, grace: V1432_HACK_GRACE, uses: V1432_HACK_USES, ui: Object.assign({}, V1432_HACK_UI) }; },
+  equipped() { return v1432HackEquipped(); },
+  state() {
+    const O = G.orb; if (!O) return null;
+    const b = v1432HackBtn();
+    const r = UI.rects.find(q => q.id === 'v1432_hack_btn');
+    return {
+      phase: G.phase, scene: G.scene, sealed: !!O.sealed,
+      equipped: !!b, left: b ? b.left : null, max: b ? b.max : null,
+      active: !!(O.hackShieldT > 0), t: +(O.hackShieldT || 0).toFixed(3), maxT: +(O.hackShieldMax || 0).toFixed(3),
+      cd: +(O.hackShieldCd || 0).toFixed(3), blocks: O.hackShieldBlocks || 0, flash: +(O.hackShieldFlash || 0).toFixed(2),
+      breakT: +(O.hackShieldBreakT || 0).toFixed(3),
+      buttonRect: r ? { x: r.x, y: r.y, w: r.w, h: r.h } : null,
+      btnIdx: (function () { if (!O.btns) return -1; for (let i = 0; i < O.btns.length; i++) if (O.btns[i].kind === 'hid_hack') return i; return -1; })()
+    };
+  },
+  use() { return v1432UseHackShield('debug'); },
+  dur() { return v1432HackDur(); },
+  shieldOn() { return v1432HackShieldOn(); },
+  blockNow() { return v1432HackBlockHit(); },
+  /* 적 턴 피격 시뮬레이션 — 실제 hurtPlayer 경로 검증용(디버그) */
+  hurt(n, kind) { return hurtPlayer(n == null ? 5 : n, kind || 'test'); }
 };
 
 /* =====================================================================
@@ -43608,6 +44335,8 @@ function hurtPlayer(n, kind, status) {
   if (G.god) return false;
   if (G.invuln > 0) return false;
   if (G.phase === 'cutscene') return false;   // v12 — 컷신 중 완전 무적
+  /* v14.3.2 — 해킹의 오브 「해킹 방어막」: 지속 중 피격 1회를 피해 0 완전 무효(BLOCKED!) → 방어막 즉시 깨뜨리고 0.4초 무적 */
+  if (G.phase === 'enemy' && typeof v1432HackBlockHit === 'function' && v1432HackBlockHit()) return true;
   // v10 — 〈심연〉: 1회 쉐도우 가드가 첫 치명타(∞)를 막고, 가드가 없으면 데미지 ∞ 즉사
   if (G.bossId === 'abyss') {
     if (G.ab && G.ab.shadowGuard > 0) { abyssShadowGuardBlock(); return true; }
@@ -43707,6 +44436,8 @@ function updateKR(dt) {
   if (G.kr <= 0) return;
   // v4 — 메뉴/선택창/대사 중에는 카르마 피해가 들어오지 않는다 (적 턴에서만)
   if (G.phase !== 'enemy') return;
+  /* v14.3.2 — 해킹 방어막 지속 중에는 카르마 도트 피해도 0 (방어막이 모두 막아낸다) */
+  if (typeof v1432HackShieldOn === 'function' && v1432HackShieldOn()) { G.kr = Math.max(0, G.kr - dt * 6.5); G.krTimer = 0; return; }
   G.kr -= dt * 6.5;
   if (G.kr < 0) G.kr = 0;
   G.krTimer += dt;
@@ -63191,13 +63922,13 @@ function drawFlash() {
 
 /* ------------------------------------------------------------ 타이틀 */
 /* 10 보스 — 390×844 한 화면에 2열 그리드로 스크롤 없이 전부 */
-const TITLE_CARDS = ['sans', 'awakened', 'chara', 'muffet', 'papyrus', 'asriel', 'flowey', 'undyne', 'undying', 'mettaton', 'dragon', 'ragnaros', 'timekeeper', 'maestro', 'chronobelle', 'checkmate', 'eclipse_joker', 'archangel_bouscheelle', 'volt_valkyrie', 'tesla_archon', 'glacia_queen', 'frost_leviathan', 'abyss', 'reddragon', 'yellowdragon', 'pinkdragon', 'voidheart', 'awakened_flame'];
+const TITLE_CARDS = ['sans', 'awakened', 'chara', 'muffet', 'papyrus', 'asriel', 'flowey', 'undyne', 'undying', 'mettaton', 'dragon', 'ragnaros', 'timekeeper', 'maestro', 'chronobelle', 'checkmate', 'eclipse_joker', 'archangel_bouscheelle', 'volt_valkyrie', 'tesla_archon', 'glacia_queen', 'frost_leviathan', 'abyss', 'reddragon', 'yellowdragon', 'pinkdragon', 'voidheart', 'awakened_flame', 'core_engine'];   /* v14.3.2 — 코어 엔진 스페셜 탭 정식 보스 승격 (29보스) */
 /* v11.2 — 타이틀 18보스 4묶음 분류 + 상단 필터 탭 */
 const TITLE_SECTIONS = [
   { key: 'official', label: '공식 보스', col: '#ffffff', ids: ['sans', 'papyrus', 'muffet', 'undyne', 'undying', 'mettaton', 'asriel', 'flowey'] },
   { key: 'au', label: 'AU', col: '#8fe9ff', ids: ['awakened', 'chara'] },
   { key: 'dragon', label: '드래곤', col: '#ffd23a', ids: ['dragon', 'reddragon', 'yellowdragon', 'pinkdragon'] },
-  { key: 'special', label: '스페셜', col: '#c9b8ff', ids: ['ragnaros', 'timekeeper', 'maestro', 'chronobelle', 'checkmate', 'eclipse_joker', 'archangel_bouscheelle'] },
+  { key: 'special', label: '스페셜', col: '#c9b8ff', ids: ['ragnaros', 'timekeeper', 'maestro', 'chronobelle', 'checkmate', 'eclipse_joker', 'archangel_bouscheelle', 'core_engine'] },
   /* v13.9.0 — 원소 보스 (뇌전 2 · 빙결 2) */
   { key: 'element', label: '원소 보스', col: '#7fe6ff', ids: ['volt_valkyrie', 'tesla_archon', 'glacia_queen', 'frost_leviathan'] },
   { key: 'theend', label: 'THE END', col: '#ff8a9c', ids: ['abyss', 'voidheart', 'awakened_flame'] },
@@ -63209,7 +63940,7 @@ const TITLE_FILTER_TABS = [
   { key: 'official', label: '공식 보스', count: 8, w: 64 },
   { key: 'au', label: 'AU', count: 2, w: 32 },
   { key: 'dragon', label: '드래곤', count: 4, w: 46 },
-  { key: 'special', label: '스페셜', count: 7, w: 46 },
+  { key: 'special', label: '스페셜', count: 8, w: 46 },
   { key: 'element', label: '원소', count: 4, w: 42 },
   { key: 'theend', label: 'THE END', count: 3, w: 58 },
   { key: 'golem', label: '골렘', count: 4, w: 44 }   /* v13.3 — 골렘 원정 전용 탭 */
@@ -63247,7 +63978,8 @@ const CARD_DESC = {
   yellowdragon: '황금 봉 · 수직 강하',
   pinkdragon: '초승달 도끼 · 참격',
   voidheart: '불지네 · 파고들기 · 작열 2페',
-  awakened_flame: '공허의 혜성 · 블랙홀 · 대종말'
+  awakened_flame: '공허의 혜성 · 블랙홀 · 대종말',
+  core_engine: '16단계 반응속도·동체시력 트레이닝'
 };
 const CARD_COL = {
   sans: 'rgba(160,220,255,0.8)',
@@ -63277,7 +64009,8 @@ const CARD_COL = {
   yellowdragon: 'rgba(255,232,140,0.98)',
   pinkdragon: 'rgba(255,180,236,0.98)',
   voidheart: 'rgba(255,224,190,0.98)',
-  awakened_flame: 'rgba(253,220,250,0.98)'
+  awakened_flame: 'rgba(253,220,250,0.98)',
+  core_engine: 'rgba(125,255,208,0.98)'
 };
 function drawTitle() {
   const t = G.t;
@@ -81128,6 +81861,8 @@ function drawV114CardBgFallback(id, x, y, w, h, idx, hot) {
 
 /* ---- v11.4 보스 카드 (list = 전체폭 대형 배너 / grid = 2열 대형) ---- */
 function drawBossCardV114(idx, x, y, w, h, id, mode, clipTop, clipBot) {
+  /* v14.3.2 — 스페셜 탭 정식 보스 「코어 엔진」 전용 카드 (CPU 누끼 · 에메랄드/시안 네온 · LV.1~16 기록 뱃지) */
+  if (id === 'core_engine' && typeof v1430DrawCoreTitleCard === 'function') { v1430DrawCoreTitleCard(idx, x, y, w, h, mode, clipTop, clipBot); return; }
   const B = BOSSES[id];
   const hot = G.hoverCard === idx;
   const locked = id === 'ragnaros' && typeof ragLocked === 'function' && ragLocked();
@@ -81302,7 +82037,7 @@ function drawTitle() {
   ctx.restore();
   drawHeart(Math.min(TCX + 146, W - 24), 24 + bob, 1.15, C.red);
 
-  txt('28 BOSS + 4 GOLEM  BATTLE  SIMULATOR', TCX, 38, 8.6, 'rgba(200,235,255,0.62)', { align: 'center', kfont: false, df: true });
+  txt('29 BOSS + 4 GOLEM  BATTLE  SIMULATOR', TCX, 38, 8.6, 'rgba(200,235,255,0.62)', { align: 'center', kfont: false, df: true });
 
   // 테마 탭 5개 (공식 보스 / AU / 드래곤 / 스페셜 / THE END)
   drawTitleFilterTabs(54);
@@ -81355,8 +82090,8 @@ function drawTitle() {
   }
 
   // 하단 고정 컨트롤 — 난이도 · 사운드 · 연습 모드
-  if (typeof v1430DrawTitleEntry === 'function') v1430DrawTitleEntry();   // v14.3.0 — 「연습 · 코어 엔진」 진입 버튼 (y 610~642)
-  const after = 646;
+  /* v14.3.2 — 코어 엔진은 스페셜 탭 정식 보스 카드로 승격 (하단 진입 스트립 제거 · 컨트롤을 610 으로 복귀) */
+  const after = 610;
   drawDiffPill(after);
   drawToggleHalf('sound', after + 46, '♪ 사운드', G.sound ? 'ON' : 'OFF', G.sound, 0);
   drawToggleHalf('practice', after + 46, '연습 모드', G.practice ? 'HP 2배' : 'OFF', G.practice, 1);
@@ -98675,6 +99410,8 @@ function inCircle(p, c, r) { return Math.hypot(p.x - c.cx, p.y - c.cy) <= r; }
 
 function startSelected() {
   const id = TITLE_CARDS[G.hoverCard] || 'sans';
+  /* v14.3.2 — 스페셜 탭 정식 보스 「코어 엔진」: 일반 전투가 아니라 16단계 허브 오버레이를 연다 */
+  if (id === 'core_engine') { if (typeof v1430OpenHub === 'function') v1430OpenHub(); return; }
   // v7 — 라그나로스는 하드코어 전용: 일반 모드에서는 토스트만 띄운다
   if (id === 'ragnaros' && isNormal()) { showRagLockToast(); return; }
   // v13 — 〈각성한 화염의 원천〉은 〈작열하는 화염의 원천〉 격파(해금) 전에는 잠겨 있다
@@ -98767,6 +99504,10 @@ window.addEventListener('keydown', (e) => {
   // v11.4 — 자신 차례에 오브 스킬 1/2/3번 단축키
   else if (G.scene === 'battle' && (c === 'Digit1' || c === 'Digit2' || c === 'Digit3')) {
     if (typeof orbUseActive === 'function') orbUseActive(parseInt(c.slice(-1), 10) - 1);
+  }
+  // v14.3.2 — 해킹의 오브 「해킹 방어막」 PC 보조 단축키 E (내 턴 아닐 때 = 보스 공격 회피 턴 전용)
+  else if (G.scene === 'battle' && c === 'KeyE') {
+    if (typeof v1432UseHackShield === 'function') v1432UseHackShield('key');
   }
 });
 window.addEventListener('keyup', (e) => {
@@ -98891,6 +99632,9 @@ cvs.addEventListener('pointerdown', (e) => {
       askFlee(); return;
     }
     if (G.phase === 'enemy' || G.phase === 'fightresult') {
+      /* v14.3.2 — 해킹의 오브 「해킹 방어막」 전용 버튼 (적 턴에만 uiRect 등록됨) */
+      const hackTap = hitUI(p.x, p.y);
+      if (hackTap === 'v1432_hack_btn') { if (typeof v1432UseHackShield === 'function') v1432UseHackShield('tap'); return; }
       // v6.3 — 밑의 조작키(패드·Z·X 버튼) 제거.
       //  · 드래곤 킹 빙결: 화면 어디를 광클해도 얼음이 깨진다 (X키·Esc도 동일)
       //  · 노란 영혼(메타톤): 화면을 누르면(꾹 누르면 연사) 발사
@@ -100231,6 +100975,7 @@ if (typeof V1421_DEBUG !== 'undefined') window.__ut.v1421 = V1421_DEBUG;   // v1
 if (typeof V1421PN_DEBUG !== 'undefined') window.__ut.v1421pn = V1421PN_DEBUG;   // v14.2.1 — 📋 패치노트 버튼 · 모달
 if (typeof V1422_DEBUG !== 'undefined') window.__ut.v1422 = V1422_DEBUG;   // v14.2.2 — 경쟁 12종 · 랜덤 매칭 · AI 티어 랜덤
 if (typeof V1430_DEBUG !== 'undefined') window.__ut.v1430 = V1430_DEBUG;   // v14.3.0 — 연습용 보스 『코어 엔진』 16단계
+if (typeof V1432_DEBUG !== 'undefined') window.__ut.v1432 = V1432_DEBUG;   // v14.3.2 — HIDDEN 「해킹의 오브」 0101 해킹 방어막 (적 턴 전용 · 5회 · 1회 방어 시 깨짐)
 if (typeof V1410_DEBUG !== 'undefined') window.__ut.v1410 = V1410_DEBUG;   // v14.1.0 — 오브 인연(세트) · 승급 별가루 100 검증 훅
 if (typeof V1412_DEBUG !== 'undefined') window.__ut.v1412 = V1412_DEBUG;   // v14.1.2 — 🔐 4자리 PIN 백업 / 복구 검증 훅
 if (typeof V1413_DEBUG !== 'undefined') window.__ut.v1413 = V1413_DEBUG;   // v14.1.3 — 💎 진짜 오브 분해 · 결정 재화 검증 훅
