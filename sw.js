@@ -25,12 +25,12 @@
    · index.html?dl=1 요청(수동 업데이트 다운로드)은 가로채지 않고 네트워크로 통과시킨다.
    · CACHE_VERSION 은 build.py 가 src/00-core.js 의 BUILD_TAG 로 자동 동기화한다.
    ===================================================================== */
-const CACHE_VERSION = 'v14.3.5 · 2026-12-30';
+const CACHE_VERSION = 'v14.3.6 · 2026-12-30';
 const LEGACY_PREFIX = 'undertale-boss-';
 const SHELL_CACHE = 'undertale-boss-shell';   // 안정 앱 셸 캐시 (버전과 무관하게 유지)
 const META_CACHE = 'undertale-boss-meta';     // 작은 정적 자산
 const APP_SHELL_URLS = ['./', './index.html'];
-const PRECACHE_URLS = ['./manifest.json', './favicon.svg', './icon-180.png', './icon-192.png', './icon-512.png'];
+const PRECACHE_URLS = ['./manifest.json', './favicon.svg', './favicon.png', './apple-touch-icon.png', './icon-180.png', './icon-192.png', './icon-512.png'];
 /* v14.1.1 — 수동 업데이트(v13.9.10+) 표식 · SW 수명당 1회 레거시 판정 메모 */
 const MODERN_SHELL_MARKERS = ['v13910', 'V13910', 'v14.'];
 let shellModernMemo = null;   // null = 미확인 · true = 최신 셸 · false = 레거시 셸
