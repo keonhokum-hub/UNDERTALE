@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="ut-version" content="v14.4.1-2026-12-31">
+<meta name="ut-version" content="v14.4.2-2026-12-31">
 <meta name="apple-mobile-web-app-title" content="OVERDRIVE">
 <meta name="application-name" content="OVERDRIVE">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -56,7 +56,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v14.4.1 · 2026-12-31';
+const BUILD_TAG = 'v14.4.2 · 2026-12-31';
 
 /* ------------------------------------------------------------------
    v13.7 — 난이도 3단: normal(일반) / hardcore(하드코어) / master(마스터)
@@ -232,6 +232,9 @@ const C = {
 /* ------------------------------------------------------- 캔버스 크기 */
 let scaleCSS = 1;
 function resize() {
+  /* v14.4.2 — PvAI·페인트 등 가로모드: 가로 뷰포트에서는 390×844 논리 그대로 90° 회전 배치 */
+  if (typeof v1442BeforeResize === 'function') v1442BeforeResize();
+  if (typeof v1442WideResize === 'function' && v1442WideResize()) return;
   const vw = Math.max(1, window.innerWidth), vh = Math.max(1, window.innerHeight);
   // 세로를 꽉 채우는 배율 → 가로 디자인 폭은 남는 만큼 넓어진다
   let s = vh / H;
@@ -16004,7 +16007,10 @@ function utNavLayers() {
     if (typeof V1436_TITLE !== 'undefined' && V1436_TITLE.menu) L.push('v1436menu');   // v14.3.6 — ⚙ 설정/메뉴 시트
     if (G.compete && G.compete.open) {   // v14.0.0 — 『경쟁』 허브 · v14.2.0 7종 아레나
       L.push('compete');
-      if (typeof v1420Active === 'function' && v1420Active()) L.push('cmparena');
+      if (typeof v1420Active === 'function' && v1420Active()) {
+        L.push('cmparena');
+        if (typeof V1442 !== 'undefined' && V1442.quitAsk) L.push('cmpquit');   /* v14.4.2 — 랭크전 기권 확인 모달 */
+      }
     }
     if (typeof V1430 !== 'undefined' && V1430.open) {   // v14.3.0 — 연습용 보스 『코어 엔진』 허브 · 16단계 전투
       L.push('v1430hub');
@@ -16103,7 +16109,12 @@ function utNavCloseToken(token, below) {
   if (token === 'profile') { G.profileOpen = false; if (G.sound) AU.sfx('cancel'); return true; }
   if (token === 'deckrename') { if (typeof orbDeckCloseRename === 'function') orbDeckCloseRename(); return true; }
   if (token === 'profnick') { if (typeof profCloseNick === 'function') profCloseNick(); return true; }
-  if (token === 'cmparena') { if (typeof v1420AbortToHub === 'function') v1420AbortToHub(); return true; }   // v14.2.0 — 아레나 뒤로가기 = 모드 허브로
+  if (token === 'cmpquit') { if (typeof v1442QuitCancel === 'function') v1442QuitCancel(); return true; }   // v14.4.2 — 기권 확인 취소
+  if (token === 'cmparena') {
+    /* v14.4.2 — 랭크전 진행 중이면 조용히 나가지 않고 기권 확인 모달 표시 (연습·결과 화면은 바로 허브로) */
+    if (typeof v1442ArenaBack === 'function') { let ok = true; try { ok = v1442ArenaBack(); } catch (e) { ok = true; } return ok; }
+    if (typeof v1420AbortToHub === 'function') v1420AbortToHub(); return true;
+  }
   if (token === 'v1430battle') { if (typeof v1430ToHub === 'function') v1430ToHub(); return true; }   // v14.3.0 — 『코어 엔진』 전투 뒤로가기 = 16단계 허브로
   if (token === 'v1430hub') { if (typeof v1430CloseHub === 'function') v1430CloseHub(); return true; }   // v14.3.0 — 『코어 엔진』 허브 뒤로가기 = 타이틀
   if (token === 'compete') { if (typeof v1400CloseModal === 'function') v1400CloseModal(); return true; }        // v14.0.0
@@ -27606,6 +27617,12 @@ function v13910ApplyUpdate() {
 function v13910TapUpdate() {
   const U = V13910_UPD;
   if (U.downloading) return true;
+  /* v14.4.2 — 수동 업데이트 버튼도 동일한 탈출 루틴(전체 캐시 삭제 + reg.update() + 강제 리로드) 수행 */
+  if (typeof v1442ManualUpdate === 'function') {
+    if (!v13910UpdEnvOk()) { v13910UpdToast('브라우저(GitHub Pages)에서만 업데이트할 수 있어요 · 최신 ' + BUILD_TAG); return true; }
+    try { v1442ManualUpdate(); } catch (e) { }
+    return true;
+  }
   if (U.status === 'ready') { v13910ApplyUpdate(); return true; }
   if (U.status === 'available' || U.status === 'error') { v13910DownloadUpdate(); return true; }
   /* idle / checking — 지금 가볍게 다시 확인 */
@@ -31299,6 +31316,7 @@ const V1410_DEBUG = {
    ===================================================================== */
 
 const V1412_PREFIX = 'UTBAK1.';
+const V1412_PREFIX2 = 'OVERDRIVE1:';   /* v14.4.2 — 압축(gzip)+base64url 단일 텍스트 백업 코드 (폰↔태블릿 이동용) */
 const V1412_LAST_KEY = 'ut_last_backup_at';
 const V1412_PBKDF2_ITER = 100000;
 const V1412_SALT_LEN = 16;
@@ -31377,6 +31395,27 @@ function v1412B64UrlToBytes(str) {
 }
 function v1412Utf8Bytes(s) { return new TextEncoder().encode(String(s)); }
 function v1412Utf8Decode(u8) { return new TextDecoder('utf-8').decode(u8); }
+
+/* v14.4.2 — gzip 압축/해제 (CompressionStream 지원 브라우저에서만 · 미지원이면 null → 기존 JSON base64url 폴백) */
+function v1412GzipSupported() { try { return typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined' && typeof Response !== 'undefined' && typeof Blob !== 'undefined'; } catch (e) { return false; } }
+async function v1412GzipBytes(u8) {
+  if (typeof CompressionStream === 'undefined') return null;
+  try {
+    const cs = new CompressionStream('gzip');
+    const stream = new Blob([u8]).stream().pipeThrough(cs);
+    const buf = await new Response(stream).arrayBuffer();
+    return new Uint8Array(buf);
+  } catch (e) { return null; }
+}
+async function v1412GunzipBytes(u8) {
+  if (typeof DecompressionStream === 'undefined') return null;
+  try {
+    const ds = new DecompressionStream('gzip');
+    const stream = new Blob([u8]).stream().pipeThrough(ds);
+    const buf = await new Response(stream).arrayBuffer();
+    return new Uint8Array(buf);
+  } catch (e) { return null; }
+}
 
 /* ------------------------------------------------------------ 암호화 */
 async function v1412DeriveKey(pin, salt) {
@@ -31466,9 +31505,14 @@ async function v1412MakeBackup(pin) {
     v: 1, ts: ts, tag: BUILD_TAG,
     salt: v1412BytesToB64Url(salt), iv: v1412BytesToB64Url(iv), ct: v1412BytesToB64Url(ct)
   };
-  const code = V1412_PREFIX + v1412BytesToB64Url(v1412Utf8Bytes(JSON.stringify(env)));
+  /* v14.4.2 — 단일 텍스트 코드: OVERDRIVE1: + g(압축)/j(무압축) + base64url */
+  const envBytes = v1412Utf8Bytes(JSON.stringify(env));
+  let body = null, gz = false;
+  if (typeof v1412GzipBytes === 'function') { body = await v1412GzipBytes(envBytes); gz = !!body; }
+  if (!body) body = envBytes;
+  const code = V1412_PREFIX2 + (gz ? 'g' : 'j') + v1412BytesToB64Url(body);
   const meta = v1412MetaFromKeys(keys, ts, BUILD_TAG);
-  return { ok: true, code: code, ts: ts, file: v1412FileName(ts), keysCount: meta.keysCount, keyList: meta.keyList, meta: meta };
+  return { ok: true, code: code, ts: ts, file: v1412FileName(ts), keysCount: meta.keysCount, keyList: meta.keyList, meta: meta, gzip: gz, codeLen: code.length, legacyLen: (V1412_PREFIX + v1412BytesToB64Url(envBytes)).length };
 }
 
 /* ------------------------------------------- 백업 코드 정리·파싱·복호화 */
@@ -31484,18 +31528,32 @@ function v1412NormalizeCode(raw) {
   }
   s = s.replace(/\s+/g, '');
   if (/^utbak1\./i.test(s)) s = V1412_PREFIX + s.slice(V1412_PREFIX.length);
+  if (/^overdrive1:/i.test(s)) s = V1412_PREFIX2 + s.slice(V1412_PREFIX2.length);
   return s;
 }
 async function v1412ParseBackup(raw) {
   const code = v1412NormalizeCode(raw);
-  if (!code) return { ok: false, errEmpty: true, err: '먼저 .utsave 파일을 고르거나 UTBAK1… 백업 코드를 붙여넣어 주세요.' };
-  if (code.indexOf(V1412_PREFIX) !== 0) return { ok: false, err: '백업 코드 형식이 아니에요. UTBAK1. 으로 시작하는 코드나 .utsave 파일을 넣어 주세요.' };
-  let env = null;
-  try {
-    env = JSON.parse(v1412Utf8Decode(v1412B64UrlToBytes(code.slice(V1412_PREFIX.length))));
-  } catch (e) {
-    return { ok: false, err: '백업 코드가 손상됐어요 — 코드가 잘리거나 바뀌지 않았는지 확인해 주세요.' };
+  if (!code) return { ok: false, errEmpty: true, err: '먼저 .utsave 파일을 고르거나 OVERDRIVE1:… 백업 코드를 붙여넣어 주세요.' };
+  let env = null, envBytes = null;
+  if (code.indexOf(V1412_PREFIX2) === 0) {
+    /* v14.4.2 — OVERDRIVE1:g(압축 gzip) / :j(무압축) + base64url */
+    const flag = code.charAt(V1412_PREFIX2.length);
+    const body = code.slice(V1412_PREFIX2.length + 1);
+    if (flag !== 'g' && flag !== 'j') return { ok: false, err: '백업 코드 형식이 아니에요. OVERDRIVE1:g… 또는 OVERDRIVE1:j… 코드를 넣어 주세요.' };
+    let bytes = null;
+    try { bytes = v1412B64UrlToBytes(body); } catch (e) { return { ok: false, err: '백업 코드가 손상됐어요 — 코드가 잘리거나 바뀌지 않았는지 확인해 주세요.' }; }
+    if (flag === 'g') {
+      if (typeof DecompressionStream === 'undefined') return { ok: false, err: '이 브라우저에서는 압축 백업 코드를 풀 수 없어요 — Chrome/최신 브라우저나 Pickle 앱에서 다시 시도해 주세요.' };
+      envBytes = await v1412GunzipBytes(bytes);
+      if (!envBytes) return { ok: false, err: '백업 코드가 손상됐어요 — 코드가 잘리거나 일부가 빠지지 않았는지 확인해 주세요.' };
+    } else envBytes = bytes;
+    try { env = JSON.parse(v1412Utf8Decode(envBytes)); } catch (e) { env = null; }
+  } else if (code.indexOf(V1412_PREFIX) === 0) {
+    try { env = JSON.parse(v1412Utf8Decode(v1412B64UrlToBytes(code.slice(V1412_PREFIX.length)))); } catch (e) { env = null; }
+  } else {
+    return { ok: false, err: '백업 코드 형식이 아니에요. OVERDRIVE1:… 으로 시작하는 코드나 .utsave 파일을 넣어 주세요.' };
   }
+  if (!env) return { ok: false, err: '백업 코드가 손상됐어요 — 코드가 잘리거나 바뀌지 않았는지 확인해 주세요.' };
   if (!env || typeof env !== 'object' || env.v !== 1 || !env.salt || !env.iv || !env.ct || !env.ts) {
     return { ok: false, err: '지원하지 않는 백업 형식이에요.' };
   }
@@ -31642,7 +31700,7 @@ function v1412BuildDom() {
     card.id = 'v1412Card';
     ov.appendChild(card);
     const fi = document.createElement('input');
-    fi.id = 'v1412FileInput'; fi.type = 'file'; fi.accept = '.utsave,text/plain,application/json';
+    fi.id = 'v1412FileInput'; fi.type = 'file'; fi.accept = '.json,.txt,.utsave,application/json,text/plain,*/*';   /* v14.4.2 — 태블릿/안드로이드 파일 앱에서 백업 파일이 비활성(회색)되지 않게 넓게 허용 */
     fi.setAttribute('aria-label', '백업 파일(.utsave) 선택');
     fi.style.cssText = 'position:absolute;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
     fi.addEventListener('change', function () {
@@ -31697,7 +31755,7 @@ function v1412HtmlBackupDone() {
   return v1412HtmlHead() +
     '<div class="v1412-ok">✓ 백업 완료 — PIN으로 잠근 백업을 만들었어요</div>' +
     '<div class="v1412-done-time" id="v1412DoneTime">저장 시각 · ' + v1412Esc(v1412FmtDate(ts)) + '</div>' +
-    '<div class="v1412-note" style="margin-top:6px">아래 <b>.utsave 파일</b>을 보관하거나 <b>백업 코드</b>를 복사해 두세요. 둘 중 아무거나와 그때 정한 <b>4자리 PIN</b>으로 언제든 되돌릴 수 있어요.</div>' +
+    '<div class="v1412-note" style="margin-top:6px">아래 <b>📋 백업 코드</b>(압축된 단일 텍스트 · OVERDRIVE1:… )를 복사해 메신저로 보내거나 메모에 두면 <b>폰 ↔ 태블릿</b> 어디서든 코드 붙여넣기 + <b>4자리 PIN</b>으로 바로 복원! <b>.utsave 파일</b>도 그대로 쓸 수 있어요.</div>' +
     '<div class="v1412-file">📄 <b>' + v1412Esc(file) + '</b><br>' + code.length + '자 · ' + V1412.lastKeys + '개 항목 · PIN 4자리로 암호화됨</div>' +
     '<button id="v1412DlFile" type="button" class="v1412-btn cyan">📄 .utsave 파일 다시 저장</button>' +
     '<button id="v1412CopyCode" type="button" class="v1412-btn' + (V1412.copyOk ? ' cyan' : '') + '">' + (V1412.copyOk ? '✓ 복사됨!' : '📋 백업 코드 복사') + '</button>' +
@@ -31713,13 +31771,15 @@ function v1412FileInfoText() {
 function v1412HtmlRestoreMain() {
   return v1412HtmlHead() + v1412HtmlTabs() +
     '<div class="v1412-sec">' +
-    '<div class="v1412-sec-title">① 백업 가져오기 — .utsave 파일 또는 UTBAK1… 코드</div>' +
-    '<div class="v1412-note">파일을 고르거나 코드를 붙여넣으세요. <b>복구 미리보기</b>에서 내용을 확인하고 <b>복구 확정</b>을 누르기 전까지는 지금 세이브가 절대 바뀌지 않아요.</div>' +
-    '<button id="v1412PickFile" type="button" class="v1412-btn cyan">📄 .utsave 백업 파일 선택</button>' +
-    '<div id="v1412FileInfo" class="v1412-small">' + v1412Esc(v1412FileInfoText()) + '</div>' +
-    '<label class="v1412-label" for="v1412InCode">또는 백업 코드 붙여넣기</label>' +
-    '<textarea id="v1412InCode" class="v1412-code" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="UTBAK1...." aria-label="백업 코드">' + v1412Esc(V1412.restoreText || '') + '</textarea>' +
+    '<div class="v1412-sec-title">① 백업 가져오기 — 코드 붙여넣기 또는 .utsave 파일</div>' +
+    '<div class="v1412-note"><b>폰 ↔ 태블릿</b> 이동은 <b>백업 코드</b>가 가장 빨라요. 코드를 붙여넣고 4자리 PIN을 넣은 뒤 <b>📥 코드로 불러오기</b>를 누르면 파일 선택기 없이 바로 복원돼요. <b>복구 확정</b> 전까지는 지금 세이브가 절대 바뀌지 않아요.</div>' +
+    '<label class="v1412-label" for="v1412InCode">① 백업 코드 붙여넣기 (OVERDRIVE1:… · 예전 UTBAK1. 코드도 가능)</label>' +
+    '<textarea id="v1412InCode" class="v1412-code" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="OVERDRIVE1:g..." aria-label="백업 코드">' + v1412Esc(V1412.restoreText || '') + '</textarea>' +
     '<button id="v1412Paste" type="button" class="v1412-btn ghost">📋 클립보드에서 붙여넣기</button>' +
+    '<button id="v1412CodeImport" type="button" class="v1412-btn cyan">📥 코드로 불러오기 (파일 선택 없이 바로 복원)</button>' +
+    '<div class="v1412-note" style="margin-top:8px">또는 파일로 가져오기 —</div>' +
+    '<button id="v1412PickFile" type="button" class="v1412-btn ghost">📄 .utsave / .txt / .json 백업 파일 선택</button>' +
+    '<div id="v1412FileInfo" class="v1412-small">' + v1412Esc(v1412FileInfoText()) + '</div>' +
     '<label class="v1412-label" for="v1412ResPin">② 백업할 때 정한 4자리 PIN</label>' +
     '<input id="v1412ResPin" class="v1412-pin" type="text" inputmode="numeric" pattern="\\d*" maxlength="4" autocomplete="off" placeholder="••••" value="' + v1412Esc(V1412.resPin || '') + '" />' +
     '<button id="v1412ResGo" type="button" class="v1412-btn gold">🔎 복구 미리보기</button>' +
@@ -31810,6 +31870,7 @@ function v1412Bind() {
   on('v1412Done', function () { v1412CloseModal(); });
   on('v1412PickFile', function () { v1412PickFile(); });
   on('v1412Paste', function () { v1412Paste(); });
+  on('v1412CodeImport', function () { v1412OnResGo(); });   /* v14.4.2 — 코드 붙여넣기 + PIN → 파일 선택기 없이 즉시 복구 미리보기 */
   on('v1412ResGo', function () { v1412OnResGo(); });
   on('v1412ResCancel', function () { V1412.view = 'main'; V1412.preview = null; V1412.err = ''; v1412Sfx('cancel'); v1412Render(); });
   on('v1412ResConfirm', function () { v1412OnResConfirm(); });
@@ -31926,7 +31987,7 @@ async function v1412OnResGo() {
   if (!v1412SubtleOk()) { v1412SetErr('이 환경에서는 암호화(crypto.subtle)를 쓸 수 없어요 — https 주소(GitHub Pages)나 Pickle 앱에서 다시 열어 주세요.'); v1412Sfx('cancel'); return; }
   const typed = String(V1412.restoreText || '').trim();
   const raw = typed ? typed : (V1412.restoreCode || '');
-  if (!raw) { v1412SetErr('먼저 .utsave 파일을 고르거나 UTBAK1… 백업 코드를 붙여넣어 주세요.'); v1412Sfx('cancel'); return; }
+  if (!raw) { v1412SetErr('먼저 OVERDRIVE1:… 백업 코드를 붙여넣거나 .utsave 파일을 골라 주세요.'); v1412Sfx('cancel'); return; }
   V1412.busy = true; V1412.err = ''; v1412SetErr('');
   const btn = document.getElementById('v1412ResGo');
   if (btn) { btn.disabled = true; btn.textContent = '확인 중…'; }
@@ -32085,7 +32146,13 @@ const V1412_DEBUG = {
   fmtDate(ts) { return v1412FmtDate(ts); },
   metaFromKeys(keys, ts, tag) { return v1412MetaFromKeys(keys, ts, tag); },
   lastBackupAt() { return v1412GetLastBackupAt(); },
-  triggerDownload(code, name) { return v1412TriggerDownload(code, name); }
+  triggerDownload(code, name) { return v1412TriggerDownload(code, name); },
+  prefix2() { return V1412_PREFIX2; },
+  gzipSupported() { return v1412GzipSupported(); },
+  codeInfo(code) {
+    const c = String(code || '');
+    return { isOverdrive: c.indexOf(V1412_PREFIX2) === 0, flag: c.indexOf(V1412_PREFIX2) === 0 ? c.charAt(V1412_PREFIX2.length) : '', isLegacy: c.indexOf(V1412_PREFIX) === 0, len: c.length };
+  }
 };
 
 /* =====================================================================
@@ -32349,26 +32416,12 @@ function v1420DrawHud(cfg) {
   txt('← 모드', 37, 15.4, 8.4, '#dfeeff', { align: 'center', kfont: true, df: true });
   uiRect('cmp_arena_back', 8, 8, 58, 26);
   /* 모드 이름 */
-  v1400Txt(cfg.title, 72, 15.5, 130, 11.6, cfg.accent, { kfont: true, df: true });
-  /* 우측 상태 필 */
-  const tfs = 8.6;
-  const tw = measure(cfg.timerText, tfs, true, { df: true });
-  const pillW = Math.min(150, Math.max(58, tw + 16));
-  const pillX = W - 8 - pillW, pillY = 8, pillH = 26;
-  roundRect(pillX, pillY, pillW, pillH, 8);
-  ctx.fillStyle = v1420HexA(cfg.accent, 0.14); ctx.fill();
-  ctx.strokeStyle = v1420HexA(cfg.accent, 0.6); ctx.lineWidth = 1.1; ctx.stroke();
-  const tfit = v1400Fit(cfg.timerText, pillW - 12, tfs, { df: true });
-  txt(cfg.timerText, pillX + pillW / 2, pillY + (pillH - tfit) / 2 - 0.4, tfit, cfg.accent, { align: 'center', kfont: true, df: true });
-  if (V1420.practice) {
-    /* v14.3.1 — 연습 모드 배지 (트로피 변동 없음) */
-    const pbgX = pillX - 52, pbgY = 11, pbgW = 46, pbgH = 20;
-    roundRect(pbgX, pbgY, pbgW, pbgH, 10);
-    ctx.fillStyle = 'rgba(60,220,255,0.18)'; ctx.fill();
-    ctx.strokeStyle = '#6df6ff'; ctx.lineWidth = 1.2; ctx.stroke();
-    txt('연습', pbgX + pbgW / 2, pbgY + 5.4, 8.6, '#c8fbff', { align: 'center', kfont: true, df: true });
-  }
-
+  v1400Txt(cfg.title, 72, 15.5, 86, 11.6, cfg.accent, { kfont: true, df: true });
+  /* v14.4.2 — 상단 정중앙 제한시간 타이머(10초 이하 빨간 맥동) + 우측 라운드 스코어/연습 배지 */
+  const remainSec = (typeof v1442ParseClock === 'function') ? v1442ParseClock(cfg.timerText) : null;
+  if (typeof v1442DrawCenterTimer === 'function') v1442DrawCenterTimer(remainSec);
+  if (typeof v1442SeriesActive === 'function' && v1442SeriesActive() && typeof v1442DrawRoundScorePill === 'function') v1442DrawRoundScorePill(W - 8 - 116, 8, 116, 26);
+  else if (V1420.practice && typeof v1442DrawPracticeBadge === 'function') v1442DrawPracticeBadge();
   /* 플레이어 / AI 패널 */
   const pX = 8, aX = W - 182, py = 38, pw = 174, ph = 44;
   for (let k = 0; k < 2; k++) {
@@ -32463,15 +32516,35 @@ function v1420Settle(modeKey, outcome, myScore, rivalScore, extra) {
   const prevBestT = Math.max(0, Math.floor(Number(ms.bestT) || 0));
   const tSec = Math.max(0, Math.round(Number(extra.time) || 0));
   const trackTime = !!extra.trackTime;
-  const newBest = myScore > prevBest;
-  const newBestT = trackTime && tSec > prevBestT;
+  const newBest = !extra.bo3 && myScore > prevBest;
+  const newBestT = !extra.bo3 && trackTime && tSec > prevBestT;
   const rewards = { dust: 0, lpBonus: 0 };
   /* v14.2.2 — 상대 AI 티어(diff = aiTier − myTier) 보정 트로피
      승 clamp(25+diff*4, 15,45) · 무 clamp(8+diff*2, 4,16) · 패 clamp(-12+diff*2, -20,-5) ± 소량
      v14.3.1 — 개별 선택(연습)은 트로피·랭크 전적·보상 변동 없음 (최고 기록만 갱신) */
   const aiTier = (V1420.rival && V1420.rival.tier != null) ? (V1420.rival.tier | 0) : before.tier;
   let tierDiff = 0, lpBase = 0, tierAdj = 0, lpDelta = 0;
-  if (!practice) {
+  if (!practice && extra.bo3) {
+    /* v14.4.2 — 랭크전 3판 2선승제(Bo3) 최종 정산: 트로피 대폭 상향 (승 +55 · 2:0 완승 +10 · 무 +15 · 패 -18) */
+    tierDiff = aiTier - before.tier;
+    const neutralB = outcome > 0 ? 55 : (outcome === 0 ? 15 : -18);
+    lpBase = (typeof v1442TrophyBase === 'function') ? v1442TrophyBase(outcome, before.tier, aiTier, !!extra.sweep && outcome > 0) : neutralB;
+    tierAdj = lpBase - neutralB;
+    lpDelta = lpBase;
+    if (outcome > 0) {
+      V1400S.wins += 1; V1400S.streak += 1; if (V1400S.streak > V1400S.best) V1400S.best = V1400S.streak;
+      rewards.dust = 80 + before.tier * 10 + rndi(0, 20);
+      if (extra.sweep) rewards.dust += 40;
+    } else if (outcome === 0) {
+      rewards.dust = 30 + before.tier * 4 + rndi(0, 8);
+    } else {
+      V1400S.losses += 1; V1400S.streak = 0;
+      rewards.dust = 12 + rndi(0, 8);
+    }
+    ms.plays = (ms.plays || 0) + 1;
+    if (outcome > 0) ms.wins = (ms.wins || 0) + 1;
+    V1400S.lp = Math.max(0, V1400S.lp + lpDelta);
+  } else if (!practice) {
     tierDiff = aiTier - before.tier;
     const neutralBase = outcome > 0 ? 25 : (outcome === 0 ? 8 : -12);
     lpBase = (typeof v1422TrophyBase === 'function') ? v1422TrophyBase(outcome, before.tier, aiTier) : neutralBase;
@@ -32499,9 +32572,11 @@ function v1420Settle(modeKey, outcome, myScore, rivalScore, extra) {
     if (outcome > 0) ms.wins = (ms.wins || 0) + 1;
     V1400S.lp = Math.max(0, V1400S.lp + lpDelta);
   }
-  /* 연습에서도 모드별 최고 기록(점수·생존)은 갱신 */
-  if (myScore > prevBest) ms.best = myScore;
-  if (trackTime && tSec > prevBestT) ms.bestT = tSec;
+  /* 연습에서도 모드별 최고 기록(점수·생존)은 갱신 — Bo3 시리즈 승수(2)로는 기록을 덮지 않는다 */
+  if (!extra.bo3) {
+    if (myScore > prevBest) ms.best = myScore;
+    if (trackTime && tSec > prevBestT) ms.bestT = tSec;
+  }
   if (rewards.dust > 0 && typeof orbStore !== 'undefined' && orbStore) {
     orbStore.dust = Math.max(0, Math.floor(Number(orbStore.dust) || 0)) + rewards.dust;
     if (typeof orbSave === 'function') orbSave();
@@ -32527,6 +32602,8 @@ function v1420Settle(modeKey, outcome, myScore, rivalScore, extra) {
 }
 function v1420Finish(modeKey, myScore, rivalScore, extra) {
   if (V1420.phase !== 'play') return null;
+  /* v14.4.2 — 랭크전 3판 2선승제(Bo3): 라운드 결과 누적 → 2승 선취 시 최종 정산, 아니면 5초 휴식 */
+  if (typeof v1442SeriesActive === 'function' && v1442SeriesActive()) return v1442RoundEnd(modeKey, myScore, rivalScore, extra || {});
   myScore = Math.max(0, Math.round(Number(myScore) || 0));
   rivalScore = Math.max(0, Math.round(Number(rivalScore) || 0));
   const outcome = myScore > rivalScore ? 1 : (myScore === rivalScore ? 0 : -1);
@@ -35015,7 +35092,7 @@ function v1420ModeUpdate(key, dt) {
   if (key === 'bounce') return v1422BounceUpdate(dt);
   if (key === 'rhythm') return v1422RhythmUpdate(dt);
   if (key === 'memory') return v1422MemUpdate(dt);
-  if (key === 'paint') return v1422PaintUpdate(dt);
+  if (key === 'paint') return (typeof v1442PaintUpdate === 'function') ? v1442PaintUpdate(dt) : v1422PaintUpdate(dt);   /* v14.4.2 — 검 장착 전투·KO 대폭발 */
 }
 function v1420ModeDraw(key) {
   if (key === 'meteor') return v1420MeteorDraw();
@@ -35030,7 +35107,7 @@ function v1420ModeDraw(key) {
   if (key === 'bounce') return v1422BounceDraw();
   if (key === 'rhythm') return v1422RhythmDraw();
   if (key === 'memory') return v1422MemDraw();
-  if (key === 'paint') return v1422PaintDraw();
+  if (key === 'paint') return (typeof v1442PaintDraw === 'function') ? v1442PaintDraw() : v1422PaintDraw();   /* v14.4.2 — 페인트 검·참격·KO 대폭발 연출 */
 }
 function v1420ModeForceFinish(key) {
   if (key === 'meteor') return v1420MeteorFinish();
@@ -35066,10 +35143,13 @@ function v1420Start(key, practice) {
   V1420.lastPlayed = key;
   V1420.practice = !!practice;                       /* v14.3.1 — 개별 선택 = 연습(트로피 변동 없음) */
   V1420.entry = practice ? 'manual' : 'ranked';
+  if (typeof v1442OnStart === 'function') v1442OnStart(key, practice);   /* v14.4.2 — Bo3 시리즈 초기화 + 가로모드 */
   v1420Sfx('select');
   return true;
 }
 function v1420ToHub() {
+  if (typeof v1442OrientLeave === 'function') v1442OrientLeave();       /* v14.4.2 — 가로모드 해제 */
+  if (typeof V1442 !== 'undefined') { V1442.quitAsk = false; if (V1442.series) V1442.series.on = false; }
   V1420.active = null; V1420.phase = 'idle'; V1420.mode = null; V1420.g = null; V1420.result = null; V1420.drag = null; V1420.hubPress = null;
   const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];
   for (let i = 0; i < keys.length; i++) IN.keys[keys[i]] = false;
@@ -35078,6 +35158,8 @@ function v1420ToHub() {
 }
 function v1420AbortToHub() { return v1420ToHub(); }
 function v1420Abort() {
+  if (typeof v1442OrientLeave === 'function') v1442OrientLeave();
+  if (typeof V1442 !== 'undefined') { V1442.quitAsk = false; if (V1442.series) V1442.series.on = false; }
   V1420.active = null; V1420.phase = 'idle'; V1420.mode = null; V1420.g = null; V1420.result = null; V1420.drag = null;
   const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];
   for (let i = 0; i < keys.length; i++) IN.keys[keys[i]] = false;
@@ -35087,12 +35169,17 @@ function v1420Draw() {
   ctx.fillStyle = '#04060d'; ctx.fillRect(0, 0, W, H);   /* 불투명 배경 — 타이틀 화면 비침 방지 */
   v1420ModeDraw(V1420.mode);
   if (V1420.phase === 'result') v1420DrawResult();
+  /* v14.4.2 — 라운드 휴식 오버레이(ROUND WIN/LOSE + 스코어 + 5초 카운트다운) · 기권 확인 모달 */
+  if (V1420.phase === 'rest' && typeof v1442DrawRoundRest === 'function') v1442DrawRoundRest();
+  if (typeof V1442 !== 'undefined' && V1442.quitAsk && typeof v1442DrawQuitAsk === 'function') v1442DrawQuitAsk();
 }
 function v1420Update(dt) {
   const st = v1400State();
   if (!V1420.active) return;
   if (!st.open || G.scene !== 'title') { v1420Abort(); st.open = false; return; }
+  if (typeof V1442 !== 'undefined' && V1442.quitAsk) return;   /* v14.4.2 — 기권 확인 중에는 경기 정지 */
   if (V1420.phase === 'play') v1420ModeUpdate(V1420.mode, dt);
+  else if (V1420.phase === 'rest' && typeof v1442RestTick === 'function') v1442RestTick(dt);
   V1420.t = (V1420.g && V1420.g.t != null) ? V1420.g.t : 0;
 }
 
@@ -35101,6 +35188,12 @@ function v1400DrawModal() { v1420DrawHub(); }
 function v1400PointerDown(p, e) {
   if (V1420.active) {
     const id = hitUI(p.x, p.y);
+    /* v14.4.2 — 기권 확인 모달이 떠 있으면 모달 버튼만 받는다 */
+    if (typeof V1442 !== 'undefined' && V1442.quitAsk) {
+      if (id === 'v1442_quit_ok') { v1442QuitConfirm(); return true; }
+      if (id === 'v1442_quit_cancel' || id === 'v1442_quit_blank') { v1442QuitCancel(); return true; }
+      return true;
+    }
     if (V1420.phase === 'result') {
       const wasPractice = !!(V1420.result && V1420.result.practice);
       if (id === 'cmp_res_again') { v1420Start(V1420.mode, wasPractice); return true; }   /* 연습 결과 → 다시 연습 / 랭크 → 다시 도전 */
@@ -35108,8 +35201,14 @@ function v1400PointerDown(p, e) {
       if (id === 'cmp_res_hub') { v1420ToHub(); v1420Sfx('select'); return true; }
       return true;
     }
+    if (V1420.phase === 'rest') return true;   /* v14.4.2 — 라운드 휴식 중 입력 무시 */
     if (V1420.phase === 'play') {
-      if (id === 'cmp_arena_back') { v1420ToHub(); v1420Sfx('cancel'); return true; }
+      if (id === 'cmp_arena_back') {
+        /* v14.4.2 — 랭크전 진행 중이면 확인 모달, 연습은 바로 허브 */
+        if (typeof v1442ArenaBack === 'function') v1442ArenaBack(); else { v1420ToHub(); v1420Sfx('cancel'); }
+        return true;
+      }
+      if (V1420.mode === 'paint' && typeof v1442PaintPointerDown === 'function' && v1442PaintPointerDown(p, e)) return true;   /* v14.4.2 — 페인트 브롤 검 전투 */
       if (V1420.mode === 'pvai') { if (typeof v1436PointerDown === 'function') v1436PointerDown(p, e); return true; }   /* v14.3.6 — 드래그 조준·조이스틱·무기 토글 */
       if (id === 'cmp_special' && V1420.mode === 'pvai') { v1420PvaiSpecial(); return true; }
       if (p.y >= 110 && p.y <= 838 && V1420.g && V1420.g.p) {
@@ -35176,6 +35275,8 @@ function v1420PointerMove(e, p) {
     return false;
   }
   if (V1420.phase !== 'play') return true;
+  if (typeof V1442 !== 'undefined' && V1442.quitAsk) return true;
+  if (V1420.mode === 'paint') { if (typeof v1442PaintPointerMove === 'function') v1442PaintPointerMove(e, p); return true; }   /* v14.4.2 */
   if (V1420.mode === 'pvai') { if (typeof v1436PointerMove === 'function') v1436PointerMove(e, p); return true; }   /* v14.3.6 */
   const d = V1420.drag; if (!d || d.id !== e.pointerId) return true;
   const g = V1420.g; if (!g || !g.p) return true;
@@ -35194,6 +35295,8 @@ function v1420PointerUp(e, p) {
     return false;
   }
   const d = V1420.drag;
+  if (typeof V1442 !== 'undefined' && V1442.quitAsk) return true;
+  if (V1420.mode === 'paint') { if (typeof v1442PaintPointerUp === 'function') v1442PaintPointerUp(e, p); return true; }   /* v14.4.2 */
   if (V1420.mode === 'pvai') { if (typeof v1436PointerUp === 'function') v1436PointerUp(e, p); return true; }   /* v14.3.6 */
   if (d && d.id === e.pointerId) {
     /* v14.2.1 — 탭 순간이동 삭제! (드래그 · 하단 패드 · 방향키/WASD만 허용) */
@@ -35208,15 +35311,26 @@ function v1420KeyDown(c, e) {
       if (c === 'Enter' || c === 'KeyZ' || c === 'Space') { v1420Start(V1420.mode, !!(V1420.result && V1420.result.practice)); return true; }
       return true;
     }
+    if (typeof V1442 !== 'undefined' && V1442.quitAsk) {   /* v14.4.2 — 기권 확인 모달 키 */
+      if (c === 'Escape' || c === 'KeyX' || c === 'Backspace') { v1442QuitCancel(); return true; }
+      if (c === 'Enter' || c === 'KeyZ') { v1442QuitConfirm(); return true; }
+      return true;
+    }
+    if (V1420.phase === 'rest') return true;   /* v14.4.2 — 휴식 중 입력 무시 */
     const moveKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];
     if (moveKeys.indexOf(c) >= 0) { IN.keys[c] = true; if (e && e.preventDefault) e.preventDefault(); return true; }
+    if (V1420.mode === 'paint' && typeof v1442PaintKeyDown === 'function' && v1442PaintKeyDown(c, e)) return true;   /* v14.4.2 — 페인트 브롤 검 휘두르기 (Z/Space) */
     if (V1420.mode === 'pvai' && typeof v1436KeyDown === 'function' && v1436KeyDown(c, e)) return true;   /* v14.3.6 — Q/Tab 무기 · E/Shift·Z/Space 궁극기 */
     if (c === 'KeyZ' || c === 'Space' || c === 'Enter') {
       if (e && e.preventDefault) e.preventDefault();
       if (V1420.mode === 'pvai') v1420PvaiSpecial();
       return true;
     }
-    if (c === 'Escape' || c === 'KeyX' || c === 'Backspace') { v1420ToHub(); v1420Sfx('cancel'); return true; }
+    if (c === 'Escape' || c === 'KeyX' || c === 'Backspace') {
+      /* v14.4.2 — 랭크전 진행 중에는 확인 모달 (연습은 바로 허브) */
+      if (typeof v1442ArenaBack === 'function') v1442ArenaBack(); else { v1420ToHub(); v1420Sfx('cancel'); }
+      return true;
+    }
     return true;
   }
   const st = v1400State();
@@ -35310,7 +35424,8 @@ const V1420_DEBUG = {
         lpBase: V1420.result.lpBase, tierAdj: V1420.result.tierAdj, tierDiff: V1420.result.tierDiff,
         rivalTier: V1420.result.rival ? V1420.result.rival.tier : null,
         tierBefore: V1420.result.tierBefore, tierAfter: V1420.result.tierAfter, promoted: V1420.result.promoted,
-        newBest: V1420.result.newBest, best: V1420.result.best, rewards: Object.assign({}, V1420.result.rewards)
+        newBest: V1420.result.newBest, best: V1420.result.best, rewards: Object.assign({}, V1420.result.rewards),
+        note: V1420.result.note || '', bo3: V1420.result.bo3 ? JSON.parse(JSON.stringify(V1420.result.bo3)) : null
       } : null,
       save: { lp: V1400S.lp, wins: V1400S.wins, losses: V1400S.losses, streak: V1400S.streak, best: V1400S.best, modes: JSON.parse(JSON.stringify(V1400S.modes || {})) },
       lp: V1400S.lp, tier: v1400TierIdx(V1400S.lp), tierName: v1400TierDef(v1400TierIdx(V1400S.lp)).name
@@ -35333,7 +35448,7 @@ const V1420_DEBUG = {
     if (V1420.mode === 'bounce') out.extras = { balls: g.balls.length, ballN: g.ballN, speedMul: +g.speedMul.toFixed(3), ballT: +g.ballT.toFixed(2), dur: g.dur, pInv: +g.p.inv.toFixed(2), aiInv: +g.ai.inv.toFixed(2), pBonus: g.p.bonus, aiBonus: g.ai.bonus };
     if (V1420.mode === 'rhythm') out.extras = { zones: g.zones.length, rings: g.rings.length, beatN: g.beatN, bpm: g.bpm, beatT: +g.beatT.toFixed(2), dur: g.dur, pCombo: g.p.combo, aiCombo: g.ai.combo, pStun: +g.p.stun.toFixed(2), aiStun: +g.ai.stun.toFixed(2) };
     if (V1420.mode === 'memory') out.extras = { round: g.round, stage: g.stage, phaseT: +g.phaseT.toFixed(2), showDur: +g.showDur.toFixed(3), gapDur: +g.gapDur.toFixed(3), safeCount: g.safeCount, safe: g.safe.slice(), blastT: +g.blastT.toFixed(2), pTile: v1422MemTile(g, g.p.x, g.p.y), aiTile: v1422MemTile(g, g.ai.x, g.ai.y), maxRounds: g.maxRounds };
-    if (V1420.mode === 'paint') out.extras = v1422PaintInfo(g);
+    if (V1420.mode === 'paint') out.extras = Object.assign(v1422PaintInfo(g), (typeof V1442_PAINT_DEBUG !== 'undefined' ? { v1442: V1442_PAINT_DEBUG.info() } : {}));
     return out;
   },
   pvai() { return (typeof V1436_DEBUG !== 'undefined') ? V1436_DEBUG : null; },
@@ -35562,7 +35677,25 @@ const V1421PN_HTML =
   '<div class="pn-sub">OVERDRIVE: ZERO — 최신 업데이트 내역</div></div>' +
   '<button id="v1421pnClose" class="pn-x" type="button" aria-label="닫기">✕</button></div>' +
 
-  '<div class="pn-ver"><span class="pn-ver-tag">최신</span><span class="pn-ver-num">v14.4.1</span><span class="pn-ver-date">2026-12-31</span></div>' +
+  '<div class="pn-ver"><span class="pn-ver-tag">최신</span><span class="pn-ver-num">v14.4.2</span><span class="pn-ver-date">2026-12-31</span></div>' +
+  '<div class="pn-lead">⚔️ <b>랭크전 3판 2선승제(Bo3)</b> + <b>PvAI 무기 실제 장착·VFX 대개편</b> + 🎨 <b>페인트 브롤 검 전투</b> + 🖥️ <b>코어 엔진 전 오브 도크·BREACH 잔존 버그 수정</b> + 🎚️ <b>난이도·모드 2×3 통합 박스</b> + 📋 <b>압축 백업 코드</b> + 🔄 <b>항상 최신 자동 업데이트</b></div>' +
+  '<ul class="pn-list">' +
+    '<li><b>🏆 랭크전 3판 2선승제 (Bo3)</b> — 랜덤 경쟁(랭크전)은 먼저 2승을 거두면 시리즈 승리(연습은 단판). 상단 우측 <span class="pn-hi">나 ● ○ 1 : 0 ○ ● AI</span> 라운드 스코어, 라운드 종료 시 <span class="pn-hi">ROUND WIN / ROUND LOSE + 1 : 0 + 5초 휴식 카운트다운(5→4→3→2→1)</span> 후 다음 라운드. 최종 승리 트로피 <span class="pn-hi">기본 +55</span>(티어 보정 45~85 · 2:0 완승 +10 · 무승부 +15 · 패배 -18).</li>' +
+    '<li><b>🚪 랭크전 뒤로가기 차단 + 나가기 기권 패배</b> — 랭크전 진행 중 안드로이드 뒤로가기·← 모드·Esc 를 눌러도 조용히 나갈 수 없고 확인 모달 <span class="pn-hi">“지금 나가면 패배로 처리되며 트로피가 차감됩니다.”</span> 표시. 취소 = 계속 경기 / 확인 = 즉시 시리즈 기권 패배 + 트로피 차감 + 전적 반영(연습은 기존 자유 이탈).</li>' +
+    '<li><b>🔄 가로모드 (PvAI · 페인트 브롤 · 레이저 스위퍼 · 네온 트레일)</b> — 시작 시 <span class="pn-hi">screen.orientation.lock(\'landscape\')</span> 시도 + 종료 시 unlock/세로 복귀. 잠금이 막히는 환경에서도 가로 뷰포트면 390×844 논리를 그대로 90° 회전해 와이드 배치(입력 좌표 역변환 포함)로 깨지지 않음.</li>' +
+    '<li><b>⚔️ PvAI 무기 실제 장착 + 공격·궁극기 VFX 전면 개편</b> — 플레이어·AI 가 선택한 <b>칼(메탈 블레이드·가드·빛나는 엣지)</b> / <b>총(택티컬 블래스터·총구)</b>을 손에 들고 조준 각도로 실시간 회전! 칼 참격 = 넓고 날카로운 발광 초승달 아크 + 궤적 리본 + 스파크/임팩트, 총 = 머즐 플래시 + 밝은 트레이서 + 긴 광선 꼬리, <b>벽력일섬</b> = 번개·잔상 돌진 + 화면을 가르는 거대 일섬 광선 + 히트스톱, <b>쉘리 블래스트</b> = 부채꼴 화염·충격파 콘 + 다연발 대형 트레이서.</li>' +
+    '<li><b>🎯 무기 교체 버튼(⚔/🔫) 분리 · PvAI 레이저 기믹 삭제</b> — 교체 버튼을 공격 드래그 스틱에서 떨어뜨려 <span class="pn-hi">아레나 우상단</span>으로 이동(오터치 0). PvAI 아레나의 레이저/빔 환경 해저드 전부 삭제 → 순수 1대1 칼·총 + 엄폐물 배틀.</li>' +
+    '<li><b>⏱ 상단 정중앙 제한시간 타이머</b> — PvAI·페인트 브롤 등 모든 경쟁 모드 상단 중앙에 남은 시간을 표시(10초 이하 빨간색 맥동), 라운드 스코어와 겹침 0.</li>' +
+    '<li><b>🎨 페인트 브롤 검 장착 전투</b> — 팀 컬러 페인트 검을 손에 들고 이동/조준 방향 회전, 우하단 검 드래그(또는 Z/Space)로 넓은 부채꼴 페인트 도포 + 상대 타격·넉백. 상대를 쓰러뜨리면 <span class="pn-hi">KO 대폭발</span>로 주변 넓은 반경이 내 팀 색으로 팡! + 1.8초 후 본진 리스폰. 플레이어 이속 상한(156)으로 AI(138~160)와 대등하게 밸런스 조정.</li>' +
+    '<li><b>🖥️ 코어 엔진 전 오브 도크 노출·연동</b> — 「0101 방어막」만 뜨던 하단을 장착한 모든 오브가 보이는 도크로 개편. <span class="pn-hi">레이더</span>(7바퀴 스캔 · 패턴 40% 감속) · <span class="pn-hi">에러</span>(3회 · 2초 완전 정지) · <span class="pn-hi">리플레이어</span>(풀스크린 REWIND · 3초 전 HP 복원) · <span class="pn-hi">스나이퍼</span>(자동 4초 · 모든 공격 파괴) · <span class="pn-hi">세 힘의 마법진</span>(자동 랜덤 1/3) · <span class="pn-hi">성기사의 갑옷</span>(금색 HP 흡수) · <span class="pn-hi">성스러운 십자가</span>(HP 25% 미만 → 75% 회복) 및 그 외 모든 액티브 오브까지 코어 엔진용 효과로 발동.</li>' +
+    '<li><b>💥 코어 엔진 BREACH! 사각 폭발 영구 잔존(초신성) 버그 수정</b> — 폭발 잔상(breachFx)의 시간이 전혀 흐르지 않아 화면에 영구히 쌓여 하얀 섬광이 되던 치명적 버그를 규명·수정! 0.62초 뒤 100% 제거 + 스테이지 시작/종료 시 잔여 배열 완전 초기화.</li>' +
+    '<li><b>🎚️ 난이도·도전 모드 2×3 통합 박스</b> — 분리된 두 줄(난이도 3 + 모드 4)을 손그림 그대로 하나의 챔퍼드 프레임 안 <b>2줄 × 3칸</b>으로 통합. 1행 <b>일반 · 하드코어 · 마스터</b> / 2행 <b>암흑 · 챌린지 · 원히트</b>, 「없음」 삭제 — 6개 중 딱 1개만 켜지는 배타적 단일 선택(커스텀 발광 림·정보 토스트 유지).</li>' +
+    '<li><b>📋 폰 ↔ 태블릿 세이브 이동 — 압축 백업 코드</b> — <b>OVERDRIVE1:…</b> 단일 텍스트 코드(가능하면 gzip+base64url, 미지원 시 무압축 폴백)로 복사 → <b>📥 코드로 불러오기</b>에 붙여넣고 4자리 PIN 이면 파일 선택기 없이 즉시 복원(기존 .utsave 파일·예전 UTBAK1 코드도 그대로 지원). 태블릿 파일 선택기에서 비활성되지 않게 accept 속성도 확장.</li>' +
+    '<li><b>🔄 구버전 캐시 강제 탈출 자동 업데이트</b> — sw.js 가 즉시 skipWaiting + activate 시 과거 캐시 전면 삭제 + 전 클라이언트에 SW_UPDATED 브로드캐스트, index.html·./·version.json·manifest.json 은 반드시 network-first(오프라인만 캐시 폴백). 앱은 시작·복귀·SW 메시지마다 version.json 을 확인해 새 빌드면 전체 캐시 삭제 + reg.update() + ?v=빌드로 자동 리로드(sessionStorage 가드로 무한 루프 방지 · ut_* 세이브 절대 보존). ⚙ 업데이트 버튼도 동일 루틴.</li>' +
+    '<li><b>🔒 기존 보호</b> — <span class="pn-hi">12g-v1173-legend-stars.js SHA-256 불변</span> · 리본 v1433 원본 · OVERDRIVE: ZERO 시즌 부제·로고 · manifest “OVERDRIVE” 고정 · economyProof().noArbitrage === true · 기존 ut_* 세이브 유지.</li>' +
+  '</ul>' +
+
+  '<div class="pn-ver old"><span class="pn-ver-num">v14.4.1</span><span class="pn-ver-date">2026-12-31</span></div>' +
   '<div class="pn-lead">🏆 <b>도전 모드 클리어 배너 3종</b>(DARKNESS · CHALLENGE · ONE-HIT CLEAR) + 🐉 <b>전 보스 에픽 오너먼트 체력바</b> + 🌑 <b>암흑 시야 0.17 대폭 축소</b> + ⚔️ <b>마스터 모드 순수 난이도 스케일링 개편</b> + 📱 <b>앱 전환 복귀 버그 수정</b> + 🎨 모드 림·토스트·폰트 서브셋</div>' +
   '<ul class="pn-list">' +
     '<li><b>🏆 도전 모드 클리어 배너 3종 (승리 화면 · 모드별 고유 색상)</b> — <span class="pn-hi">암흑 DARKNESS CLEAR</span>(딥 바이올렛 #7c3aed/#a855f7) · <span class="pn-hi">챌린지 CHALLENGE CLEAR</span>(블레이징 오렌지 #ff8c1a/#ffb84d) · <span class="pn-hi">원히트 ONE-HIT CLEAR</span>(크림슨 #ff2244/#ff5570). MASTER CLEAR 와 동급의 발광 아우라·이중 림·흐르는 광택·아이콘 메달리온·반짝이는 별 연출로 승리 화면에 표시됩니다.</li>' +
@@ -37721,6 +37854,11 @@ function v1430Damage(g, label) {
   if (!g.hitLog) g.hitLog = [];
   g.hitLog.push({ t: +g.t.toFixed(2), label: String(label || ''), inv: g.inv > 0, x: Math.round(g.p.x), y: Math.round(g.p.y) });
   if (g.inv > 0) return false;
+  /* v14.4.2 — 코어 엔진 전 오브 방어(방어막 계열·성기사의 갑옷 금색 HP) 훅 */
+  if (typeof v1442CoreBeforeDamage === 'function') {
+    const r1 = v1442CoreBeforeDamage(g, label);
+    if (r1 === 'blocked' || r1 === 'revived') return false;
+  }
   /* v14.3.3 — 오브 방어(0101 해킹 방어막 · 시작 보호막 · 피해 경감) / 부활 트리거 */
   if (typeof v1433CoreBeforeDamage === 'function') {
     const r0 = v1433CoreBeforeDamage(g, label);
@@ -37734,6 +37872,7 @@ function v1430Damage(g, label) {
   v1430Sfx('hurt');
   V1430.rain.pulse = 1;
   if (typeof v1433CoreAfterDamage === 'function') v1433CoreAfterDamage(g);   /* v14.3.3 — 저체력 회복·격분 트리거 */
+  if (typeof v1442CoreAfterDamage === 'function') v1442CoreAfterDamage(g);   /* v14.4.2 — 성스러운 십자가 (HP 25% 미만 → 75% 회복) */
   return true;
 }
 function v1430Avoid(g) {
@@ -37797,6 +37936,9 @@ function v1430Start(lv) {
   V1430.open = true; V1430.active = true; V1430.phase = 'play'; V1430.drag = null; V1430.result = null;
   /* v14.3.3 — 장착 오브(슬롯 1·2) 패시브/액티브/트리거 초기화 (13zj-v1433-core-engine-fx.js) */
   if (typeof v1433CoreOrbInit === 'function') v1433CoreOrbInit(V1430.g);
+  /* v14.4.2 — 전 오브 도크·발동 연동 초기화 + BREACH 잔상 배열 초기화 */
+  V1430.g.breachFx = []; V1430.g.breachCount = 0;
+  if (typeof v1442CoreOrbInit === 'function') v1442CoreOrbInit(V1430.g);
   V1430.rec.lastLv = lv; V1430.hubSel = lv;
   V1430.rain.lv = lv; V1430.rain.pulse = 0.6;
   v1430ClearKeys();
@@ -38199,24 +38341,26 @@ function v1430PlayUpdate(dt) {
   g.t += dt;
   v1430StepFx(g, dt);
   if (typeof v1433CoreOrbUpdate === 'function') v1433CoreOrbUpdate(g, dt);   /* v14.3.3 — 오브 상태/쉐이크/VFX 갱신 */
+  if (typeof v1442CoreOrbUpdate === 'function') v1442CoreOrbUpdate(g, dt);   /* v14.4.2 — 전 오브 도크 상태·BREACH 잔상 수명·자동 오브 */
   if (g.inv > 0) g.inv -= dt;
   if (g.hitFlash > 0) g.hitFlash -= dt;
   if (g.glitch > 0) g.glitch = Math.max(0, g.glitch - dt * 2.6);
   if (g.bossGlow > 0) g.bossGlow = Math.max(0, g.bossGlow - dt * 2.2);
   if (g.pulseRing > 0) g.pulseRing = Math.max(0, g.pulseRing - dt * 2.0);
   if (g.endT >= 0) { g.endT -= dt; if (g.endT <= 0) v1430Finish(g.hp > 0); return; }
-  v1420PlayerMove(dt, (typeof v1433CoreSpeed === 'function') ? v1433CoreSpeed(g, 220) : 220, A, g);   /* v14.3.3 — 오브 이동속도 보너스 */
-  g.spawnT -= dt;
+  v1420PlayerMove(dt, (typeof v1442CoreSpeed === 'function') ? v1442CoreSpeed(g, 220) : ((typeof v1433CoreSpeed === 'function') ? v1433CoreSpeed(g, 220) : 220), A, g);   /* v14.4.2 — 오브 이동속도(가속·세 힘 이속) 포함 */
+  g.spawnT -= dt * ((typeof v1442CoreSpawnScale === 'function') ? v1442CoreSpawnScale(g) : 1);
   if (g.spawnT <= 0 && g.t < g.dur - 0.55) {
     g.spawnT = def.interval * rnd(0.86, 1.14);
     v1430SpawnNext(g, def, A);
   }
-  v1430UpdateBeams(g, dt, A);
-  v1430UpdateRains(g, dt, A);
-  v1430UpdateWalls(g, dt, A);
-  v1430UpdatePings(g, dt, A);
-  v1430UpdateLocks(g, dt, A);
-  v1430UpdateRoots(g, dt, A);
+  const hdt = (typeof v1442CoreHazardDt === 'function') ? v1442CoreHazardDt(g, dt) : dt;   /* v14.4.2 — 정지·감속·레이더 스캔·야바위 시간 왜곡 */
+  v1430UpdateBeams(g, hdt, A);
+  v1430UpdateRains(g, hdt, A);
+  v1430UpdateWalls(g, hdt, A);
+  v1430UpdatePings(g, hdt, A);
+  v1430UpdateLocks(g, hdt, A);
+  v1430UpdateRoots(g, hdt, A);
   if (g.hp <= 0 && g.endT < 0) {
     g.endT = 0.55; v1430Fx('CORE BREACH', A.cx, A.cy - 30, '#ff5a6e', true); v1430Sfx('explode'); V1430.rain.pulse = 1;
   } else if (g.t >= g.dur && g.endT < 0) {
@@ -38800,6 +38944,8 @@ function v1430DrawBattle() {
   v1430DrawRoots(g, A, P, t);
   /* v14.3.3 — 오브 방어막/보호막 오라 + 발동 VFX + BREACH 폭발 잔상 */
   if (typeof v1433CoreDrawArena === 'function') v1433CoreDrawArena(g, A, P, t);
+  /* v14.4.2 — 장착한 모든 오브 도크 (하단 · 아레나 안) */
+  if (typeof v1442CoreDrawDock === 'function') v1442CoreDrawDock(g, A, P, t);
 
   /* 플레이어 하트 */
   v1420DrawSoul(g.p.x, g.p.y, '#ff3b4a', { blink: g.inv > 0 && Math.floor(t * 24) % 2 === 0, hitFlash: g.hitFlash });
@@ -39626,6 +39772,7 @@ function v1430PointerDown(p, e) {
       return true;
     }
     if (id === 'v1430_back') { v1430ToHub(); v1430Sfx('cancel'); return true; }
+    if (id && id.indexOf('v1442_orb_') === 0 && typeof v1442CoreOrbTap === 'function') { v1442CoreOrbTap(id, g); return true; }   /* v14.4.2 — 전 오브 도크 버튼 */
     if (id && id.indexOf('v1430_orb_') === 0 && typeof v1433CoreOrbTap === 'function') { v1433CoreOrbTap(id, g); return true; }   /* v14.3.3 — 오브 방어막 버튼 */
     const A = v1430Arena();
     /* 상대 이동 드래그 전용 — 아레나·패드 어디서든. 탭 순간이동 없음 */
@@ -39696,6 +39843,7 @@ function v1430KeyDown(c, e) {
     }
     const mv = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];
     if (mv.indexOf(c) >= 0) { IN.keys[c] = true; if (e && e.preventDefault) e.preventDefault(); return true; }
+    if ((c === 'KeyE' || c === 'KeyQ' || c === 'Digit1' || c === 'Digit2') && typeof v1442CoreOrbKey === 'function') { if (e && e.preventDefault) e.preventDefault(); if (v1442CoreOrbKey(c, g)) return true; }   /* v14.4.2 — 전 오브 도크 (E · Q · 1 · 2) */
     if (c === 'KeyE' && typeof v1433CoreOrbKey === 'function') { v1433CoreOrbKey(c, g); return true; }   /* v14.3.3 — 오브 0101 방어막 (E) */
     if (c === 'Escape' || c === 'KeyX' || c === 'Backspace') { v1430ToHub(); v1430Sfx('cancel'); return true; }
     return true;
@@ -42332,6 +42480,13 @@ function v1433CoreOrbUpdate(g, dt) {
   const O = g && g.orb;
   /* 화면 쉐이크 타이머 (오브 없어도 동작) */
   if (g.shakeT > 0) g.shakeT = Math.max(0, g.shakeT - dt);
+  /* v14.4.2 — BREACH! 사각 폭발 잔상(breachFx) 수명 관리: b.t += dt 누락으로 영구 잔존하던 초신성 버그 수정 */
+  if (g.breachFx && g.breachFx.length) {
+    for (let i = g.breachFx.length - 1; i >= 0; i--) {
+      const b = g.breachFx[i]; b.t += dt;
+      if (b.t >= b.dur) g.breachFx.splice(i, 1);
+    }
+  }
   if (!O) return;
   if (O.hack) {
     if (O.hack.active > 0) { O.hack.active = Math.max(0, O.hack.active - dt); if (O.hack.active === 0) O.hack.cd = 0.5; }
@@ -42560,23 +42715,7 @@ function v1433CoreDrawArena(g, A, P, t) {
     }
     ctx.restore();
     txt('0101', px, py - 36, 7.2, '#eafff4', { align: 'center', kfont: false, df: true });
-    /* 하단 버튼 (탭 / E) */
-    const bx = A.cx - 66, by = A.ab - 36, bw = 132, bh = 26;
-    roundRect(bx, by, bw, bh, 13);
-    const bg = ctx.createLinearGradient(bx, by, bx, by + bh);
-    bg.addColorStop(0, 'rgba(8,60,40,0.96)'); bg.addColorStop(1, 'rgba(3,26,18,0.96)');
-    ctx.fillStyle = bg; ctx.fill();
-    ctx.strokeStyle = '#7dffc0'; ctx.lineWidth = 1.6; ctx.stroke();
-    txt('0101 방어막 (' + O.hack.left + '/5) · E', bx + bw / 2, by + 8.2, 8.2, '#eafff4', { align: 'center', kfont: true, df: true });
-    uiRect('v1430_orb_hack', bx, by, bw, bh);
-  } else if (O.hack && O.hack.left > 0 && g.phase === 'play') {
-    /* 대기 중 — 작은 안내 칩 (버튼 자리 유지) */
-    const bx = A.cx - 66, by = A.ab - 36, bw = 132, bh = 26;
-    roundRect(bx, by, bw, bh, 13);
-    ctx.fillStyle = 'rgba(4,18,14,0.72)'; ctx.fill();
-    ctx.strokeStyle = O.hack.cd > 0 ? 'rgba(120,160,150,0.45)' : 'rgba(90,255,170,0.45)'; ctx.lineWidth = 1.2; ctx.stroke();
-    txt(O.hack.cd > 0 ? '0101 재충전…' : ('0101 방어막 (' + O.hack.left + '/5) · E'), bx + bw / 2, by + 8.2, 8.0, O.hack.cd > 0 ? 'rgba(170,200,190,0.6)' : 'rgba(190,255,225,0.88)', { align: 'center', kfont: true, df: true });
-    uiRect('v1430_orb_hack', bx, by, bw, bh);
+    /* v14.4.2 — 하단 단일 방어막 버튼 제거: 전체 오브 도크(13zx v1442CoreDrawDock)가 모든 장착 오브를 그린다 */
   }
   /* 발동 VFX (v14.3.3 고유 애니메이션) */
   if (O.vfx.length) {
@@ -48400,8 +48539,8 @@ function v1436PvaiInit() {
     p: { x: ps.x, y: ps.y, hp: 100, maxhp: 100, inv: 0, charge: 0, hitFlash: 0, weapon: 'sword', ammo: 3, reloadT: 0, shootCd: 0, slashCd: 0, swapT: 0, stun: 0, swingT: 0, dash: null, trail: [], _px: ps.x, _py: ps.y },
     ai: { x: as.x, y: as.y, hp: 100, maxhp: 100, inv: 0, charge: 0.2, hitFlash: 0, shieldT: 0, shieldCd: 9, pattern: 'gun', weapon: 'gun', ammo: 3, reloadT: 0, shootCd: 0.8, slashCd: 0, stun: 0, strafe: 1, strafeT: 1.2, ult: null, avoidSign: 1, losNoT: 0, fireT: 0.9, queue: [], shotT: 0, dashWarn: 0, dashAng: 0, trail: [], _px: as.x, _py: as.y, _vx: 0, _vy: 0 },
     spawns: [{ x: ps.x, y: ps.y, col: '#5fd8ff' }, { x: as.x, y: as.y, col: '#ff4fd8' }],
-    pB: [], aB: [], beams: [], hazards: [], hazT: 2.8, hazN: 0,
-    slashes: [], dashes: [], muzzles: [],
+    pB: [], aB: [], beams: [], hazards: [], hazT: 1e9, hazN: 0,   /* v14.4.2 — PvAI 환경 레이저/빔 해저드 전면 삭제 */
+    slashes: [], dashes: [], muzzles: [], impacts: [], cones: [], aiFace: Math.PI,
     fx: [], parts: [], aim: null, joy: null, hover: null, lastAim: 0,
     hitstopT: 0, endT: -1, t: 0, dur: V1436_CFG.dur, lastHitSfx: -9
   };
@@ -48411,6 +48550,7 @@ function v1436PvaiInit() {
 function v1436HurtAi(g, dmg, col, big, srcAng, kb) {
   const ai = g.ai; if (ai.hp <= 0) return;
   ai.hp = Math.max(0, ai.hp - dmg); ai.hitFlash = 0.25;
+  if (typeof v1442Impact === 'function') v1442Impact(g, ai.x, ai.y, col || '#ffe58a', big ? 1.4 : 1);
   if (kb) {
     ai.x += Math.cos(srcAng) * kb; ai.y += Math.sin(srcAng) * kb;
     v1436ResolveEnt(ai, v1436Arena(), g.rects, V1436_CFG.rad + 1);
@@ -48426,6 +48566,7 @@ function v1436HurtPlayer(g, dmg, col, label, srcAng, kb, noInv) {
   if (p.dash) return false;
   p.hp = Math.max(0, p.hp - dmg);
   p.inv = Math.max(p.inv, noInv ? 0.12 : 0.38); p.hitFlash = 0.25;
+  if (typeof v1442Impact === 'function') v1442Impact(g, p.x, p.y, col || '#ff5ce1', dmg >= 18 ? 1.35 : 1);
   if (kb) {
     p.x += Math.cos(srcAng) * kb; p.y += Math.sin(srcAng) * kb;
     v1436ResolveEnt(p, v1436Arena(), g.rects, V1436_CFG.rad + 1);
@@ -48501,6 +48642,7 @@ function v1436PlayerUlt(ang) {
     v1400Sfx('thunder');
     G.shake = Math.max(G.shake || 0, 2.6);
     g.hitstopT = 0.04;
+    if (typeof v1442SwordUltFx === 'function') v1442SwordUltFx(g, { x: p.x, y: p.y }, ang, dist, 'p');   /* v14.4.2 — 화면을 가르는 거대 일섬 광선 */
   } else {
     /* 쉘리식 광역 샷건 블래스트 — 넓은 부채꼴 다연발 산탄 */
     const n = C.gUlt.pellets, half = C.gUlt.half, spd = C.gUlt.speed;
@@ -48516,6 +48658,7 @@ function v1436PlayerUlt(ang) {
     G.shake = Math.max(G.shake || 0, 3.0);
     p.x -= Math.cos(ang) * 4; p.y -= Math.sin(ang) * 4;
     v1436ResolveEnt(p, A, g.rects, C.rad + 1);
+    if (typeof v1442ConePush === 'function') v1442ConePush(g, p.x, p.y, ang, C.gUlt.half, C.gUlt.speed * C.gUlt.life * 1.10, '#ffb347', 'p');   /* v14.4.2 — 부채꼴 화염·충격파 콘 */
   }
   return true;
 }
@@ -48582,6 +48725,7 @@ function v1436AiUpdate(g, A, dt, tier) {
           v1436HurtPlayer(g, AC.dashDmg, '#ff5ce1', '돌진!', ai.ult.ang, 30);
         }
         g.dashes.push({ x0: ai.x, y0: ai.y, ang: ai.ult.ang, dist: Math.hypot(ex - ai.x, ey - ai.y), age: 0, dur: 0.5, seed: Math.random() * 1000, col: '#ffd0f4', col2: '#ff4fd8', kind: 'aidash' });
+        if (typeof v1442SwordUltFx === 'function') v1442SwordUltFx(g, { x: ai.x, y: ai.y }, ai.ult.ang, Math.hypot(ex - ai.x, ey - ai.y), 'ai');
         ai.x = ex; ai.y = ey; ai.avoidSign = Math.random() < 0.5 ? -1 : 1;
         ai.stun = 0.38;
         v1400Sfx('beam');
@@ -48594,6 +48738,7 @@ function v1436AiUpdate(g, A, dt, tier) {
           g.aB.push({ x: ai.x + Math.cos(a) * 14, y: ai.y + Math.sin(a) * 14, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 5, dmg: AC.pelletDmg, age: 0, life: AC.pelletLife, col: '#ff7ad0', perc: true });
         }
         g.muzzles.push({ x: ai.x + Math.cos(ai.ult.ang) * 16, y: ai.y + Math.sin(ai.ult.ang) * 16, ang: ai.ult.ang, kind: 'shotgun', col: '#ff7ad0', age: 0, dur: 0.22 });
+        if (typeof v1442ConePush === 'function') v1442ConePush(g, ai.x, ai.y, ai.ult.ang, AC.pelletHalf, AC.pelletSpeed * AC.pelletLife * 1.10, '#ff5ad8', 'ai');
         v1400Sfx('explode');
         G.shake = Math.max(G.shake || 0, 1.6);
       }
@@ -48713,9 +48858,8 @@ function v1436PvaiUpdate(dt) {
     if (p.reloadT >= C.gun.reload) { p.reloadT -= C.gun.reload; p.ammo += 1; if (p.ammo >= C.gun.max) p.reloadT = 0; }
   } else if (p.ammo >= C.gun.max) p.reloadT = 0;
   p.charge = Math.min(1, p.charge + C.passiveCharge * dt);
-  /* 중립 맵 위험 요소 (v14.2.1 규칙 유지 · 벽 안에 겹치면 빈 곳으로 재배치) */
-  v1420PvaiHazardsUpdate(g, A, dt);
-  v1436FixHazards(g, A);
+  /* v14.4.2 — PvAI 환경 레이저/빔 해저드 전면 삭제 (순수 1대1 칼·총 + 엄폐물 아레나) */
+  if (g.hazards.length) g.hazards.length = 0;
   /* 플레이어 이동: 키보드 + 조이스틱 (드래그 조준 중에도 이동 가능) */
   if (!p.dash && p.stun <= 0) {
     let mx = 0, my = 0;
@@ -48763,6 +48907,7 @@ function v1436PvaiUpdate(dt) {
   }
   /* AI */
   if (g.endT < 0 && !ai._frozen) v1436AiUpdate(g, A, dt, tier);
+  if (typeof v1442PvaiUpdate === 'function') v1442PvaiUpdate(g, dt);   /* v14.4.2 — 임팩트/콘/무기 각도 갱신 */
   /* 플레이어 탄환 → 벽/적 */
   for (let i = g.pB.length - 1; i >= 0; i--) {
     const b = g.pB[i]; b.age += dt;
@@ -48836,16 +48981,18 @@ function v1436Ctrl() {
   const moveC = { cx: bx + 58, cy: by + 60, r: 42 };
   const atkC = { cx: bx + bw - 58, cy: by + 70, r: 43 };
   const ultC = { cx: Math.round((moveC.cx + moveC.r + (atkC.cx - atkC.r)) / 2), cy: by + 62, r: 33 };
-  const togX = ultC.cx + ultC.r + 10, togW = (bx + bw - 4) - togX;
-  const tog = { x: togX, y: by + 2, w: togW, h: 22 };
+  /* v14.4.2 — 무기 교체 버튼(⚔/🔫)을 공격 드래그 스틱과 확실히 분리: 아레나 우상단(오터치 0 구역) */
+  const A = v1436Arena();
+  const tog = { x: A.ar - 94, y: A.ay + 24, w: 86, h: 24 };
   return { bx: bx, by: by, bw: bw, bh: bh, moveC: moveC, atkC: atkC, ultC: ultC, tog: tog, zoneMoveX: bx + 120 };
 }
 function v1436PointerDown(p, e) {
   if (V1420.mode !== 'pvai' || V1420.phase !== 'play' || !V1420.g) return false;
   const g = V1420.g, A = v1436Arena(), c = v1436Ctrl();
+  /* v14.4.2 — 무기 교체 버튼(아레나 우상단)은최우선 판정 (공격 스틱과 완전 분리) */
+  if (p.x >= c.tog.x && p.x <= c.tog.x + c.tog.w && p.y >= c.tog.y && p.y <= c.tog.y + c.tog.h) { v1436ToggleWeapon(); return true; }
   /* 하단 컨트롤 바 */
   if (p.y >= c.by) {
-    if (p.x >= c.tog.x && p.x <= c.tog.x + c.tog.w && p.y >= c.tog.y && p.y <= c.tog.y + c.tog.h) { v1436ToggleWeapon(); return true; }
     if (Math.hypot(p.x - c.atkC.cx, p.y - c.atkC.cy) <= c.atkC.r + 10) {
       g.aim = { id: e.pointerId, kind: 'attack', src: 'pad', ox: c.atkC.cx, oy: c.atkC.cy, x: p.x, y: p.y, ang: g.lastAim, mag: 0 };
       return true;
@@ -48918,24 +49065,15 @@ function v1436DrawHud(g) {
   roundRect(8, 8, 58, 26, 8);
   ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fill();
   ctx.strokeStyle = 'rgba(160,215,255,0.45)'; ctx.lineWidth = 1.1; ctx.stroke();
-  txt('← 모드', 37, 15.4, 8.4, '#dfeeff', { align: 'center', kfont: true, df: true });
+  txt('← 모드', 37, 15.6, 7.9, '#dfeeff', { align: 'center', kfont: true, df: true });
   uiRect('cmp_arena_back', 8, 8, 58, 26);
   /* 타이틀 */
-  txt('PvAI 1v1', 74, 10.4, 11.8, '#ff7f97', { kfont: true, df: true });
-  if (V1420.practice) {
-    roundRect(133, 11, 30, 15, 7.5);
-    ctx.fillStyle = 'rgba(60,220,255,0.16)'; ctx.fill();
-    ctx.strokeStyle = '#6df6ff'; ctx.lineWidth = 1.1; ctx.stroke();
-    txt('연습', 148, 14.4, 7.4, '#c8fbff', { align: 'center', kfont: true, df: true });
-  }
-  /* 타이머 필 */
+  txt('PvAI 1v1', 74, 10.8, 10.8, '#ff7f97', { kfont: true, df: true });
+  /* v14.4.2 — 상단 정중앙 제한시간 타이머(10초 이하 빨간 맥동) + 우측 라운드 스코어/연습 배지 */
   const left = Math.max(0, g.dur - g.t);
-  const ttxt = v1420FmtClock(left);
-  const pw = 62, px = W - 8 - pw, py = 8, ph = 26;
-  roundRect(px, py, pw, ph, 8);
-  ctx.fillStyle = (left <= 10) ? 'rgba(255,80,80,0.18)' : 'rgba(255,90,122,0.14)'; ctx.fill();
-  ctx.strokeStyle = (left <= 10) ? '#ff7a8c' : 'rgba(255,120,150,0.6)'; ctx.lineWidth = 1.1; ctx.stroke();
-  txt(ttxt, px + pw / 2, py + 6.4, 9.0, (left <= 10) ? '#ffb8c0' : '#ff94a6', { align: 'center', kfont: true, df: true });
+  if (typeof v1442DrawCenterTimer === 'function') v1442DrawCenterTimer(left);
+  if (typeof v1442SeriesActive === 'function' && v1442SeriesActive() && typeof v1442DrawRoundScorePill === 'function') v1442DrawRoundScorePill(W - 8 - 116, 8, 116, 26);
+  else if (V1420.practice && typeof v1442DrawPracticeBadge === 'function') v1442DrawPracticeBadge();
 }
 
 /* 아레나 배경 — 메탈 타일 · 팀 존 · 중앙 링 */
@@ -49295,32 +49433,8 @@ function v1436PvaiDraw() {
     ctx.beginPath(); ctx.moveTo(bm.x, bm.y); ctx.lineTo(ex, ey); ctx.stroke(); ctx.restore();
   }
   v1436DrawAiTelegraph(g, A, t);
-  /* 탄환 — 잔상 트레일 + 글로우 */
-  for (let i = 0; i < g.pB.length; i++) {
-    const b = g.pB[i];
-    const col = b.col || '#9ff0ff';
-    ctx.save();
-    ctx.strokeStyle = v1420HexA(col, 0.55); ctx.lineWidth = b.r * 1.3; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(b.x - b.vx * 0.020, b.y - b.vy * 0.020); ctx.lineTo(b.x, b.y); ctx.stroke();
-    const rg = ctx.createRadialGradient(b.x, b.y, 0.5, b.x, b.y, b.r * 2.7);
-    rg.addColorStop(0, v1420HexA(col, 0.95)); rg.addColorStop(1, v1420HexA(col, 0));
-    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 2.7, 0, TAU); ctx.fill();
-    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(b.x - 1, b.y - 1, b.r * 0.45, 0, TAU); ctx.fill();
-    ctx.restore();
-  }
-  for (let i = 0; i < g.aB.length; i++) {
-    const b = g.aB[i], col = b.col || '#ff5ce1';
-    ctx.save();
-    ctx.strokeStyle = v1420HexA(col, 0.5); ctx.lineWidth = b.r * 1.3; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(b.x - b.vx * 0.022, b.y - b.vy * 0.022); ctx.lineTo(b.x, b.y); ctx.stroke();
-    const rg = ctx.createRadialGradient(b.x, b.y, 0.5, b.x, b.y, b.r * 2.5);
-    rg.addColorStop(0, v1420HexA(col, 0.95)); rg.addColorStop(1, v1420HexA(col, 0));
-    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 2.5, 0, TAU); ctx.fill();
-    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(b.x - 1, b.y - 1, b.r * 0.45, 0, TAU); ctx.fill();
-    ctx.restore();
-  }
+  /* v14.4.2 — 탄환: 밝은 트레이서 탄환 + 긴 광선 꼬리 + 충돌 파편 (13zv 모듈) */
+  if (typeof v1442DrawBullets === 'function') v1442DrawBullets(g, t);
   /* AI 소울 + 이름표 */
   v1420DrawSoul(g.ai.x, g.ai.y, rv.col, { trail: g.ai.trail, blink: g.ai.inv > 0.05 && Math.floor(t * 24) % 2 === 0, hitFlash: g.ai.hitFlash });
   v1420DrawRivalTag(g.ai.x, g.ai.y, rv.name, rv.col, rv.tier);
@@ -49337,25 +49451,12 @@ function v1436PvaiDraw() {
   }
   /* 플레이어 소울 + 무기 표식 */
   v1420DrawSoul(g.p.x, g.p.y, '#ff3b4a', { blink: g.p.inv > 0 && !g.p.dash && Math.floor(t * 24) % 2 === 0, hitFlash: g.p.hitFlash, trail: g.p.trail });
-  ctx.save();
-  ctx.globalAlpha = 0.95;
-  if (g.p.weapon === 'sword') {
-    ctx.strokeStyle = '#d8fbff'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
-    const sx = g.p.x + 14, sy = g.p.y - 17;
-    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + 8, sy - 8); ctx.stroke();
-    ctx.strokeStyle = '#8fe8ff'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(sx - 1.6, sy - 3.4); ctx.lineTo(sx + 3.4, sy + 1.6); ctx.stroke();
-  } else {
-    const gx = g.p.x + 12, gy = g.p.y - 20;
-    ctx.fillStyle = '#ffd166';
-    ctx.fillRect(gx, gy, 9, 4.6); ctx.fillRect(gx, gy + 4.6, 3.4, 5.2);
-    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(gx + 6.6, gy + 1, 2.2, 2.6);
-  }
-  ctx.restore();
+  /* v14.4.2 — 실제 무기(칼/총)를 손에 들고 조준 각도로 회전 (13zv 모듈) */
+  if (typeof v1442PvaiDrawWeapons === 'function') v1442PvaiDrawWeapons(g, t);
   /* VFX: 참격 · 돌진 · 머즐 */
-  v1436DrawDashes(g);
-  v1436DrawSlashes(g);
-  v1436DrawMuzzles(g, t);
+  /* v14.4.2 — 강화 VFX: 참격 아크 · 돌진 일섬 · 머즐 · 콘 · 임팩트 */
+  if (typeof v1442DrawPvaiFx === 'function') v1442DrawPvaiFx(g, A, t);
+  else { v1436DrawDashes(g); v1436DrawSlashes(g); v1436DrawMuzzles(g, t); }
   /* 미니멀 HP·탄약 (캐릭터 발밑/머리 위) */
   v1436DrawMiniBars(g, A, t);
   /* 드래그 조준 예고선 */
@@ -49491,16 +49592,22 @@ function v1436DrawControls(g, A, t) {
   ctx.fillStyle = sword ? 'rgba(90,220,255,0.30)' : 'rgba(255,190,80,0.30)'; ctx.fill();
   ctx.strokeStyle = sword ? '#8fefff' : '#ffd166'; ctx.lineWidth = 1.1; ctx.stroke();
   /* 칼 하프 */
-  ctx.save(); ctx.translate(tg.x + hw * 0.5 - 12, tg.y + tg.h / 2); ctx.rotate(-Math.PI / 4);
+  ctx.save(); ctx.translate(tg.x + hw * 0.5 - 13, tg.y + tg.h / 2); ctx.rotate(-Math.PI / 4);
   ctx.strokeStyle = sword ? '#e8fdff' : 'rgba(200,220,240,0.65)'; ctx.lineWidth = 1.7; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, 4); ctx.moveTo(-3.2, 2); ctx.lineTo(3.2, 2); ctx.stroke(); ctx.restore();
-  txt('칼', tg.x + hw * 0.5, tg.y + 7.0, 7.8, sword ? '#e8fdff' : 'rgba(200,220,240,0.62)', { align: 'center', kfont: true, df: true });
-  /* 총 하프 */
+  ctx.beginPath(); ctx.moveTo(0, -6.4); ctx.lineTo(0, 4); ctx.moveTo(-3.2, 2); ctx.lineTo(3.2, 2); ctx.stroke(); ctx.restore();
+  txt('칼', tg.x + hw * 0.5 + 2, tg.y + 8.4, 7.2, sword ? '#e8fdff' : 'rgba(200,220,240,0.62)', { align: 'center', kfont: true, df: true });
+  /* 총 하프 — 권총 실루엣 (배럴 + 기운 그립 + 방아쇠 가드) */
   ctx.save(); ctx.fillStyle = !sword ? '#ffe9b0' : 'rgba(200,220,240,0.65)';
-  const gx = tg.x + hw + hw * 0.5 - 10, gy = tg.y + 8;
-  ctx.fillRect(gx - 6, gy - 2, 11, 4.4); ctx.fillRect(gx - 6, gy + 2.4, 3.2, 5);
+  const gx = tg.x + hw + hw * 0.5 - 12, gy = tg.y + 7;
+  roundRect(gx - 8, gy, 12, 3.6, 1.2); ctx.fill();                       /* 배럴 */
+  roundRect(gx + 2, gy + 0.6, 3.4, 2.4, 0.8); ctx.fill();               /* 윗 슬라이드 */
+  ctx.save(); ctx.translate(gx - 6.4, gy + 3.2); ctx.rotate(0.32);
+  roundRect(-1.9, 0, 3.8, 6.6, 1.2); ctx.fill();                        /* 그립 */
   ctx.restore();
-  txt('총', tg.x + hw + hw * 0.5 + 2, tg.y + 7.0, 7.8, !sword ? '#ffe9b0' : 'rgba(200,220,240,0.62)', { align: 'center', kfont: true, df: true });
+  ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1.0; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(gx - 3.4, gy + 4.6); ctx.lineTo(gx - 0.6, gy + 4.6); ctx.stroke();   /* 방아쇠 가드 */
+  ctx.restore();
+  txt('총', tg.x + hw + hw * 0.5 + 4, tg.y + 8.4, 7.2, !sword ? '#ffe9b0' : 'rgba(200,220,240,0.62)', { align: 'center', kfont: true, df: true });
   uiRect('v1436_weapon', tg.x, tg.y, tg.w, tg.h);
 }
 
@@ -53527,6 +53634,9 @@ function v1441DrawModeToast() {
 }
 function v1441PointerDown(p, e) {
   if (V1441_TOAST.active && G.scene === 'title') {
+    /* v14.4.2 — 2×3 통합 모드 박스 버튼을 누를 땐 토스트로 삼키지 않고 그대로 통과시켜 선택이 바로 바뀌게 한다 */
+    const id = (typeof hitUI === 'function') ? hitUI(p.x, p.y) : null;
+    if (id && (id.indexOf('diff_') === 0 || id.indexOf('chmode_') === 0)) return false;
     v1441HideModeToast();
     if (G.sound) { try { AU.sfx('cancel'); } catch (err) { } }
     return true;
@@ -54926,6 +55036,2113 @@ const V1441_DEBUG_GUARD = {
       box: G.box ? { x: +(+G.box.x).toFixed(1), y: +(+G.box.y).toFixed(1), w: +(+G.box.w).toFixed(1), h: +(+G.box.h).toFixed(1) } : null,
       fixes: G._v1441FixCount || 0, dt: G.dt, t: +(+G.t).toFixed(2)
     };
+  }
+};
+
+/* =====================================================================
+   v14.4.2 — 🏆 랭크전 3판 2선승제 (Bo3) · 나가기 기권 패배 · 가로모드 · 상단 중앙 타이머
+   ① 랭크전(isPractice === false) = 먼저 2승 달성 시 시리즈 승리 (연습 = 단판 유지)
+      · 상단 우측 라운드 스코어 필 「나 ● ○ 1 : 0 ○ ● AI」
+      · 라운드 종료 → ROUND WIN / ROUND LOSE + 스코어 + 5초 휴식 카운트다운 → 다음 라운드
+      · 최종 승리 트로피 대폭 상향: 기본 +55 (상대 티어 보정 45~85 · 2:0 완승 +10) / 무승부 +15 / 패배 -18
+   ② 랭크전 진행 중 뒤로가기·← 모드·Esc = 조용히 못 나감 → 확인 모달
+      "지금 나가면 패배로 처리되며 트로피가 차감됩니다." → 취소: 계속 / 확인: 즉시 기권 패배(트로피 차감 + 전적)
+   ③ PvAI · 페인트 브롤 · 레이저 스위퍼 · 네온 트레일 = 가로모드 (screen.orientation.lock('landscape') 시도
+      + 잠금이 막혀도 안전한 와이드 회전 레이아웃 + 입력 좌표 보정 · 종료 시 unlock/세로 복귀)
+   ④ 모든 경쟁 모드 상단 정중앙 제한시간 타이머 (10초 이하 빨간색 맥동)
+   ===================================================================== */
+
+const V1442 = {
+  version: 'v14.4.2',
+  series: null,          /* 랭크전 Bo3 상태 */
+  quitAsk: false,        /* 기권 확인 모달 */
+  orient: { active: false, mode: null, locked: false, tried: false, rot: false },
+  lastRest: null,
+  forfeits: 0
+};
+const V1442_WIDE_MODES = { pvai: 1, paint: 1, laser: 1, trail: 1 };
+const V1442_BO3 = {
+  need: 2, restDur: 5.0,
+  winBase: 55, drawBase: 15, loseBase: -18, sweepBonus: 10,
+  winSlope: 15, drawSlope: 5, loseSlope: 4,
+  winMin: 45, winMax: 85, drawMin: 8, drawMax: 22, loseMin: -24, loseMax: -8
+};
+
+/* ---------------------------------------------------------------- 트로피 */
+function v1442TrophyBase(outcome, myTier, aiTier, sweep) {
+  const diff = (Number(aiTier) || 0) - (Number(myTier) || 0);
+  const B = V1442_BO3;
+  if (outcome > 0) return clamp(B.winBase + diff * B.winSlope + (sweep ? B.sweepBonus : 0), B.winMin, B.winMax);
+  if (outcome === 0) return clamp(B.drawBase + diff * B.drawSlope, B.drawMin, B.drawMax);
+  return clamp(B.loseBase + diff * B.loseSlope, B.loseMin, B.loseMax);
+}
+
+/* ---------------------------------------------------------------- 시작/종료 훅 */
+function v1442OnStart(key, practice) {
+  V1442.quitAsk = false;
+  if (practice) { V1442.series = null; }
+  else {
+    V1442.series = {
+      on: true, key: key, round: 1, pWins: 0, aWins: 0, need: V1442_BO3.need,
+      rounds: [], restT: 0, restDur: V1442_BO3.restDur, nextRound: 2,
+      roundOutcome: null, roundScores: null, sweep: false, forfeit: false, totalTime: 0, settledAt: null
+    };
+  }
+  v1442OrientEnter(key);
+}
+function v1442SeriesActive() {
+  return !!(V1442.series && V1442.series.on && V1420.active && !V1420.practice && V1420.phase === 'play');
+}
+function v1442SeriesInMatch() {
+  return !!(V1442.series && V1442.series.on && V1420.active && !V1420.practice);
+}
+
+/* 라운드 종료 — v1420Finish 에서 랭크전일 때 호출 */
+function v1442RoundEnd(modeKey, myScore, rivalScore, extra) {
+  const S = V1442.series;
+  myScore = Math.max(0, Math.round(Number(myScore) || 0));
+  rivalScore = Math.max(0, Math.round(Number(rivalScore) || 0));
+  const outcome = myScore > rivalScore ? 1 : (myScore === rivalScore ? 0 : -1);
+  S.rounds.push({ round: S.round, myScore: myScore, rivalScore: rivalScore, outcome: outcome });
+  S.totalTime += Math.max(0, Number(extra && extra.time) || 0);
+  if (outcome > 0) S.pWins += 1; else if (outcome < 0) S.aWins += 1;
+  S.roundOutcome = outcome; S.roundScores = [myScore, rivalScore];
+  S.roundNote = (extra && extra.note) || '';
+  V1420.drag = null;
+  if (V1420.g) { V1420.g.aim = null; V1420.g.joy = null; }
+  if (S.pWins >= S.need || S.aWins >= S.need) {
+    S.sweep = (S.aWins === 0 && S.pWins >= S.need) || (S.pWins === 0 && S.aWins >= S.need);
+    return v1442SeriesSettle(modeKey, extra || {});
+  }
+  /* 라운드 간 휴식 (5초 카운트다운) */
+  V1420.phase = 'rest';
+  S.restT = S.restDur;
+  S.nextRound = S.round + 1;
+  S.finalRound = (S.pWins === S.need - 1 && S.aWins === S.need - 1);
+  v1420Sfx(outcome > 0 ? 'win' : (outcome < 0 ? 'cancel' : 'select'));
+  V1442.lastRest = { round: S.round, outcome: outcome, pWins: S.pWins, aWins: S.aWins, at: (G.t || 0) };
+  return null;
+}
+function v1442RestTick(dt) {
+  const S = V1442.series; if (!S || !S.on) return;
+  if (V1420.phase !== 'rest') return;
+  S.restT -= dt;
+  if (S.restT > 0) return;
+  /* 다음 라운드 시작 */
+  S.round = S.nextRound; S.restT = 0;
+  V1420.g = v1420ModeInit(S.key);
+  V1420.phase = 'play'; V1420.drag = null;
+  v1420Sfx('select');
+}
+function v1442SeriesSettle(modeKey, extra) {
+  const S = V1442.series;
+  const outcome = S.pWins > S.aWins ? 1 : (S.pWins === S.aWins ? 0 : -1);
+  const ex = Object.assign({}, extra || {}, {
+    bo3: true, sweep: !!(S.sweep && outcome > 0), forfeit: !!S.forfeit,
+    time: S.totalTime, unit: '승', trackTime: false,
+    note: S.forfeit ? '기권 패배' : ('3판 2선승제 ' + S.pWins + ' : ' + S.aWins)
+  });
+  const res = v1420Settle(modeKey, outcome, S.pWins, S.aWins, ex);
+  res.bo3 = { rounds: S.rounds.slice(), pWins: S.pWins, aWins: S.aWins, sweep: !!S.sweep, forfeit: !!S.forfeit, need: S.need };
+  V1420.phase = 'result'; V1420.result = res; V1420.drag = null;
+  S.on = false; S.settledAt = G.t || 0;
+  V1442.quitAsk = false;
+  v1442OrientLeave();
+  if (outcome > 0) v1420Sfx('win'); else if (outcome < 0) v1420Sfx('cancel'); else v1420Sfx('select');
+  return res;
+}
+
+/* ---------------------------------------------------------------- 나가기 확인 / 기권 패배 */
+function v1442ArenaBack() {
+  /* 랭크전 진행 중(경기·휴식)이면 조용히 못 나간다 → 확인 모달 */
+  if (V1420.active && !V1420.practice && (V1420.phase === 'play' || V1420.phase === 'rest') && V1442.series && V1442.series.on) {
+    V1442.quitAsk = true;
+    v1420Sfx('toggle');
+    return true;
+  }
+  return v1420AbortToHub();
+}
+function v1442QuitCancel() { V1442.quitAsk = false; v1420Sfx('cancel'); return false; }
+function v1442QuitConfirm() {
+  if (!V1442.quitAsk) return false;
+  V1442.quitAsk = false;
+  const S = V1442.series;
+  if (S && S.on && !V1420.practice && (V1420.phase === 'play' || V1420.phase === 'rest')) {
+    /* 시리즈 전체 패배 처리 + 트로피 차감 + 전적 반영 */
+    S.aWins = S.need; S.forfeit = true; S.sweep = false;
+    S.rounds.push({ round: S.round, forfeit: true, outcome: -1 });
+    V1442.forfeits += 1;
+    const extra = { time: S.totalTime };
+    return v1442SeriesSettle(V1420.mode || S.key, extra);
+  }
+  V1442.quitAsk = false;
+  return v1420AbortToHub();
+}
+function v1442AfterConfirm() {
+  /* 결과 화면이면 허브로 */
+  V1442.quitAsk = false;
+  return v1420AbortToHub();
+}
+
+/* 기권 확인 모달 드로잉 */
+function v1442DrawQuitAsk() {
+  if (!V1442.quitAsk) return;
+  const t = G.t || 0;
+  ctx.save();
+  ctx.fillStyle = 'rgba(2,3,9,0.78)'; ctx.fillRect(0, 0, W, H);
+  uiRect('v1442_quit_blank', 0, 0, W, H);
+  const pw = Math.min(W - 32, 340), ph = 196, px = Math.round((W - pw) / 2), py = Math.round((H - ph) / 2) - 20;
+  roundRect(px, py, pw, ph, 16);
+  const g = ctx.createLinearGradient(px, py, px + pw, py + ph);
+  g.addColorStop(0, '#1e1220'); g.addColorStop(0.5, '#1a1226'); g.addColorStop(1, '#0a0812');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = '#ff6b7a'; ctx.lineWidth = 2.0; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,150,160,0.28)'; ctx.lineWidth = 0.8; ctx.stroke();
+  txt('⚠ 경기 포기', W / 2, py + 14, 15, '#ff9aa8', { align: 'center', kfont: true, df: true });
+  /* 경고 아이콘 */
+  const pul = 0.5 + 0.5 * Math.sin(t * 5.2);
+  ctx.save();
+  ctx.translate(W / 2, py + 52);
+  ctx.fillStyle = 'rgba(255,90,110,' + (0.18 + 0.14 * pul).toFixed(2) + ')';
+  ctx.beginPath(); ctx.arc(0, 0, 20 + 2 * pul, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#ff8a9c'; ctx.lineWidth = 2.0; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(12, 9); ctx.lineTo(-12, 9); ctx.closePath(); ctx.stroke();
+  txt('!', 0, -7.5, 12.4, '#ffd0d6', { align: 'center', kfont: false, df: true });
+  ctx.restore();
+  /* 본문 */
+  txt('지금 나가면 패배로 처리되며', W / 2, py + 78, 12.4, '#ffffff', { align: 'center', kfont: true, df: true });
+  txt('트로피가 차감됩니다.', W / 2, py + 95, 12.4, '#ffd6dc', { align: 'center', kfont: true, df: true });
+  const S = V1442.series;
+  const subTxt = '기권 패배 · 트로피 ' + V1442_BO3.loseBase + ' 이하 · 전적 패배 반영'
+    + (S && S.rounds && S.rounds.length ? (' · 현재 스코어 ' + S.pWins + ' : ' + S.aWins) : '');
+  txt(subTxt, W / 2, py + 113.6, 7.6, 'rgba(255,190,200,0.82)', { align: 'center', kfont: true });
+  /* 버튼 2개 */
+  const bw = Math.floor((pw - 36 - 8) / 2), bh = 40, by = py + ph - bh - 14;
+  const bx1 = px + 14, bx2 = bx1 + bw + 8;
+  /* 취소 — 계속 경기 */
+  v1442ModalBtn('v1442_quit_cancel', bx1, by, bw, bh, '취소 · 계속 경기', '#3a4a78', '#9fc8ff', '#eaf4ff');
+  /* 확인 — 기권 패배 */
+  v1442ModalBtn('v1442_quit_ok', bx2, by, bw, bh, '확인 · 기권 패배', '#7a1424', '#ff5a6e', '#ffd6dc');
+  ctx.restore();
+}
+function v1442ModalBtn(id, x, y, w, h, label, bg, edge, txtC) {
+  roundRect(x, y, w, h, 10);
+  const g = ctx.createLinearGradient(x, y, x, y + h);
+  g.addColorStop(0, bg); g.addColorStop(1, 'rgba(8,10,20,0.95)');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = edge; ctx.lineWidth = 1.6; ctx.stroke();
+  let fs = 10.6;
+  const tw = measure(label, fs, true, { df: true });
+  if (tw > w - 10) fs = Math.max(7.4, fs * (w - 10) / tw);
+  txt(label, x + w / 2, y + (h - fs) / 2 - 1, fs, txtC, { align: 'center', kfont: true, df: true });
+  uiRect(id, x, y, w, h);
+}
+
+/* ---------------------------------------------------------------- 라운드 휴식 오버레이 */
+function v1442DrawRoundRest() {
+  const S = V1442.series; if (!S) return;
+  const t = G.t || 0;
+  const out = S.roundOutcome; /* 1 승 / -1 패 / 0 무 */
+  const acc = out > 0 ? '#ffe58a' : (out < 0 ? '#ff8a9c' : '#9fe8ff');
+  const title = out > 0 ? 'ROUND WIN' : (out < 0 ? 'ROUND LOSE' : 'ROUND DRAW');
+  const sub = out > 0 ? '라운드 승리!' : (out < 0 ? '라운드 패배…' : '라운드 무승부');
+  ctx.save();
+  ctx.fillStyle = 'rgba(2,3,9,0.72)'; ctx.fillRect(0, 0, W, H);
+  const cx = W / 2, cy = 360;
+  /* 방사형 배경 글로우 */
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const rg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 240);
+  rg.addColorStop(0, v1420HexA(acc, 0.22)); rg.addColorStop(1, v1420HexA(acc, 0));
+  ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(cx, cy, 240, 0, TAU); ctx.fill();
+  ctx.restore();
+  /* 상단 라운드 라벨 */
+  const rl = S.finalRound ? 'FINAL ROUND' : ('ROUND ' + S.nextRound + ' / 3');
+  txt(rl, cx, cy - 126, 10.4, 'rgba(200,235,255,0.82)', { align: 'center', kfont: false, df: true });
+  /* 큰 ROUND WIN / LOSE */
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '900 34px ' + KFONT;
+  ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(10,4,10,0.9)';
+  ctx.strokeText(title, cx, cy - 84);
+  ctx.fillStyle = acc; ctx.fillText(title, cx, cy - 84);
+  ctx.restore();
+  txt(sub, cx, cy - 54, 11.4, acc, { align: 'center', kfont: true, df: true });
+  /* 스코어 1 : 0 */
+  const scTxt = S.pWins + ' : ' + S.aWins;
+  ctx.save();
+  ctx.font = '800 46px ' + KFONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(8,10,20,0.92)'; ctx.strokeText(scTxt, cx, cy - 4);
+  ctx.fillStyle = '#ffffff'; ctx.fillText(scTxt, cx, cy - 4);
+  ctx.restore();
+  txt('나  ' + S.pWins, cx - 92, cy - 16, 10.6, '#7fe6ff', { align: 'center', kfont: true, df: true });
+  txt(S.aWins + '  AI', cx + 92, cy - 16, 10.6, '#ff8ae6', { align: 'center', kfont: true, df: true });
+  /* 라운드 스코어 점 */
+  for (let i = 0; i < S.need; i++) {
+    const onP = i < S.pWins, onA = i < S.aWins;
+    roundRect(cx - 128 - i * 15, cy - 8, 11, 11, 5.5);
+    ctx.fillStyle = onP ? '#5fd8ff' : 'rgba(255,255,255,0.16)'; ctx.fill();
+    ctx.strokeStyle = onP ? '#d8f8ff' : 'rgba(150,200,255,0.4)'; ctx.lineWidth = 1.1; ctx.stroke();
+    roundRect(cx + 117 + i * 15, cy - 8, 11, 11, 5.5);
+    ctx.fillStyle = onA ? '#ff5ad8' : 'rgba(255,255,255,0.16)'; ctx.fill();
+    ctx.strokeStyle = onA ? '#ffd6f6' : 'rgba(255,150,220,0.4)'; ctx.lineWidth = 1.1; ctx.stroke();
+  }
+  /* 라운드 결과 상세 (남은 HP/점수) */
+  if (S.roundScores) txt('라운드 스코어  ' + S.roundScores[0] + ' : ' + S.roundScores[1], cx, cy + 30, 8.2, 'rgba(200,235,255,0.62)', { align: 'center', kfont: true });
+  /* 카운트다운 원형 게이지 + 숫자 5→4→3→2→1 */
+  const restT = Math.max(0, S.restT), n = Math.max(1, Math.ceil(restT - 0.0001));
+  const cyy = cy + 108, R = 44;
+  const frac = clamp(restT / S.restDur, 0, 1);
+  const pul = 0.5 + 0.5 * Math.sin(t * 9);
+  ctx.beginPath(); ctx.arc(cx, cyy, R, 0, TAU);
+  ctx.fillStyle = 'rgba(8,12,24,0.92)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(150,200,255,0.25)'; ctx.lineWidth = 5; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cyy, R, -Math.PI / 2, -Math.PI / 2 + TAU * frac);
+  ctx.strokeStyle = acc; ctx.lineWidth = 5.2; ctx.lineCap = 'round'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cyy, R + 7, 0, TAU);
+  ctx.strokeStyle = v1420HexA(acc, 0.25 + 0.28 * pul); ctx.lineWidth = 1.4; ctx.stroke();
+  txt(String(n), cx, cyy - 17, 32, '#ffffff', { align: 'center', kfont: false, df: true });
+  txt('초 휴식', cx, cyy + 16, 7.8, 'rgba(220,238,255,0.8)', { align: 'center', kfont: true, df: true });
+  txt(S.pWins >= S.need - 1 && S.aWins >= S.need - 1 ? '다음 라운드는 최종 승부 — 먼저 2승!' : ('다음 라운드까지 ' + n + '초…'), cx, cy + 174, 9.4, 'rgba(230,242,255,0.86)', { align: 'center', kfont: true, df: true });
+  ctx.restore();
+}
+
+/* ---------------------------------------------------------------- 상단 정중앙 타이머 · 라운드 스코어 필 */
+function v1442ParseClock(text) {
+  const m = String(text == null ? '' : text).match(/(\d+)\s*:\s*(\d+)/);
+  if (!m) return null;
+  return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+}
+/* 상단 정중앙 제한시간 타이머 (10초 이하 → 빨간색 맥동) */
+function v1442DrawCenterTimer(remainSec) {
+  const t = G.t || 0;
+  const cw = 70, ch = 28, cx = Math.round(W / 2), x = cx - cw / 2, y = 5;
+  const low = remainSec != null && remainSec <= 10;
+  V1442.lastTimer = { remain: remainSec, low: low, at: (G.t || 0), rect: { x: x, y: y, w: cw, h: ch } };
+  const pul = 0.5 + 0.5 * Math.sin(t * (low ? 10 : 3.2));
+  ctx.save();
+  if (low) {
+    /* 빨간 맥동 아우라 */
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const rg = ctx.createRadialGradient(cx, y + ch / 2, 4, cx, y + ch / 2, 52);
+    rg.addColorStop(0, 'rgba(255,60,80,' + (0.30 + 0.30 * pul).toFixed(3) + ')'); rg.addColorStop(1, 'rgba(255,60,80,0)');
+    ctx.fillStyle = rg; ctx.fillRect(cx - 56, y - 8, 112, ch + 16);
+    ctx.restore();
+  }
+  roundRect(x, y, cw, ch, 9);
+  const g = ctx.createLinearGradient(x, y, x, y + ch);
+  if (low) { g.addColorStop(0, 'rgba(120,16,28,' + (0.86 + 0.10 * pul).toFixed(2) + ')'); g.addColorStop(1, 'rgba(46,6,14,0.96)'); }
+  else { g.addColorStop(0, 'rgba(18,26,48,0.94)'); g.addColorStop(1, 'rgba(6,10,20,0.96)'); }
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = low ? 'rgba(255,' + Math.round(90 + 120 * pul) + ',' + Math.round(110 + 90 * pul) + ',1)' : 'rgba(150,205,255,0.55)';
+  ctx.lineWidth = low ? 2.0 : 1.3; ctx.stroke();
+  /* 좌우 시계 눈금 장식 */
+  ctx.fillStyle = low ? 'rgba(255,190,200,0.85)' : 'rgba(150,210,255,0.6)';
+  ctx.fillRect(x + 5, y + ch / 2 - 1, 2, 2); ctx.fillRect(x + cw - 7, y + ch / 2 - 1, 2, 2);
+  const label = (remainSec == null) ? '--:--' : v1420FmtClock(ceilSafe(remainSec));
+  const fs = low ? 12.2 + 1.0 * pul : 11.8;
+  txt(label, cx, y + (ch - fs) / 2 - 0.6, fs, low ? '#fff0f2' : '#eaf6ff', { align: 'center', kfont: false, df: true, shadow: low });
+  ctx.restore();
+  uiRect('v1442_timer', x, y, cw, ch);
+  return { x: x, y: y, w: cw, h: ch, low: low, text: label };
+}
+function ceilSafe(v) { const f = Math.floor(v); return (v - f > 0.001) ? f + 1 : f; }
+
+/* 상단 우측 라운드 스코어 필 —「나 ● ○ 1 : 0 ○ ● AI」*/
+function v1442DrawRoundScorePill(x, y, w, h) {
+  const S = V1442.series; if (!S) return;
+  roundRect(x, y, w, h, 8);
+  const g = ctx.createLinearGradient(x, y, x, y + h);
+  g.addColorStop(0, 'rgba(30,22,56,0.94)'); g.addColorStop(1, 'rgba(10,8,22,0.96)');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,225,130,0.62)'; ctx.lineWidth = 1.2; ctx.stroke();
+  const cy = y + h / 2;
+  txt('나', x + 6, cy - 3.8, 7.4, '#8fe8ff', { kfont: true, df: true });
+  /* 내 승리 점 2개 */
+  for (let i = 0; i < S.need; i++) {
+    const on = i < S.pWins, px = x + 21 + i * 9;
+    ctx.beginPath(); ctx.arc(px, cy, 3.3, 0, TAU);
+    ctx.fillStyle = on ? '#5fd8ff' : 'rgba(120,170,220,0.26)'; ctx.fill();
+    ctx.strokeStyle = on ? '#e6fbff' : 'rgba(150,200,255,0.5)'; ctx.lineWidth = 1.0; ctx.stroke();
+  }
+  /* 스코어 */
+  txt(S.pWins + ':' + S.aWins, x + w / 2 + 1, cy - 5.2, 9.6, '#ffffff', { align: 'center', kfont: false, df: true });
+  /* AI 승리 점 2개 */
+  for (let i = 0; i < S.need; i++) {
+    const on = i < S.aWins, px = x + w - 39 + i * 9;
+    ctx.beginPath(); ctx.arc(px, cy, 3.3, 0, TAU);
+    ctx.fillStyle = on ? '#ff5ad8' : 'rgba(220,120,190,0.24)'; ctx.fill();
+    ctx.strokeStyle = on ? '#ffe0fa' : 'rgba(255,150,220,0.5)'; ctx.lineWidth = 1.0; ctx.stroke();
+  }
+  txt('AI', x + w - 6, cy - 3.8, 7.4, '#ff9ae6', { align: 'right', kfont: true, df: true });
+  uiRect('v1442_roundscore', x, y, w, h);
+}
+
+/* 연습 배지 (우측) */
+function v1442DrawPracticeBadge() {
+  const w = 46, h = 22, x = W - 8 - w, y = 9;
+  roundRect(x, y, w, h, 11);
+  ctx.fillStyle = 'rgba(60,220,255,0.16)'; ctx.fill();
+  ctx.strokeStyle = '#6df6ff'; ctx.lineWidth = 1.2; ctx.stroke();
+  txt('연습', x + w / 2, y + 5.5, 8.8, '#c8fbff', { align: 'center', kfont: true, df: true });
+  uiRect('v1442_practice', x, y, w, h);
+}
+
+/* ---------------------------------------------------------------- 가로모드 (PvAI · 페인트 · 레이저 · 트레일) */
+function v1442OrientEnter(key) {
+  V1442.orient.mode = key || null;
+  V1442.orient.active = !!V1442_WIDE_MODES[key];
+  if (!V1442.orient.active) { v1442ApplyOrientation(); return false; }
+  V1442.orient.tried = true;
+  try {
+    const so = (typeof screen !== 'undefined' && screen && screen.orientation) ? screen.orientation : null;
+    if (so && typeof so.lock === 'function') {
+      const pr = so.lock('landscape');
+      if (pr && typeof pr.then === 'function') {
+        pr.then(function () { V1442.orient.locked = true; v1442ApplyOrientation(); })
+          .catch(function () { V1442.orient.locked = false; v1442ApplyOrientation(); });
+      } else V1442.orient.locked = true;
+    }
+  } catch (e) { V1442.orient.locked = false; }
+  v1442ApplyOrientation();
+  return true;
+}
+function v1442OrientLeave() {
+  if (!V1442.orient.active) { if (V1442.orient.rot) { V1442.orient.rot = false; v1442ApplyOrientation(); } return; }
+  V1442.orient.active = false; V1442.orient.mode = null; V1442.orient.locked = false;
+  try {
+    const so = (typeof screen !== 'undefined' && screen && screen.orientation) ? screen.orientation : null;
+    if (so && typeof so.unlock === 'function') so.unlock();
+  } catch (e) { }
+  v1442ApplyOrientation();
+}
+/* 현재 배치 결정 — 가로모드 대상 경기 중 + 실제 뷰포트가 가로일 때만 90° 회전(와이드) */
+function v1442UpdateRotFlag() {
+  let rot = false;
+  try {
+    const landscape = window.innerWidth > window.innerHeight;
+    const inMatch = !!(V1442.orient.active && V1420.active && V1420.phase !== 'result' && V1442_WIDE_MODES[V1420.mode]);
+    rot = !!(inMatch && landscape);
+  } catch (e) { rot = false; }
+  V1442.orient.rot = rot;
+  return rot;
+}
+/* resize() 선두에서 매번 호출 — 회전 플래그를 현재 뷰포트 기준으로 갱신 (resize 재귀 호출 없음) */
+function v1442BeforeResize() { return v1442UpdateRotFlag(); }
+function v1442ApplyOrientation() {
+  const rot = v1442UpdateRotFlag();
+  if (typeof resize === 'function') { try { resize(); } catch (e) { } }
+  return rot;
+}
+/* resize() 선두 훅 — 회전(와이드) 중이면 회전 전용 배치, 아니면 원래 배치 */
+function v1442WideResize() {
+  if (!V1442.orient.rot) {
+    if (cvs.style.transform) { cvs.style.transform = ''; cvs.style.position = ''; cvs.style.left = ''; cvs.style.top = ''; }
+    return false;
+  }
+  const vw = Math.max(1, window.innerWidth), vh = Math.max(1, window.innerHeight);
+  W = 390;                    /* 회전 와이드에서도 논리 디자인 해상도는 세로 390×844 그대로 (레이아웃 안 깨짐) */
+  const s = Math.min(vw / H, vh / 390);
+  scaleCSS = s;
+  const cw = Math.max(1, Math.round(390 * s)), chh = Math.max(1, Math.round(H * s));
+  cvs.style.width = cw + 'px'; cvs.style.height = chh + 'px';
+  cvs.style.position = 'absolute'; cvs.style.left = '50%'; cvs.style.top = '50%';
+  cvs.style.transform = 'translate(-50%,-50%) rotate(90deg)';
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const bw = Math.round(cw * dpr), bh = Math.round(chh * dpr);
+  if (cvs.width !== bw || cvs.height !== bh) { cvs.width = bw; cvs.height = bh; }
+  if (typeof computeLayout === 'function') computeLayout();
+  return true;
+}
+/* 회전 중 입력 좌표 보정 (translate(-50%,-50%) rotate(90deg) 역변환) */
+function v1442RotToLocal(e) {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const k = scaleCSS || 1;
+  const dx = e.clientX - vw / 2, dy = e.clientY - vh / 2;
+  const u = dy, v = -dx;      /* rotate(90deg cw): (u,v) → (-v, u) */
+  return { x: clamp(u / k + W / 2, 0, W), y: clamp(v / k + H / 2, 0, H) };
+}
+
+/* ---------------------------------------------------------------- 검증용 훅 */
+const V1442_DEBUG = {
+  version() { return V1442.version; },
+  series() {
+    const S = V1442.series; if (!S) return null;
+    return { on: S.on, key: S.key, round: S.round, pWins: S.pWins, aWins: S.aWins, need: S.need, restT: +S.restT.toFixed(2),
+      roundOutcome: S.roundOutcome, sweep: !!S.sweep, forfeit: !!S.forfeit, rounds: S.rounds.slice(), nextRound: S.nextRound };
+  },
+  quitAsk() { return !!V1442.quitAsk; },
+  askQuit() { return v1442ArenaBack(); },
+  cancelQuit() { return v1442QuitCancel(); },
+  confirmQuit() { const r = v1442QuitConfirm(); return r ? { outcome: r.outcome, lpBefore: r.lpBefore, lpAfter: r.lpAfter, lpDelta: r.lpDelta, forfeit: !!(r.bo3 && r.bo3.forfeit) } : null; },
+  trophyBase(o, mt, at, sweep) { return v1442TrophyBase(o, mt, at, sweep); },
+  orient() { return { active: V1442.orient.active, mode: V1442.orient.mode, locked: V1442.orient.locked, rot: V1442.orient.rot, tried: V1442.orient.tried, innerW: window.innerWidth, innerH: window.innerHeight, scaleCSS: +scaleCSS.toFixed(3), W: W }; },
+  setViewport(w, h) { V1442._fakeVp = [w, h]; return true; },
+  lastRest() { return V1442.lastRest; },
+  forfeits() { return V1442.forfeits; },
+  /* 라운드 강제 종료(검증) */
+  forceRound(my, rv) { return v1442RoundEnd(V1420.mode, my, rv, { time: 0, unit: '%' }); },
+  /* 휴식 카운트다운 즉시 완료 */
+  skipRest() { const S = V1442.series; if (S && V1420.phase === 'rest') { S.restT = 0.0001; return true; } return false; },
+  /* 제한시간을 sec 초 남김으로 강제 설정 (타이머 저시간 맥동 검증) */
+  forceRemain(sec) { const g = V1420.g; if (!g) return false; if (typeof g.dur === 'number') { g.t = Math.max(0, g.dur - Number(sec)); return true; } return false; },
+  timer() { return V1442.lastTimer || null; }
+};
+
+/* =====================================================================
+   v14.4.2 — ⚔️ PvAI 무기 실제 장착 시각화 + 공격/궁극기 VFX 전면 개편
+   · 플레이어·AI 가 현재 선택한 무기(⚔️ 칼 / 🔫 총)를 손에 실제로 들고 조준 각도로 실시간 회전
+   · 칼 기본 참격: 넓고 날카로운 발광 초승달 아크 + 궤적 리본 + 타격 스파크/임팩트 플래시
+   · 총 기본 탄환: 머즐 플래시 + 밝은 트레이서 탄환 + 긴 광선 꼬리 + 타격 파편
+   · 벽력일섬: 번개·잔상 돌진 궤적 + 화면을 가르는 거대 일섬 광선 + 히트스톱/쉐이크
+   · 쉘리 블래스트: 압도적인 부채꼴 화염·충격파 콘 + 다연발 대형 트레이서 + 반동 스파크
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- 조준 각도 */
+function v1442WeaponAng(g, who) {
+  const p = g.p, ai = g.ai;
+  if (who === 'p') {
+    if (g.aim) return g.aim.ang;
+    if (g.hover) { const dx = g.hover.x - p.x, dy = g.hover.y - p.y; if (Math.hypot(dx, dy) > 10) return Math.atan2(dy, dx); }
+    if (p.dash) return p.dash.ang;
+    return g.lastAim || 0;
+  }
+  if (ai.ult) return ai.ult.ang;
+  return (g.aiFace != null) ? g.aiFace : Math.atan2(p.y - ai.y, p.x - ai.x);
+}
+
+/* ---------------------------------------------------------------- 무기 드로잉 (로컬 +X = 총구/칼끝 방향) */
+function v1442DrawSword(cx, cy, ang, o) {
+  o = o || {};
+  const sc = o.scale || 1;
+  const edge = o.edge || '#8fe8ff';
+  ctx.save();
+  ctx.translate(cx, cy); ctx.rotate(ang); ctx.scale(sc, sc);
+  /* 발광 오라 (칼날 주변) */
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const gg = ctx.createLinearGradient(6, 0, 52, 0);
+  gg.addColorStop(0, 'rgba(120,235,255,0)'); gg.addColorStop(0.5, v1420HexA(edge, 0.32)); gg.addColorStop(1, 'rgba(120,235,255,0)');
+  ctx.fillStyle = gg;
+  ctx.beginPath(); ctx.moveTo(6, -10); ctx.lineTo(52, 0); ctx.lineTo(6, 10); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  /* 그립 */
+  roundRect(1, -2.6, 10, 5.2, 2.2); ctx.fillStyle = '#141c30'; ctx.fill();
+  ctx.fillStyle = '#39496e'; ctx.fillRect(2, -2.6, 9, 1.2);
+  ctx.fillStyle = v1420HexA(edge, 0.9); ctx.fillRect(3, 1.8, 7, 0.9);
+  /* 가드 (금속 크로스바) */
+  const gd = ctx.createLinearGradient(10, -8.5, 10, 8.5);
+  gd.addColorStop(0, '#fff6c8'); gd.addColorStop(0.45, '#ffc93c'); gd.addColorStop(1, '#7a4d0e');
+  roundRect(10, -8.5, 4.2, 17, 1.8); ctx.fillStyle = gd; ctx.fill();
+  ctx.strokeStyle = 'rgba(60,34,0,0.8)'; ctx.lineWidth = 0.8; ctx.stroke();
+  /* 블레이드 (메탈 그라데이션 · 끝은 날카로운 창끝) */
+  const bg = ctx.createLinearGradient(14, -5.6, 14, 5.6);
+  bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.3, '#e2f6ff'); bg.addColorStop(0.55, '#9cc2e6'); bg.addColorStop(0.82, '#56749f'); bg.addColorStop(1, '#2c4266');
+  ctx.beginPath();
+  ctx.moveTo(14, -5.4); ctx.lineTo(39, -4.6); ctx.lineTo(51, 0); ctx.lineTo(39, 4.6); ctx.lineTo(14, 5.4); ctx.closePath();
+  ctx.fillStyle = bg; ctx.fill();
+  ctx.strokeStyle = 'rgba(14,28,52,0.9)'; ctx.lineWidth = 1.0; ctx.lineJoin = 'miter'; ctx.stroke();
+  /* 빛나는 엣지 */
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = edge; ctx.lineWidth = 1.7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(16, -3.9); ctx.lineTo(39, -3.4); ctx.lineTo(50, 0); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 0.9;
+  ctx.beginPath(); ctx.moveTo(17, -1.2); ctx.lineTo(45, -0.4); ctx.stroke();
+  ctx.restore();
+  /* 풀러 라인 */
+  ctx.strokeStyle = 'rgba(36,64,104,0.65)'; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.moveTo(15, 1.5); ctx.lineTo(37, 1.3); ctx.stroke();
+  /* 교체 반짝임 */
+  if (o.flash > 0) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = clamp(o.flash / 0.16, 0, 1) * 0.9;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4;
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.6; ctx.beginPath(); ctx.moveTo(22 + Math.cos(a) * 8, Math.sin(a) * 8); ctx.lineTo(22 + Math.cos(a) * 20, Math.sin(a) * 20); ctx.stroke(); }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function v1442DrawGun(cx, cy, ang, o) {
+  o = o || {};
+  const sc = o.scale || 1;
+  const acc = o.accent || '#ffd166';
+  ctx.save();
+  ctx.translate(cx, cy); ctx.rotate(ang); ctx.scale(sc, sc);
+  /* 총구 에너지 발광 */
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const mg = ctx.createRadialGradient(42, 0, 0.5, 42, 0, 12);
+  mg.addColorStop(0, v1420HexA(acc, 0.85)); mg.addColorStop(1, v1420HexA(acc, 0));
+  ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(42, 0, 12, 0, TAU); ctx.fill();
+  ctx.restore();
+  /* 그립 (아래로 기운 권총 손잡이) */
+  ctx.save(); ctx.translate(10, 3.6); ctx.rotate(0.30);
+  const gg = ctx.createLinearGradient(0, 0, 0, 13);
+  gg.addColorStop(0, '#303d5c'); gg.addColorStop(1, '#0a1020');
+  roundRect(-3.2, 0, 6.6, 13, 2.0); ctx.fillStyle = gg; ctx.fill();
+  ctx.strokeStyle = 'rgba(8,14,28,0.9)'; ctx.lineWidth = 0.8; ctx.stroke();
+  ctx.fillStyle = 'rgba(190,215,255,0.35)'; ctx.fillRect(-1.6, 3, 1.0, 7);
+  ctx.restore();
+  /* 바디 (택티컬 블래스터) */
+  const bg = ctx.createLinearGradient(0, -5.2, 0, 5.6);
+  bg.addColorStop(0, '#b4c8e6'); bg.addColorStop(0.32, '#5a6e96'); bg.addColorStop(0.68, '#26314c'); bg.addColorStop(1, '#0b1120');
+  roundRect(3, -4.6, 27, 9.2, 2.4); ctx.fillStyle = bg; ctx.fill();
+  ctx.strokeStyle = 'rgba(8,14,28,0.9)'; ctx.lineWidth = 0.9; ctx.stroke();
+  /* 배럴 */
+  roundRect(28, -2.5, 13, 5.0, 1.6); ctx.fillStyle = '#16203a'; ctx.fill();
+  ctx.fillStyle = '#3e5182'; ctx.fillRect(28, -2.5, 13, 1.3);
+  ctx.fillStyle = '#0a1020'; ctx.fillRect(38.4, -2.5, 1.2, 5.0);
+  /* 총구 팁 */
+  roundRect(40, -2.0, 3.2, 4.0, 1.1); ctx.fillStyle = acc; ctx.fill();
+  /* 에너지 셀 스트라이프 */
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = v1420HexA(acc, 0.9); ctx.fillRect(8, -1.2, 13, 2.0);
+  ctx.restore();
+  /* 상단 레일 · 사이트 */
+  ctx.fillStyle = '#d2e0f4'; ctx.fillRect(13, -6.4, 9, 2.0); ctx.fillRect(30, -4.8, 4.4, 1.6);
+  ctx.fillStyle = 'rgba(255,255,255,0.36)'; ctx.fillRect(5, -3.6, 21, 1.0);
+  ctx.fillStyle = 'rgba(10,16,30,0.6)'; ctx.fillRect(18, 1.2, 7, 1.4);
+  if (o.flash > 0) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = clamp(o.flash / 0.16, 0, 1) * 0.9;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4;
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.6; ctx.beginPath(); ctx.moveTo(18 + Math.cos(a) * 8, Math.sin(a) * 8); ctx.lineTo(18 + Math.cos(a) * 20, Math.sin(a) * 20); ctx.stroke(); }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function v1442PvaiDrawWeapons(g, t) {
+  const p = g.p, ai = g.ai, rv = V1420.rival || { col: '#ff4fd8' };
+  /* AI 무기 */
+  const aAng = v1442WeaponAng(g, 'ai');
+  const ax = ai.x + Math.cos(aAng) * 6, ay = ai.y + Math.sin(aAng) * 6;
+  if (ai.weapon === 'sword') v1442DrawSword(ax, ay, aAng, { edge: '#ff8ae0', scale: 0.94 });
+  else v1442DrawGun(ax, ay, aAng, { accent: '#ff8ae0', scale: 0.94 });
+  /* 플레이어 무기 */
+  const pAng = v1442WeaponAng(g, 'p');
+  const px = p.x + Math.cos(pAng) * 6, py = p.y + Math.sin(pAng) * 6;
+  /* 돌진 중이면 잔상 무기 */
+  if (p.dash) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55;
+    for (let i = 1; i <= 2; i++) {
+      const bx = p.x - Math.cos(p.dash.ang) * 16 * i, by = p.y - Math.sin(p.dash.ang) * 16 * i;
+      v1442DrawSword(bx, by, p.dash.ang, { edge: '#d8fbff', scale: 0.94 });
+    }
+    ctx.restore();
+  }
+  if (p.weapon === 'sword') v1442DrawSword(px, py, pAng, { edge: '#8fe8ff', flash: p.swapT });
+  else v1442DrawGun(px, py, pAng, { accent: '#ffd166', flash: p.swapT });
+  /* 교체 순간 링 이펙트 */
+  if (p.swapT > 0) {
+    const k = clamp(p.swapT / 0.16, 0, 1);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k * 0.8;
+    ctx.strokeStyle = p.weapon === 'sword' ? '#8fe8ff' : '#ffd166'; ctx.lineWidth = 2.0;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 16 + (1 - k) * 14, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/* ---------------------------------------------------------------- 임팩트 / 콘 / 업데이트 */
+function v1442Impact(g, x, y, col, scale) {
+  if (!g.impacts) g.impacts = [];
+  g.impacts.push({ x: x, y: y, col: col || '#ffe58a', age: 0, dur: 0.26, sc: scale || 1, seed: Math.random() * 100 });
+  if (g.impacts.length > 16) g.impacts.shift();
+  v1420Part(x, y, 5, '#ffffff', 170);
+}
+function v1442ConePush(g, x, y, ang, half, reach, col, owner) {
+  if (!g.cones) g.cones = [];
+  g.cones.push({ x: x, y: y, ang: ang, half: half, reach: reach, col: col || '#ffb347', owner: owner || 'p', age: 0, dur: 0.52, seed: Math.random() * 1000 });
+  if (g.cones.length > 6) g.cones.shift();
+}
+function v1442SwordUltFx(g, from, ang, dist, owner) {
+  /* 거대 일섬 광선용 데이터 (시각 전용) — 돌진 시작점·각도·거리 */
+  if (!g.ultSlashes) g.ultSlashes = [];
+  g.ultSlashes.push({ x: from.x, y: from.y, ang: ang, dist: dist, owner: owner || 'p', age: 0, dur: 0.62, seed: Math.random() * 1000 });
+  if (g.ultSlashes.length > 4) g.ultSlashes.shift();
+  v1420Part(from.x, from.y, 14, owner === 'ai' ? '#ff8ae0' : '#d8fbff', 220);
+}
+function v1442PvaiUpdate(g, dt) {
+  if (!g.impacts) g.impacts = [];
+  if (!g.cones) g.cones = [];
+  if (!g.ultSlashes) g.ultSlashes = [];
+  /* AI가 바라보는 방향 (LOS 있으면 플레이어, 없으면 이동 방향) */
+  const p = g.p, ai = g.ai;
+  let tf = Math.atan2(p.y - ai.y, p.x - ai.x);
+  const sp = Math.hypot(ai._vx || 0, ai._vy || 0);
+  if (sp > 26 && typeof v1436Los === 'function' && !v1436Los(ai.x, ai.y, p.x, p.y, g.rects)) tf = Math.atan2(ai._vy, ai._vx);
+  if (ai.stun > 0) tf = ai.ult ? ai.ult.ang : (g.aiFace != null ? g.aiFace : tf);
+  if (g.aiFace == null) g.aiFace = tf;
+  else {
+    let d = tf - g.aiFace; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU;
+    g.aiFace += clamp(d, -1, 1) * Math.min(1, dt * 14);
+  }
+  for (let i = g.impacts.length - 1; i >= 0; i--) { const m = g.impacts[i]; m.age += dt; if (m.age >= m.dur) g.impacts.splice(i, 1); }
+  for (let i = g.cones.length - 1; i >= 0; i--) { const c = g.cones[i]; c.age += dt; if (c.age >= c.dur) g.cones.splice(i, 1); }
+  for (let i = g.ultSlashes.length - 1; i >= 0; i--) { const s = g.ultSlashes[i]; s.age += dt; if (s.age >= s.dur) g.ultSlashes.splice(i, 1); }
+}
+
+/* ---------------------------------------------------------------- 탄환 트레이서 */
+function v1442DrawBullets(g, t) {
+  for (let side = 0; side < 2; side++) {
+    const arr = side === 0 ? g.pB : g.aB;
+    for (let i = 0; i < arr.length; i++) {
+      const b = arr[i];
+      const col = b.col || (side === 0 ? '#9ff0ff' : '#ff5ce1');
+      const sp = Math.hypot(b.vx, b.vy) || 1;
+      const ux = b.vx / sp, uy = b.vy / sp;
+      const big = b.kind === 'pellet';
+      const len = big ? 40 : 34 + sp * 0.030;
+      const r = b.r || 4;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      /* 긴 광선 꼬리 (그라데이션) */
+      const tx = b.x - ux * len, ty = b.y - uy * len;
+      const lg = ctx.createLinearGradient(tx, ty, b.x, b.y);
+      lg.addColorStop(0, v1420HexA(col, 0)); lg.addColorStop(0.55, v1420HexA(col, 0.42)); lg.addColorStop(1, v1420HexA(col, 0.95));
+      ctx.strokeStyle = lg; ctx.lineWidth = r * (big ? 2.2 : 2.0);
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(b.x, b.y); ctx.stroke();
+      /* 흰 코어 라인 */
+      const cg = ctx.createLinearGradient(b.x - ux * len * 0.55, b.y - uy * len * 0.55, b.x, b.y);
+      cg.addColorStop(0, 'rgba(255,255,255,0)'); cg.addColorStop(1, 'rgba(255,255,255,0.95)');
+      ctx.strokeStyle = cg; ctx.lineWidth = Math.max(1.0, r * 0.62);
+      ctx.beginPath(); ctx.moveTo(b.x - ux * len * 0.55, b.y - uy * len * 0.55); ctx.lineTo(b.x, b.y); ctx.stroke();
+      /* 글로우 헤일로 */
+      const rg = ctx.createRadialGradient(b.x, b.y, 0.5, b.x, b.y, r * 3.4);
+      rg.addColorStop(0, v1420HexA(col, 0.95)); rg.addColorStop(0.45, v1420HexA(col, 0.4)); rg.addColorStop(1, v1420HexA(col, 0));
+      ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(b.x, b.y, r * 3.4, 0, TAU); ctx.fill();
+      ctx.restore();
+      /* 밝은 탄두 */
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(b.x - ux * r * 0.3, b.y - uy * r * 0.3, r * 0.55, 0, TAU); ctx.fill();
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- 강화 VFX 렌더러 */
+function v1442DrawCones(g, t) {
+  for (let i = 0; i < g.cones.length; i++) {
+    const c = g.cones[i], k = clamp(c.age / c.dur, 0, 1), a = Math.max(0, 1 - k * 0.95);
+    const dx = Math.cos(c.ang), dy = Math.sin(c.ang);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    /* 부채꼴 화염·충격파 콘 — 3겹 (바깥 주황 / 중간 밝은 주황 / 안쪽 흰 코어) */
+    const rr = c.reach * (0.35 + 0.65 * Math.min(1, k * 2.6));
+    const fan = function (r0, al, col0, col1) {
+      const fg = ctx.createRadialGradient(c.x, c.y, 4, c.x, c.y, r0);
+      fg.addColorStop(0, col0); fg.addColorStop(0.6, col1); fg.addColorStop(1, v1420HexA(c.col, 0));
+      ctx.fillStyle = fg; ctx.globalAlpha = al * a;
+      ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.arc(c.x, c.y, r0, c.ang - c.half, c.ang + c.half); ctx.closePath(); ctx.fill();
+    };
+    fan(rr * 1.06, 0.78, 'rgba(255,120,20,0.95)', v1420HexA(c.col, 0.55));
+    fan(rr * 0.80, 0.72, 'rgba(255,220,130,1)', 'rgba(255,170,50,0.5)');
+    fan(rr * 0.52, 0.78, 'rgba(255,255,255,1)', 'rgba(255,240,200,0.45)');
+    /* 총구 충격파 링 (압도적인 반동 충격파) */
+    ctx.globalAlpha = a * 0.9;
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2.6 * (1 - k * 0.5);
+    ctx.beginPath(); ctx.arc(c.x, c.y, 14 + rr * 0.5 * k, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = v1420HexA(c.col, 0.7 * a); ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(c.x, c.y, 8 + rr * 0.78 * k, 0, TAU); ctx.stroke();
+    /* 충격파 호 (바깥으로 퍼지는 호 2겹) */
+    ctx.globalAlpha = a;
+    for (let w = 0; w < 2; w++) {
+      const rw = rr * (1 - w * 0.12) + k * 10;
+      ctx.strokeStyle = w === 0 ? 'rgba(255,255,255,' + (0.9 * a).toFixed(2) + ')' : v1420HexA(c.col, 0.8 * a);
+      ctx.lineWidth = (w === 0 ? 3.4 : 2.2) * (1 - k * 0.5);
+      ctx.beginPath(); ctx.arc(c.x, c.y, rw, c.ang - c.half, c.ang + c.half); ctx.stroke();
+    }
+    /* 방사형 화염 줄기 */
+    for (let j = 0; j < 9; j++) {
+      const ra = c.ang + (j / 8 - 0.5) * 2 * c.half;
+      const len = rr * (0.55 + 0.4 * ((j * 37 + Math.floor(c.seed)) % 7) / 7);
+      ctx.strokeStyle = j % 2 ? 'rgba(255,220,150,' + (0.55 * a).toFixed(2) + ')' : v1420HexA(c.col, 0.6 * a);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(c.x + Math.cos(ra) * 12, c.y + Math.sin(ra) * 12); ctx.lineTo(c.x + Math.cos(ra) * len, c.y + Math.sin(ra) * len); ctx.stroke();
+    }
+    /* 슬러그 스파크 (반동 파편) */
+    for (let j = 0; j < 12; j++) {
+      const sa = c.ang + (j / 11 - 0.5) * 2.4 * c.half + 0.2;
+      const sd = c.reach * (0.1 + 0.7 * k) * (0.5 + (j % 3) * 0.22);
+      ctx.fillStyle = j % 2 ? '#ffe9b0' : c.col; ctx.globalAlpha = a * 0.9;
+      ctx.beginPath(); ctx.arc(c.x + Math.cos(sa) * sd, c.y + Math.sin(sa) * sd, 2.4 * (1 - k) + 0.6, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+function v1442DrawImpacts(g) {
+  for (let i = 0; i < g.impacts.length; i++) {
+    const m = g.impacts[i], k = clamp(m.age / m.dur, 0, 1), a = 1 - k, sc = m.sc || 1;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    /* 임팩트 플래시 (방사 글로우) */
+    const rg = ctx.createRadialGradient(m.x, m.y, 1, m.x, m.y, 26 * sc * (0.6 + 0.8 * k));
+    rg.addColorStop(0, 'rgba(255,255,255,' + (0.95 * a).toFixed(2) + ')');
+    rg.addColorStop(0.35, v1420HexA(m.col, 0.7 * a));
+    rg.addColorStop(1, v1420HexA(m.col, 0));
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(m.x, m.y, 26 * sc * (0.6 + 0.8 * k), 0, TAU); ctx.fill();
+    /* 스파이크 링 8방향 */
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8 * sc;
+    for (let j = 0; j < 8; j++) {
+      const an = j * TAU / 8 + m.seed;
+      const r0 = 6 + 16 * k * sc, r1 = r0 + (10 + 8 * k) * sc;
+      ctx.beginPath(); ctx.moveTo(m.x + Math.cos(an) * r0, m.y + Math.sin(an) * r0); ctx.lineTo(m.x + Math.cos(an) * r1, m.y + Math.sin(an) * r1); ctx.stroke();
+    }
+    /* 충격 링 */
+    ctx.strokeStyle = v1420HexA(m.col, 0.85 * a); ctx.lineWidth = 2.2 * sc;
+    ctx.beginPath(); ctx.arc(m.x, m.y, (8 + 26 * k) * sc, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+}
+function v1442DrawSlashes2(g, t) {
+  for (let i = 0; i < g.slashes.length; i++) {
+    const s = g.slashes[i], k = clamp(s.age / s.dur, 0, 1), a = 1 - k;
+    const rr = s.reach * (0.88 + 0.16 * k);
+    const half = s.half;
+    const lead = s.ang + (k - 0.5) * 0.5 * half;      /* 휘두르는 진행 방향 */
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    /* ① 넓은 발광 초승달 참격 아크 (바깥 호 → 안쪽으로 사그라드는 크레센트) */
+    const inner = rr * (0.52 + 0.30 * k);
+    const grd = ctx.createRadialGradient(s.x, s.y, inner, s.x, s.y, rr);
+    grd.addColorStop(0, v1420HexA(s.col, 0));
+    grd.addColorStop(0.45, v1420HexA(s.col, 0.30 * a));
+    grd.addColorStop(0.85, v1420HexA(s.col, 0.85 * a));
+    grd.addColorStop(1, 'rgba(255,255,255,' + (0.98 * a).toFixed(2) + ')');
+    ctx.fillStyle = grd; ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, rr, s.ang - half, s.ang + half);
+    ctx.arc(s.x, s.y, inner, s.ang + half * 0.86, s.ang - half * 0.86, true);
+    ctx.closePath(); ctx.fill();
+    /* ② 날카로운 바깥 절단선 (화이트 코어 + 컬러 림) */
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.98 * a).toFixed(2) + ')'; ctx.lineWidth = 3.0 - 1.2 * k; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(s.x, s.y, rr, s.ang - half * 0.95, s.ang + half * 0.95); ctx.stroke();
+    ctx.strokeStyle = v1420HexA(s.col2 || s.col, 0.85 * a); ctx.lineWidth = 5.2 - 2.4 * k;
+    ctx.beginPath(); ctx.arc(s.x, s.y, rr - 3.2, s.ang - half * 0.8, s.ang + half * 0.8); ctx.stroke();
+    /* ③ 궤적 리본 (휘두른 궤적을 따라 흐르는 얇은 잔상 3겹) */
+    for (let r = 0; r < 3; r++) {
+      const off = (r - 1) * 0.07 * half;
+      ctx.strokeStyle = v1420HexA(s.col, (0.34 - r * 0.08) * a); ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(s.x, s.y, rr * (0.94 - r * 0.06), s.ang - half + off, s.ang + half + off); ctx.stroke();
+    }
+    /* ④ 칼날 스트리크 (중심에서 호를 가르는 밝은 선) */
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.8 * a).toFixed(2) + ')'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    const bx0 = s.x + Math.cos(lead) * rr * 0.30, by0 = s.y + Math.sin(lead) * rr * 0.30;
+    const bx1 = s.x + Math.cos(lead) * rr * 0.99, by1 = s.y + Math.sin(lead) * rr * 0.99;
+    ctx.beginPath(); ctx.moveTo(bx0, by0); ctx.lineTo(bx1, by1); ctx.stroke();
+    /* ⑤ 호 끝 스파크 */
+    for (let sp = 0; sp < 5; sp++) {
+      const sa = s.ang + (sp / 4 - 0.5) * 1.7 * half;
+      const sd = rr * (0.98 + 0.18 * k * (sp % 2 ? 1 : -1));
+      ctx.fillStyle = sp % 2 ? '#ffffff' : s.col2 || s.col;
+      ctx.globalAlpha = a * 0.9;
+      ctx.beginPath(); ctx.arc(s.x + Math.cos(sa) * sd, s.y + Math.sin(sa) * sd, 1.8 * (1 - k) + 0.5, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+function v1442DrawDashes2(g, A, t) {
+  /* ① 일반 돌진 잔상 (플레이어 p.dash 경로) — 기존 스타일 개선 */
+  if (g.p.dash) {
+    const tr = g.p.dash.trail;
+    for (let i = 0; i < tr.length; i++) {
+      const k = (i + 1) / tr.length;
+      ctx.save(); ctx.globalAlpha = 0.42 * k; ctx.globalCompositeOperation = 'lighter';
+      const rg = ctx.createRadialGradient(tr[i].x, tr[i].y, 1, tr[i].x, tr[i].y, 20 * k + 8);
+      rg.addColorStop(0, 'rgba(240,253,255,0.95)'); rg.addColorStop(0.45, 'rgba(98,233,255,0.55)'); rg.addColorStop(1, 'rgba(98,233,255,0)');
+      ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(tr[i].x, tr[i].y, 20 * k + 8, 0, TAU); ctx.fill(); ctx.restore();
+    }
+  }
+  /* ② AI/구 돌진 잔상 (g.dashes) — 소형 */
+  for (let i = 0; i < g.dashes.length; i++) {
+    const d = g.dashes[i], k = clamp(d.age / d.dur, 0, 1), a = Math.max(0, 1 - k);
+    const dx = Math.cos(d.ang), dy = Math.sin(d.ang);
+    const ex = d.x0 + dx * d.dist, ey = d.y0 + dy * d.dist;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    const lg = ctx.createLinearGradient(d.x0, d.y0, ex, ey);
+    lg.addColorStop(0, v1420HexA(d.col2, 0.06 * a)); lg.addColorStop(0.6, v1420HexA(d.col2, 0.45 * a)); lg.addColorStop(1, v1420HexA(d.col, 0.78 * a));
+    ctx.strokeStyle = lg; ctx.lineWidth = (11 + 9 * (1 - k));
+    ctx.beginPath(); ctx.moveTo(d.x0, d.y0); ctx.lineTo(ex, ey); ctx.stroke();
+    for (let b = 0; b < 3; b++) {
+      const seed = d.seed + b * 37.1, segs = 10;
+      ctx.strokeStyle = b === 0 ? 'rgba(255,255,255,' + (0.96 * a) + ')' : (b === 1 ? 'rgba(255,246,150,' + (0.8 * a) + ')' : 'rgba(120,235,255,' + (0.85 * a) + ')');
+      ctx.lineWidth = b === 0 ? 2.1 : 1.3;
+      ctx.beginPath();
+      for (let s = 0; s <= segs; s++) {
+        const f = s / segs, jit = (s === 0 || s === segs) ? 0 : Math.sin(seed + s * 3.7) * 10 * (b === 0 ? 0.7 : 1.3);
+        const px = d.x0 + dx * d.dist * f - dy * jit, py = d.y0 + dy * d.dist * f + dx * jit;
+        if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.85 * a) + ')';
+    ctx.beginPath(); ctx.arc(ex, ey, 8 + 11 * k, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+  /* ③ 벽력일섬 — 화면을 가르는 거대 일섬 광선 */
+  const US = g.ultSlashes || [];
+  for (let i = 0; i < US.length; i++) {
+    const u = US[i];
+    const k = clamp(u.age / u.dur, 0, 1);
+    const a = (k < 0.12 ? k / 0.12 : Math.max(0, 1 - (k - 0.12) / 0.88));
+    const dx = Math.cos(u.ang), dy = Math.sin(u.ang);
+    /* 아레나 끝까지 뻗는 광선 길이 */
+    let full = u.dist + 30;
+    if (typeof v1436RayDist === 'function') full = Math.min(v1436RayDist(u.x, u.y, u.ang, 900, g.rects, A), u.dist + 150);
+    full = Math.max(full, u.dist);
+    const ex = u.x + dx * full, ey = u.y + dy * full;
+    const w = (u.owner === 'ai' ? 0.8 : 1) * (30 + 22 * (1 - k));
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    /* RGB 색수차 프린지 (시안/마젠타) */
+    for (let c2 = 0; c2 < 2; c2++) {
+      const ox = -dy * (c2 ? -5 : 5), oy = dx * (c2 ? -5 : 5);
+      ctx.strokeStyle = c2 ? 'rgba(255,90,200,' + (0.34 * a) + ')' : 'rgba(90,230,255,' + (0.40 * a) + ')';
+      ctx.lineWidth = w * 0.9;
+      ctx.beginPath(); ctx.moveTo(u.x + ox, u.y + oy); ctx.lineTo(ex + ox, ey + oy); ctx.stroke();
+    }
+    /* 넓은 발광 빔 (그라데이션: 시작→끝으로 갈수록 밝고 넓게) */
+    const lg = ctx.createLinearGradient(u.x, u.y, ex, ey);
+    lg.addColorStop(0, 'rgba(120,235,255,0.10)'); lg.addColorStop(0.4, (u.owner === 'ai' ? 'rgba(255,130,230,' : 'rgba(120,235,255,') + (0.5 * a) + ')'); lg.addColorStop(1, 'rgba(255,255,255,' + (0.95 * a) + ')');
+    ctx.strokeStyle = lg; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(ex, ey); ctx.stroke();
+    /* 화이트 코어 (가늘고 강렬한 일섬선) */
+    const cg = ctx.createLinearGradient(u.x, u.y, ex, ey);
+    cg.addColorStop(0, 'rgba(255,255,255,' + (0.15 * a) + ')'); cg.addColorStop(0.55, 'rgba(255,255,255,' + (0.85 * a) + ')'); cg.addColorStop(1, 'rgba(255,255,255,' + a + ')');
+    ctx.strokeStyle = cg; ctx.lineWidth = Math.max(2.2, w * 0.20);
+    ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(ex, ey); ctx.stroke();
+    /* 지그재그 번개 4가닥 (번개 돌진 궤적) */
+    for (let b = 0; b < 4; b++) {
+      const seed = u.seed + b * 41.3;
+      const segs = 14;
+      ctx.strokeStyle = b === 0 ? 'rgba(255,255,255,' + (0.95 * a) + ')' : (b === 1 ? 'rgba(255,246,150,' + (0.85 * a) + ')' : (b === 2 ? 'rgba(120,235,255,' + (0.9 * a) + ')' : 'rgba(255,90,200,' + (0.55 * a) + ')'));
+      ctx.lineWidth = b === 0 ? 2.4 : 1.4;
+      ctx.beginPath();
+      for (let s = 0; s <= segs; s++) {
+        const f = s / segs;
+        const jit = (s === 0 || s === segs) ? 0 : Math.sin(seed + s * 4.3) * (b === 0 ? 10 : 17);
+        const px = u.x + dx * full * f - dy * jit, py = u.y + dy * full * f + dx * jit;
+        if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    /* 잔상 클론 (경로를 따라 하트 실루엣 3개) */
+    for (let h = 1; h <= 3; h++) {
+      const f = clamp(h * 0.22 + k * 0.25, 0, 1);
+      const hx = u.x + dx * u.dist * f, hy = u.y + dy * u.dist * f;
+      ctx.globalAlpha = 0.4 * a; drawHeart(hx, hy, 1.5, u.owner === 'ai' ? '#ff8ae0' : '#bff6ff');
+    }
+    ctx.globalAlpha = 1;
+    /* 끝점 폭발 섬광 + 수직 베기 크레센트 */
+    const fr = 16 + 26 * k;
+    const fg = ctx.createRadialGradient(ex, ey, 1, ex, ey, fr);
+    fg.addColorStop(0, 'rgba(255,255,255,' + (0.95 * a) + ')'); fg.addColorStop(0.4, (u.owner === 'ai' ? 'rgba(255,130,230,' : 'rgba(120,235,255,') + (0.7 * a) + ')'); fg.addColorStop(1, 'rgba(120,235,255,0)');
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(ex, ey, fr, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.95 * a) + ')'; ctx.lineWidth = 3.2 - 1.4 * k;
+    ctx.beginPath(); ctx.arc(ex, ey, 14 + 30 * k, u.ang - 1.15, u.ang + 1.15); ctx.stroke();
+    /* 경로 스파크 */
+    for (let sp = 0; sp < 10; sp++) {
+      const f = ((sp * 0.093 + 0.05) + k * 0.2) % 1;
+      const side = sp % 2 ? 1 : -1;
+      const off = side * (8 + 20 * k) * ((sp % 3) + 1) * 0.5;
+      ctx.fillStyle = sp % 3 === 0 ? '#ffffff' : (u.owner === 'ai' ? '#ff9ae6' : '#8fe8ff');
+      ctx.globalAlpha = a * 0.85;
+      ctx.beginPath(); ctx.arc(u.x + dx * u.dist * f - dy * off, u.y + dy * u.dist * f + dx * off, 2.0 * (1 - k) + 0.5, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+function v1442DrawMuzzles2(g, t) {
+  for (let i = 0; i < g.muzzles.length; i++) {
+    const m = g.muzzles[i], k = clamp(m.age / m.dur, 0, 1), a = 1 - k;
+    const col = m.col || (m.kind === 'shotgun' ? '#ffd166' : '#9ff0ff');
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(m.x, m.y); ctx.rotate(m.ang);
+    ctx.globalAlpha = a;
+    if (m.kind === 'shotgun') {
+      /* 대형 샷건 머즐 플래시 */
+      const fg = ctx.createRadialGradient(0, 0, 1, 16, 0, 62);
+      fg.addColorStop(0, 'rgba(255,255,255,1)'); fg.addColorStop(0.3, v1420HexA(col, 0.9)); fg.addColorStop(1, v1420HexA(col, 0));
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(52, -34); ctx.lineTo(72, 0); ctx.lineTo(52, 34); ctx.lineTo(0, 12); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(36, -12); ctx.lineTo(48, 0); ctx.lineTo(36, 12); ctx.lineTo(0, 6); ctx.closePath(); ctx.fill();
+      /* 스타 플래시 */
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * a).toFixed(2) + ')'; ctx.lineWidth = 2.0;
+      for (let s = 0; s < 5; s++) { const sa = (s / 5 - 0.5) * 0.9; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(14 + Math.cos(sa) * 54, Math.sin(sa) * 54); ctx.stroke(); }
+    } else {
+      /* 권총 머즐 플래시 — 밝은 별 모양 섬광 + 짧은 불꽃 */
+      const fg = ctx.createRadialGradient(4, 0, 1, 10, 0, 32);
+      fg.addColorStop(0, 'rgba(255,255,255,1)'); fg.addColorStop(0.35, v1420HexA(col, 0.85)); fg.addColorStop(1, v1420HexA(col, 0));
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(30, -11); ctx.lineTo(40, 0); ctx.lineTo(30, 11); ctx.lineTo(0, 7); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.92 * a).toFixed(2) + ')'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(34, 0); ctx.moveTo(18, -12); ctx.lineTo(28, 0); ctx.lineTo(18, 12); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+function v1442DrawPvaiFx(g, A, t) {
+  if (!g.impacts) g.impacts = [];
+  if (!g.cones) g.cones = [];
+  v1442DrawCones(g, t);
+  v1442DrawDashes2(g, A, t);
+  v1442DrawSlashes2(g, t);
+  v1442DrawMuzzles2(g, t);
+  v1442DrawImpacts(g);
+}
+
+/* =====================================================================
+   v14.4.2 — 🎨 페인트 브롤 (paint) 검 장착 전투 개편
+   · 플레이어·AI 가 팀 컬러 페인트 검을 손에 들고 조준/이동 방향으로 회전
+   · 이동 색칠 + 검 휘두르기(공격 드래그 스틱 / Z·Space) → 넓은 부채꼴 페인트 도포 + 상대 타격·넉백
+   · 처치(KO) 대폭발: 상대 자리를 중심으로 넓은 반경이 내 팀 색 페인트로 한 번에 팡! → 1.8초 후 본진 리스폰
+   · 공정 이속 밸런스: 플레이어 이속 상한(156) + AI 와 대등한 속도 비율(138~160)
+   ===================================================================== */
+const V1442_PAINT = {
+  pBase: 152, pCap: 156, boostMul: 1.12,
+  aiBase: 138, aiStep: 3.2, aiCap: 160,
+  sword: { cd: 0.50, reach: 90, half: 0.95, kb: 250, swingDur: 0.26 },
+  aiSword: { cd: 0.95, reach: 84, half: 0.9, kb: 230 },
+  respawn: 1.8, koRadTiles: 5.4,
+  atkR: 42
+};
+function v1442PaintCtrl() {
+  const bx = 8, by = 722, bw = W - 16, bh = 110;
+  return { bx: bx, by: by, bw: bw, bh: bh, atkC: { cx: bx + bw - 54, cy: by + 56, r: V1442_PAINT.atkR }, ultC: null };
+}
+function v1442PaintEnsure(g) {
+  if (!g) return;
+  if (g._v1442) return;
+  g._v1442 = true;
+  g.slashes = []; g.aim = null; g.pmove = null;
+  g.p.aimAng = -Math.PI / 4; g.ai.aimAng = Math.PI / 4;
+  g.p.respawnT = 0; g.ai.respawnT = 0; g.p.kos = 0; g.ai.kos = 0; g.p.koDeaths = 0; g.ai.koDeaths = 0;
+  g.p.swapT = 0; g.ai.swapT = 0;
+  g.koFx = [];
+}
+function v1442PaintAngDiff(a, b) { let d = a - b; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; }
+function v1442PaintAlive(s) { return s && s.hp > 0 && !(s.respawnT > 0); }
+
+/* 이동 — 플레이어(키보드 + 드래그 스틱) · 이속 상한 제한 */
+function v1442PaintPlayerMove(g, A, dt) {
+  const p = g.p; if (!v1442PaintAlive(p)) return;
+  let mx = 0, my = 0, mag = 0;
+  if (IN.keys['ArrowLeft'] || IN.keys['KeyA']) mx -= 1;
+  if (IN.keys['ArrowRight'] || IN.keys['KeyD']) mx += 1;
+  if (IN.keys['ArrowUp'] || IN.keys['KeyW']) my -= 1;
+  if (IN.keys['ArrowDown'] || IN.keys['KeyS']) my += 1;
+  if (mx || my) { const m = Math.hypot(mx, my); mx /= m; my /= m; mag = 1; }
+  else if (g.pmove) {
+    const dx = g.pmove.x - g.pmove.sx, dy = g.pmove.y - g.pmove.sy, d = Math.hypot(dx, dy);
+    if (d > 7) { mx = dx / d; my = dy / d; mag = Math.min(1, d / 40); }
+  }
+  if (mag > 0.01) {
+    const sp = Math.min(V1442_PAINT.pCap, V1442_PAINT.pBase) * (p.boostT > 0 ? V1442_PAINT.boostMul : 1);
+    p.x += mx * sp * dt * mag; p.y += my * sp * dt * mag;
+    p.aimAng = Math.atan2(my, mx);
+    p._moving = true;
+  } else p._moving = false;
+  p.x = clamp(p.x, A.ax + 12, A.ar - 12); p.y = clamp(p.y, A.ay + 12, A.ab - 12);
+}
+
+/* AI 이동 — 플레이어와 대등한 속도 비율 (138 + 티어×3.2 ≤ 160) */
+function v1442PaintAiMove(g, A, tier, dt) {
+  const ai = g.ai, p = g.p; if (!v1442PaintAlive(ai)) return;
+  ai.aiT = (ai.aiT || 0) - dt;
+  const sp = Math.min(V1442_PAINT.aiCap, V1442_PAINT.aiBase + tier * V1442_PAINT.aiStep) * (ai.boostT > 0 ? V1442_PAINT.boostMul : 1);
+  let tgt = null, bestD = 1e9;
+  for (let i = 0; i < g.items.length; i++) {
+    const d = Math.hypot(g.items[i].x - ai.x, g.items[i].y - ai.y);
+    if (d < bestD) { bestD = d; tgt = g.items[i]; }
+  }
+  if (tgt && ai.aiT <= 0.45) { ai.tx = tgt.x; ai.ty = tgt.y; }
+  else if (ai.aiT <= 0 || ai.tx == null || Math.hypot(ai.tx - ai.x, ai.ty - ai.y) < 16) {
+    ai.aiT = rnd(1.0, 1.9);
+    if (Math.random() < 0.45 && v1442PaintAlive(p)) { ai.tx = clamp(p.x + rnd(-64, 64), A.ax + 20, A.ar - 20); ai.ty = clamp(p.y + rnd(-64, 64), A.ay + 20, A.ab - 20); }
+    else { ai.tx = rnd(A.ax + 22, A.ar - 22); ai.ty = rnd(A.ay + 22, A.ab - 22); }
+  }
+  const px0 = ai.x, py0 = ai.y;
+  v1420MoveToward(ai, ai.tx, ai.ty, sp, dt, A, 14);
+  if (Math.hypot(ai.x - px0, ai.y - py0) > 2) ai.aimAng = Math.atan2(ai.y - py0, ai.x - px0);
+  /* 플레이어가 사거리 안이면 검을 바라본다 */
+  if (v1442PaintAlive(p)) {
+    const d = Math.hypot(p.x - ai.x, p.y - ai.y);
+    if (d < 120) ai.aimAng = Math.atan2(p.y - ai.y, p.x - ai.x);
+  }
+}
+
+/* 페인트 검 휘두르기 — 넓은 부채꼴 도포 + 상대 타격/넉백 + KO 대폭발 */
+function v1442PaintSwing(g, A, who, ang) {
+  const S = V1442_PAINT, isP = who === 'p';
+  const me = isP ? g.p : g.ai, opp = isP ? g.ai : g.p;
+  const cfg = isP ? S.sword : S.aiSword;
+  if (!v1442PaintAlive(me)) return false;
+  if ((me.slashCd || 0) > 0) return false;
+  if (ang == null || !isFinite(ang)) ang = me.aimAng || 0;
+  me.slashCd = cfg.cd; me.aimAng = ang; me.swingT = S.sword.swingDur;
+  const owner = isP ? 1 : 2;
+  const col = isP ? '#4fd8ff' : '#ff5ad8';
+  g.slashes.push({ x: me.x, y: me.y, ang: ang, half: cfg.half, reach: cfg.reach, owner: owner, col: col, age: 0, dur: S.sword.swingDur });
+  /* 부채꼴 페인트 도포 (안쪽→바깥쪽 4겹 원형 스탬프) */
+  const rings = [0.32, 0.58, 0.82, 1.0];
+  for (let r = 0; r < rings.length; r++) {
+    const rad = cfg.reach * rings[r];
+    const n = Math.max(3, Math.ceil(cfg.half * 2 * rad / (g.cw * 0.7)));
+    for (let i = 0; i <= n; i++) {
+      const a = ang - cfg.half * 0.94 + (i / Math.max(1, n)) * cfg.half * 1.88;
+      v1422PaintStamp(g, me.x + Math.cos(a) * rad, me.y + Math.sin(a) * rad, g.cw * 0.72, owner);
+    }
+  }
+  v1400Sfx('slash');
+  /* 상대 타격 판정 */
+  if (v1442PaintAlive(opp)) {
+    const dx = opp.x - me.x, dy = opp.y - me.y, d = Math.hypot(dx, dy) || 1;
+    const tol = Math.atan2(14, Math.max(1, d));
+    if (d <= cfg.reach + 12 && Math.abs(v1442PaintAngDiff(Math.atan2(dy, dx), ang)) <= cfg.half + tol) {
+      if (isP || opp.inv <= 0) v1442PaintHurt(g, A, isP ? 'ai' : 'p', ang, cfg.kb, owner);
+    }
+  }
+  v1422PaintRecount(g);
+  return true;
+}
+function v1442PaintHurt(g, A, victim, ang, kb, ownerWho) {
+  const s = victim === 'p' ? g.p : g.ai;
+  if (!v1442PaintAlive(s)) return;
+  s.hp = Math.max(0, s.hp - 1); s.inv = 0.55; s.hitFlash = 0.3;
+  s.kx += Math.cos(ang) * kb; s.ky += Math.sin(ang) * kb;
+  const col = ownerWho === 1 ? '#4fd8ff' : '#ff5ad8';
+  for (let i = 0; i < 10; i++) {
+    if (g.parts.length > 140) g.parts.shift();
+    const a = Math.random() * TAU, sp = 80 + Math.random() * 170;
+    g.parts.push({ x: s.x, y: s.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life: 0.3 + Math.random() * 0.3, col: i % 2 ? '#ffffff' : col, r: 1.8 + Math.random() * 2.2 });
+  }
+  v1420Fx('-1 ❤', s.x, s.y - 24, col, false);
+  v1400Sfx('heart_hit');
+  if (s.hp <= 0) v1442PaintKO(g, A, victim, ownerWho);
+}
+/* 처치(KO) 대폭발 — 상대 자리 중심 넓은 반경이 내 팀 색 페인트로 한 번에 팡! */
+function v1442PaintKO(g, A, victim, ownerWho) {
+  const s = victim === 'p' ? g.p : g.ai;
+  const col = ownerWho === 1 ? '#4fd8ff' : '#ff5ad8';
+  const koR = g.cw * V1442_PAINT.koRadTiles;
+  v1422PaintStamp(g, s.x, s.y, koR, ownerWho);
+  g.splashes.push({ x: s.x, y: s.y, r: koR, owner: ownerWho, age: 0, dur: 0.85, ko: true });
+  g.koFx.push({ x: s.x, y: s.y, owner: ownerWho, age: 0, dur: 0.85 });
+  if (g.koFx.length > 5) g.koFx.shift();
+  for (let i = 0; i < 34; i++) {
+    if (g.parts.length > 150) g.parts.shift();
+    const a = Math.random() * TAU, sp = 140 + Math.random() * 320;
+    g.parts.push({ x: s.x, y: s.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life: 0.4 + Math.random() * 0.45, col: i % 3 === 0 ? '#ffffff' : col, r: 2.2 + Math.random() * 3.2 });
+  }
+  v1420Fx('K.O. 대폭발!', s.x, s.y - 34, col, true);
+  v1400Sfx('explode');
+  if (typeof G !== 'undefined') G.shake = Math.max(G.shake || 0, 3.2);
+  s.respawnT = V1442_PAINT.respawn;
+  if (victim === 'p') g.p.koDeaths = (g.p.koDeaths || 0) + 1; else g.ai.koDeaths = (g.ai.koDeaths || 0) + 1;
+  if (ownerWho === 1) g.p.kos = (g.p.kos || 0) + 1; else g.ai.kos = (g.ai.kos || 0) + 1;
+  v1422PaintRecount(g);
+}
+function v1442PaintRespawn(g, A, who) {
+  const isP = who === 'p';
+  const s = isP ? g.p : g.ai;
+  const owner = isP ? 1 : 2;
+  s.x = isP ? A.ax + g.cw * 2.5 : A.ar - g.cw * 2.5;
+  s.y = isP ? A.ab - g.ch * 2.5 : A.ay + g.ch * 2.5;
+  s.hp = s.maxhp; s.inv = 1.2; s.kx = 0; s.ky = 0; s.hitFlash = 0; s.respawnT = 0;
+  s.boostT = 0; s.slashCd = 0;
+  s.aimAng = isP ? -Math.PI / 4 : Math.PI / 4;
+  v1422PaintStamp(g, s.x, s.y, g.cw * 1.4, owner);
+  v1420Fx(isP ? 'RESPAWN!' : 'AI RESPAWN!', s.x, s.y - 26, isP ? '#4fd8ff' : '#ff5ad8', true);
+  v1400Sfx('select');
+  v1422PaintRecount(g);
+}
+
+/* ---------------------------------------------------------------- 업데이트 (v1422PaintUpdate 대체) */
+function v1442PaintUpdate(dt) {
+  const g = V1420.g, A = v1420Arena(), rv = V1420.rival, tier = rv ? rv.tier : 0;
+  if (!g) return;
+  v1442PaintEnsure(g);
+  g.t += dt; v1420StepFx(g, dt);
+  if (g.endT >= 0) { g.endT -= dt; if (g.endT <= 0) v1422PaintFinish(); return; }
+  const p = g.p, ai = g.ai;
+  if (p.boostT > 0) p.boostT -= dt;
+  if (ai.boostT > 0) ai.boostT -= dt;
+  if (p.inv > 0) p.inv -= dt;
+  if (ai.inv > 0) ai.inv -= dt;
+  if (p.hitFlash > 0) p.hitFlash -= dt;
+  if (ai.hitFlash > 0) ai.hitFlash -= dt;
+  if (p.slashCd > 0) p.slashCd -= dt;
+  if (ai.slashCd > 0) ai.slashCd -= dt;
+  if (p.swingT > 0) p.swingT -= dt;
+  if (ai.swingT > 0) ai.swingT -= dt;
+  /* 리스폰 카운트다운 (1.8초) */
+  if (p.respawnT > 0) { p.respawnT -= dt; if (p.respawnT <= 0) v1442PaintRespawn(g, A, 'p'); }
+  if (ai.respawnT > 0) { ai.respawnT -= dt; if (ai.respawnT <= 0) v1442PaintRespawn(g, A, 'ai'); }
+  v1442PaintPlayerMove(g, A, dt);
+  v1442PaintAiMove(g, A, tier, dt);
+  /* 감쇠 넉백 이동 (매 프레임 소량 · 텔레포트 금지) */
+  for (let w = 0; w < 2; w++) {
+    const s = w === 0 ? p : ai;
+    if (!v1442PaintAlive(s)) { s.kx = 0; s.ky = 0; continue; }
+    if (Math.abs(s.kx) > 0.5 || Math.abs(s.ky) > 0.5) {
+      s.x = clamp(s.x + s.kx * dt, A.ax + 12, A.ar - 12);
+      s.y = clamp(s.y + s.ky * dt, A.ay + 12, A.ab - 12);
+      s.kx *= Math.pow(0.02, dt); s.ky *= Math.pow(0.02, dt);
+    } else { s.kx = 0; s.ky = 0; }
+  }
+  /* 이동하며 지나간 자리 + 반경 주변 타일 칠하기 */
+  if (v1442PaintAlive(p)) v1422PaintStamp(g, p.x, p.y, g.cw * 1.25, 1);
+  if (v1442PaintAlive(ai)) v1422PaintStamp(g, ai.x, ai.y, g.cw * 1.25, 2);
+  /* AI 페인트 검 휘두르기 — 사거리 안 + 쿨다운 */
+  if (v1442PaintAlive(ai) && v1442PaintAlive(p) && ai.slashCd <= 0) {
+    const dx = p.x - ai.x, dy = p.y - ai.y, d = Math.hypot(dx, dy);
+    if (d <= V1442_PAINT.aiSword.reach + 4) v1442PaintSwing(g, A, 'ai', Math.atan2(dy, dx));
+  }
+  /* 페인트 폭탄/롤러 스폰 */
+  g.nextItemT -= dt;
+  if (g.nextItemT <= 0 && g.items.length < 3) { g.nextItemT = rnd(3.4, 4.8); v1422PaintSpawnItem(g, A); }
+  for (let i = g.items.length - 1; i >= 0; i--) {
+    const it = g.items[i]; it.age += dt; it.rot += dt * 1.4;
+    if (it.age >= it.life) { g.splashes.push({ x: it.x, y: it.y, r: g.cw * 1.2, owner: 0, age: 0, dur: 0.35 }); g.items.splice(i, 1); continue; }
+    if (v1442PaintAlive(p) && Math.hypot(p.x - it.x, p.y - it.y) <= 20) { v1422PaintPickup(g, A, i, 'p'); continue; }
+    if (v1442PaintAlive(ai) && Math.hypot(ai.x - it.x, ai.y - it.y) <= 20) { v1422PaintPickup(g, A, i, 'ai'); continue; }
+  }
+  for (let i = g.slashes.length - 1; i >= 0; i--) { const s = g.slashes[i]; s.age += dt; if (s.age >= s.dur) g.slashes.splice(i, 1); }
+  for (let i = g.koFx.length - 1; i >= 0; i--) { const k = g.koFx[i]; k.age += dt; if (k.age >= k.dur) g.koFx.splice(i, 1); }
+  for (let i = g.splashes.length - 1; i >= 0; i--) { const s = g.splashes[i]; s.age += dt; if (s.age >= s.dur) g.splashes.splice(i, 1); }
+  v1422PaintRecount(g);
+  p.score = g.pPct; ai.score = g.aPct;
+  if (g.t >= g.dur && g.endT < 0) { g.endT = 0.35; v1420Fx('TIME!', A.cx, A.cy - 40, '#ffe27a', true); }
+}
+
+/* ---------------------------------------------------------------- 입력 (페인트 전용) */
+function v1442PaintPointerDown(p, e) {
+  if (V1420.mode !== 'paint' || V1420.phase !== 'play' || !V1420.g) return false;
+  const g = V1420.g; v1442PaintEnsure(g);
+  const c = v1442PaintCtrl();
+  if (Math.hypot(p.x - c.atkC.cx, p.y - c.atkC.cy) <= c.atkC.r + 10) {
+    g.aim = { id: e.pointerId, ox: c.atkC.cx, oy: c.atkC.cy, x: p.x, y: p.y, ang: g.p.aimAng, mag: 0 };
+    return true;
+  }
+  if (g.pmove && g.pmove.id !== e.pointerId) return true;
+  g.pmove = { id: e.pointerId, sx: p.x, sy: p.y, x: p.x, y: p.y };
+  return true;
+}
+function v1442PaintPointerMove(e, p) {
+  const g = V1420.g; if (!g) return;
+  if (g.pmove && g.pmove.id === e.pointerId) { g.pmove.x = p.x; g.pmove.y = p.y; return; }
+  if (g.aim && g.aim.id === e.pointerId) {
+    const a = g.aim; a.x = p.x; a.y = p.y;
+    const dx = p.x - a.ox, dy = p.y - a.oy; a.mag = Math.hypot(dx, dy);
+    if (a.mag > 5) { a.ang = Math.atan2(dy, dx); if (g.p) g.p.aimAng = a.ang; }
+  }
+}
+function v1442PaintPointerUp(e, p) {
+  const g = V1420.g; if (!g) return;
+  if (g.pmove && g.pmove.id === e.pointerId) { g.pmove = null; return; }
+  if (g.aim && g.aim.id === e.pointerId) {
+    const a = g.aim;
+    if (p) { a.x = p.x; a.y = p.y; const dx = p.x - a.ox, dy = p.y - a.oy; a.mag = Math.hypot(dx, dy); if (a.mag > 5) a.ang = Math.atan2(dy, dx); }
+    g.aim = null;
+    const ang = (a.mag >= 14) ? a.ang : (g.p ? g.p.aimAng : 0);
+    v1442PaintSwing(g, v1420Arena(), 'p', ang);
+  }
+}
+function v1442PaintKeyDown(c, e) {
+  if (V1420.mode !== 'paint' || V1420.phase !== 'play' || !V1420.g) return false;
+  if (c === 'KeyZ' || c === 'Space' || c === 'Enter' || c === 'KeyJ') {
+    if (e && e.preventDefault) e.preventDefault();
+    const g = V1420.g;
+    /* 가장 가까운 상대(또는 아이템) 방향으로 휘두르기, 없으면 바라보는 방향 */
+    let ang = g.p.aimAng || 0;
+    if (v1442PaintAlive(g.ai)) ang = Math.atan2(g.ai.y - g.p.y, g.ai.x - g.p.x);
+    v1442PaintSwing(g, v1420Arena(), 'p', ang);
+    return true;
+  }
+  return false;
+}
+
+/* ---------------------------------------------------------------- 페인트 검·궤적·KO 연출 드로잉 */
+function v1442PaintDrawWeapon(g, who, t) {
+  const isP = who === 'p';
+  const s = isP ? g.p : g.ai;
+  const col = isP ? '#4fd8ff' : '#ff5ad8';
+  if (!v1442PaintAlive(s)) return;
+  const ang = s.aimAng || 0;
+  const sw = s.swingT > 0 ? clamp(s.swingT / V1442_PAINT.sword.swingDur, 0, 1) : 0;
+  const hx = s.x + Math.cos(ang) * 7, hy = s.y + Math.sin(ang) * 7;
+  ctx.save();
+  ctx.translate(hx, hy); ctx.rotate(ang);
+  /* 페인트 검 오라 */
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const gg = ctx.createLinearGradient(4, 0, 50, 0);
+  gg.addColorStop(0, v1420HexA(col, 0)); gg.addColorStop(0.5, v1420HexA(col, 0.36 + 0.25 * sw)); gg.addColorStop(1, v1420HexA(col, 0));
+  ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(4, -10); ctx.lineTo(52, 0); ctx.lineTo(4, 10); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  /* 그립 */
+  roundRect(1, -2.6, 10, 5.2, 2.2); ctx.fillStyle = '#121a2c'; ctx.fill();
+  ctx.fillStyle = col; ctx.fillRect(3, 1.8, 8, 1.0);
+  /* 가드 */
+  roundRect(10, -8.5, 4.2, 17, 1.8); ctx.fillStyle = '#e8f4ff'; ctx.fill();
+  ctx.strokeStyle = v1420HexA(col, 0.9); ctx.lineWidth = 1.0; ctx.stroke();
+  /* 페인트 블레이드 — 팀 컬러로 물든 발광 검신 */
+  const bg = ctx.createLinearGradient(14, -5.6, 14, 5.6);
+  bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.35, '#e6fbff'); bg.addColorStop(0.62, v1420HexA(col, 0.95)); bg.addColorStop(1, v1420HexA(col, 0.72));
+  ctx.beginPath(); ctx.moveTo(14, -5.6); ctx.lineTo(38, -4.8); ctx.lineTo(50, 0); ctx.lineTo(38, 4.8); ctx.lineTo(14, 5.6); ctx.closePath();
+  ctx.fillStyle = bg; ctx.fill();
+  ctx.strokeStyle = 'rgba(8,20,40,0.85)'; ctx.lineWidth = 1.0; ctx.lineJoin = 'miter'; ctx.stroke();
+  /* 빛나는 엣지 */
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(16, -4.0); ctx.lineTo(38, -3.5); ctx.lineTo(49.5, 0); ctx.stroke();
+  ctx.strokeStyle = col; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(16, 4.4); ctx.lineTo(38, 3.7); ctx.lineTo(48, 0.6); ctx.stroke();
+  ctx.restore();
+  /* 휘두르는 동안 칼끝 잔상 */
+  if (sw > 0) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = sw * 0.8;
+    ctx.fillStyle = col;
+    for (let i = 1; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(30 - i * 3, 0); ctx.lineTo(50 - i * 4, -3.2 - i * 1.2); ctx.lineTo(50 - i * 4, 3.2 + i * 1.2); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function v1442PaintDrawFx(g, A, t) {
+  /* ① 검 휘두르기 궤적 (넓은 부채꼴 참격 아크 + 팀 컬러 페인트 스플래시) */
+  for (let i = 0; i < g.slashes.length; i++) {
+    const s = g.slashes[i], k = clamp(s.age / s.dur, 0, 1), a = 1 - k;
+    const rr = s.reach * (0.82 + 0.2 * k);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const grd = ctx.createRadialGradient(s.x, s.y, rr * 0.35, s.x, s.y, rr);
+    grd.addColorStop(0, v1420HexA(s.col, 0)); grd.addColorStop(0.6, v1420HexA(s.col, 0.34 * a)); grd.addColorStop(1, 'rgba(255,255,255,' + (0.95 * a).toFixed(2) + ')');
+    ctx.fillStyle = grd;
+    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.arc(s.x, s.y, rr, s.ang - s.half, s.ang + s.half); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.95 * a).toFixed(2) + ')'; ctx.lineWidth = 3.0 - 1.2 * k; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(s.x, s.y, rr, s.ang - s.half * 0.95, s.ang + s.half * 0.95); ctx.stroke();
+    ctx.strokeStyle = v1420HexA(s.col, 0.85 * a); ctx.lineWidth = 5.0 - 2.2 * k;
+    ctx.beginPath(); ctx.arc(s.x, s.y, rr - 3, s.ang - s.half * 0.8, s.ang + s.half * 0.8); ctx.stroke();
+    ctx.restore();
+  }
+  /* ② KO 대폭발 링 (3겹 충격파 + 팀 컬러 섬광) */
+  for (let i = 0; i < g.koFx.length; i++) {
+    const e = g.koFx[i], k = clamp(e.age / e.dur, 0, 1), a = 1 - k;
+    const col = e.owner === 1 ? '#4fd8ff' : '#ff5ad8';
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const rg = ctx.createRadialGradient(e.x, e.y, 4, e.x, e.y, g.cw * V1442_PAINT.koRadTiles * (0.5 + 0.5 * k));
+    rg.addColorStop(0, 'rgba(255,255,255,' + (0.75 * a).toFixed(2) + ')'); rg.addColorStop(0.45, v1420HexA(col, 0.42 * a)); rg.addColorStop(1, v1420HexA(col, 0));
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(e.x, e.y, g.cw * V1442_PAINT.koRadTiles * (0.5 + 0.5 * k), 0, TAU); ctx.fill();
+    for (let w = 0; w < 3; w++) {
+      const q = clamp(k * 1.2 - w * 0.16, 0, 1); if (q <= 0 || q >= 1) continue;
+      ctx.strokeStyle = w === 0 ? 'rgba(255,255,255,' + (0.95 * (1 - q)).toFixed(2) + ')' : v1420HexA(col, 0.85 * (1 - q)); ctx.lineWidth = (5.0 - w * 1.2) * (1 - q * 0.5);
+      ctx.beginPath(); ctx.arc(e.x, e.y, g.cw * V1442_PAINT.koRadTiles * q, 0, TAU); ctx.stroke();
+    }
+    ctx.restore();
+    txt('K.O.', e.x, e.y - 26 - 14 * k, 14 + 4 * (1 - k), 'rgba(255,255,255,' + a.toFixed(2) + ')', { align: 'center', kfont: false, df: true });
+  }
+  /* ③ 무기 (살아 있을 때) */
+  v1442PaintDrawWeapon(g, 'ai', t);
+  v1442PaintDrawWeapon(g, 'p', t);
+  /* ④ 조준 드래그 표시 */
+  if (g.aim) {
+    const a = g.aim, ok = a.mag >= 14;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ok ? 0.95 : 0.45;
+    ctx.strokeStyle = '#9ff2ff'; ctx.lineWidth = 1.8; ctx.setLineDash([6, 4]);
+    const px = g.p.x, py = g.p.y;
+    const d = Math.min(a.mag, 160);
+    ctx.beginPath(); ctx.moveTo(px + Math.cos(a.ang) * 14, py + Math.sin(a.ang) * 14); ctx.lineTo(px + Math.cos(a.ang) * (V1442_PAINT.sword.reach + d * 0.2), py + Math.sin(a.ang) * (V1442_PAINT.sword.reach + d * 0.2)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(160,240,255,0.14)';
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.arc(px, py, V1442_PAINT.sword.reach, a.ang - V1442_PAINT.sword.half, a.ang + V1442_PAINT.sword.half); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(190,246,255,0.85)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(px, py, V1442_PAINT.sword.reach, a.ang - V1442_PAINT.sword.half, a.ang + V1442_PAINT.sword.half); ctx.stroke();
+    ctx.restore();
+  }
+  /* ⑤ 리스폰 카운트다운 */
+  for (let w = 0; w < 2; w++) {
+    const s = w === 0 ? g.p : g.ai;
+    if (s.respawnT > 0) txt((w === 0 ? '나 ' : 'AI ') + '리스폰 ' + s.respawnT.toFixed(1) + 's', s.x, s.y - 8, 8.2, w === 0 ? '#8fe8ff' : '#ff9ae6', { align: 'center', kfont: true, df: true });
+  }
+}
+
+/* ---------------------------------------------------------------- 드로잉 (v1422PaintDraw 대체) */
+function v1442PaintDraw() {
+  const g = V1420.g, A = v1420Arena(), rv = V1420.rival, t = G.t || 0;
+  v1442PaintEnsure(g);
+  const remain = Math.max(0, g.dur - g.t);
+  v1420DrawHud({
+    title: '페인트 브롤', accent: '#4fd8ff', timerText: v1420FmtClock(remain),
+    pScore: g.pPct, aScore: g.aPct, scoreUnit: '%',
+    pHp: g.p.hp, pHpMax: 3, aHp: g.ai.hp, aHpMax: 3, hpType: 'hearts',
+    aName: rv.name, aCol: rv.col, aTier: rv.tier,
+    status: '이동하며 칠하기 + 검 휘두르기(우하단 드래그)로 넓게 도포 · 상대 KO 시 대폭발! · 25초 점유율 승부'
+  });
+  /* 상단 HUD 실시간 점유율 게이지 바 (나 XX% vs AI XX%) */
+  ctx.fillStyle = '#05070f'; ctx.fillRect(0, 86, W, 22);
+  txt('나 ' + g.pPct + '%', 12, 91, 9.2, '#7fe6ff', { kfont: true, df: true });
+  txt('AI ' + g.aPct + '%', W - 12, 91, 9.2, '#ff8ae6', { align: 'right', kfont: true, df: true });
+  const gbX = 92, gbW = W - 184, gbY = 95, gbH = 9;
+  roundRect(gbX, gbY, gbW, gbH, 4.5); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
+  const pW = gbW * clamp(g.pPct / 100, 0, 1), aW = gbW * clamp(g.aPct / 100, 0, 1);
+  if (pW > 1.5) { roundRect(gbX, gbY, pW, gbH, 4.5); ctx.fillStyle = '#45c8ff'; ctx.fill(); }
+  if (aW > 1.5) { roundRect(gbX + gbW - aW, gbY, aW, gbH, 4.5); ctx.fillStyle = '#ff5ad8'; ctx.fill(); }
+  roundRect(gbX, gbY, gbW, gbH, 4.5); ctx.strokeStyle = 'rgba(180,235,255,0.5)'; ctx.lineWidth = 1.0; ctx.stroke();
+
+  v1420ArenaBg(A, '#4fd8ff', 'dark');
+  ctx.save();
+  roundRect(A.ax, A.ay, A.aw, A.ah, 12); ctx.clip();
+  /* 칠해진 타일 */
+  for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
+    const k = r * g.cols + c, own = g.grid[k];
+    const x = A.ax + c * g.cw, y = A.ay + r * g.ch;
+    if (own === 1) { ctx.fillStyle = ((r + c) & 1) ? 'rgba(70,190,255,0.44)' : 'rgba(70,190,255,0.34)'; ctx.fillRect(x + 0.6, y + 0.6, g.cw - 1.2, g.ch - 1.2); }
+    else if (own === 2) { ctx.fillStyle = ((r + c) & 1) ? 'rgba(255,88,216,0.44)' : 'rgba(255,88,216,0.34)'; ctx.fillRect(x + 0.6, y + 0.6, g.cw - 1.2, g.ch - 1.2); }
+    else { ctx.fillStyle = ((r + c) & 1) ? 'rgba(255,255,255,0.022)' : 'rgba(255,255,255,0.008)'; ctx.fillRect(x + 0.6, y + 0.6, g.cw - 1.2, g.ch - 1.2); }
+  }
+  /* 격자선 */
+  ctx.strokeStyle = 'rgba(160,230,255,0.10)'; ctx.lineWidth = 0.8;
+  for (let c = 1; c < g.cols; c++) { const x = A.ax + c * g.cw; ctx.beginPath(); ctx.moveTo(x, A.ay); ctx.lineTo(x, A.ab); ctx.stroke(); }
+  for (let r = 1; r < g.rows; r++) { const y = A.ay + r * g.ch; ctx.beginPath(); ctx.moveTo(A.ax, y); ctx.lineTo(A.ar, y); ctx.stroke(); }
+  /* 스플래시 이펙트 */
+  for (let i = 0; i < g.splashes.length; i++) {
+    const s = g.splashes[i], k = clamp(s.age / s.dur, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = (1 - k) * 0.85;
+    const col = s.owner === 1 ? '#6fe2ff' : (s.owner === 2 ? '#ff7ae0' : '#ffffff');
+    ctx.strokeStyle = col; ctx.lineWidth = (s.ko ? 5.2 : 3.2) - 1.6 * k;
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r * (s.ko ? (0.35 + 0.65 * k) : (0.55 + 0.5 * k)), 0, TAU); ctx.stroke();
+    ctx.fillStyle = v1420HexA(col, (s.ko ? 0.30 : 0.22) * (1 - k)); ctx.beginPath(); ctx.arc(s.x, s.y, s.r * (s.ko ? (0.35 + 0.65 * k) : (0.55 + 0.5 * k)), 0, TAU); ctx.fill();
+    const nJ = s.ko ? 16 : 8;
+    for (let j = 0; j < nJ; j++) {
+      const a = j * TAU / nJ + 0.4, rr = s.r * (0.75 + 0.35 * k);
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(s.x + Math.cos(a) * rr, s.y + Math.sin(a) * rr, (s.ko ? 4.4 : 3.2) * (1 - k) + 0.6, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+  /* 페인트 폭탄 / 롤러 아이템 */
+  for (let i = 0; i < g.items.length; i++) {
+    const it = g.items[i], pul = 0.5 + 0.5 * Math.sin(t * 7 + it.id);
+    const left = clamp(1 - it.age / it.life, 0, 1);
+    ctx.save();
+    ctx.translate(it.x, it.y);
+    ctx.globalAlpha = 0.30 + 0.35 * pul;
+    ctx.fillStyle = it.kind === 'bomb' ? '#ffd24c' : '#9dff5a';
+    ctx.beginPath(); ctx.arc(0, 0, 19 + 3 * pul, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 1;
+    if (it.kind === 'roller') ctx.rotate(it.rot);
+    if (it.kind === 'bomb') {
+      const bg = ctx.createRadialGradient(-4, -5, 2, 0, 0, 13);
+      bg.addColorStop(0, '#fff6c8'); bg.addColorStop(0.5, '#ff8a3c'); bg.addColorStop(1, '#c62a6a');
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(0, 0, 12.5, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#fff3c4'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, 0, 12.5, 0, TAU); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-4, -4.5, 3.2, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#ffe58a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(5, -18); ctx.stroke();
+      ctx.fillStyle = '#ff6b7a'; ctx.beginPath(); ctx.arc(6, -18.5, 2.6, 0, TAU); ctx.fill();
+    } else {
+      roundRect(-11, -5, 22, 10, 4); ctx.fillStyle = '#b8ff7a'; ctx.fill();
+      ctx.strokeStyle = '#f4ffe8'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-11, -5, 4, 10); ctx.fillRect(7, -5, 4, 10);
+    }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(it.x, it.y, 20, -Math.PI / 2, -Math.PI / 2 + TAU * left); ctx.stroke();
+  }
+  /* 영혼 + 부스트 표시 */
+  if (v1442PaintAlive(g.ai)) {
+    v1420DrawSoul(g.ai.x, g.ai.y, rv.col, { trail: g.ai.trail, blink: false, hitFlash: g.ai.hitFlash });
+    v1420DrawRivalTag(g.ai.x, g.ai.y, rv.name, rv.col, rv.tier);
+  }
+  if (v1442PaintAlive(g.p)) {
+    v1420DrawSoul(g.p.x, g.p.y, '#4fd8ff', { trail: g.p.trail, blink: false, hitFlash: g.p.hitFlash });
+    if (g.p.boostT > 0) txt('BOOST!', g.p.x, g.p.y - 22, 7.4, '#ffe58a', { align: 'center', kfont: false, df: true });
+  }
+  /* v14.4.2 — 검·참격 궤적·KO 대폭발 링·조준 표시 */
+  v1442PaintDrawFx(g, A, t);
+  v1420DrawFx(g);
+  ctx.restore();
+  v1420ArenaBorder(A, '#4fd8ff');
+  /* 하단 패드 (공격 드래그 스틱 포함) */
+  v1420DrawPad(['왼쪽 아무 곳이나 드래그 = 이동 · 지나간 자리를 내 색으로 칠한다!', '우하단 ⚔ 드래그 = 페인트 검 휘두르기 (부채꼴 도포 + 타격) · KO 시 대폭발!'], { textW: 214, fs: 7.4 });
+  v1442PaintDrawControls(g, A, t);
+}
+function v1442PaintDrawControls(g, A, t) {
+  const c = v1442PaintCtrl(), ac = c.atkC, p = g.p;
+  const pul = 0.5 + 0.5 * Math.sin(t * 5.2);
+  ctx.save();
+  ctx.beginPath(); ctx.arc(ac.cx, ac.cy, ac.r, 0, TAU);
+  const ag = ctx.createRadialGradient(ac.cx, ac.cy - 12, 4, ac.cx, ac.cy, ac.r);
+  ag.addColorStop(0, 'rgba(60,150,190,0.95)'); ag.addColorStop(1, 'rgba(12,40,60,0.96)');
+  ctx.fillStyle = ag; ctx.fill();
+  ctx.strokeStyle = 'rgba(159,242,255,' + (0.6 + 0.3 * pul).toFixed(2) + ')'; ctx.lineWidth = 1.8; ctx.stroke();
+  if (g.aim) {
+    const dx = g.aim.x - ac.cx, dy = g.aim.y - ac.cy, dm = Math.hypot(dx, dy);
+    const k = Math.min(1, dm / ac.r) * (ac.r - 12);
+    if (dm > 1) { ctx.beginPath(); ctx.arc(ac.cx + dx / dm * k, ac.cy + dy / dm * k, 10, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.24)'; ctx.fill(); ctx.strokeStyle = '#9ff2ff'; ctx.lineWidth = 1.4; ctx.stroke(); }
+  }
+  /* 검 아이콘 */
+  ctx.save(); ctx.translate(ac.cx, ac.cy - 2); ctx.rotate(-Math.PI / 4);
+  ctx.fillStyle = '#e8fdff'; ctx.beginPath(); ctx.moveTo(0, -17); ctx.lineTo(3.6, -9); ctx.lineTo(3.6, 6); ctx.lineTo(-3.6, 6); ctx.lineTo(-3.6, -9); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#4fd8ff'; ctx.fillRect(-8, 6, 16, 3); ctx.fillRect(-2, 9, 4, 7);
+  ctx.restore();
+  txt('검 드래그', ac.cx, ac.cy + 17, 6.4, 'rgba(230,246,255,0.78)', { align: 'center', kfont: true, df: true });
+  uiRect('v1442_paint_atk', ac.cx - ac.r, ac.cy - ac.r, ac.r * 2, ac.r * 2);
+  ctx.restore();
+}
+
+/* ---------------------------------------------------------------- 검증용 훅 */
+const V1442_PAINT_DEBUG = {
+  info() {
+    const g = V1420.g; if (!g || V1420.mode !== 'paint') return null;
+    v1442PaintEnsure(g);
+    return {
+      p: { x: +g.p.x.toFixed(1), y: +g.p.y.toFixed(1), hp: g.p.hp, respawnT: +Math.max(0, g.p.respawnT).toFixed(2), aimAng: +(g.p.aimAng || 0).toFixed(3), slashCd: +Math.max(0, g.p.slashCd || 0).toFixed(2), kos: g.p.kos || 0, amI: +(g.p.aimAng || 0).toFixed(3) },
+      ai: { x: +g.ai.x.toFixed(1), y: +g.ai.y.toFixed(1), hp: g.ai.hp, respawnT: +Math.max(0, g.ai.respawnT).toFixed(2), aimAng: +(g.ai.aimAng || 0).toFixed(3), slashCd: +Math.max(0, g.ai.slashCd || 0).toFixed(2), kos: g.ai.kos || 0 },
+      pPct: g.pPct, aPct: g.aPct, pCount: g.pCount, aCount: g.aCount,
+      slashes: g.slashes.length, koFx: g.koFx.length, splashes: g.splashes.length,
+      atkC: v1442PaintCtrl().atkC, dur: g.dur, t: +g.t.toFixed(2),
+      speeds: { pBase: V1442_PAINT.pBase, pCap: V1442_PAINT.pCap, aiBase: V1442_PAINT.aiBase, aiCap: V1442_PAINT.aiCap }
+    };
+  },
+  swing(ang) { const g = V1420.g; if (!g) return false; v1442PaintEnsure(g); return v1442PaintSwing(g, v1420Arena(), 'p', ang); },
+  aimDrag(ang, mag) { const g = V1420.g; if (!g) return null; const c = v1442PaintCtrl(); mag = mag || 60; g.aim = { id: -99, ox: c.atkC.cx, oy: c.atkC.cy, x: c.atkC.cx + Math.cos(ang) * mag, y: c.atkC.cy + Math.sin(ang) * mag, ang: ang, mag: mag }; g.p.aimAng = ang; return g.aim; },
+  clearAim() { const g = V1420.g; if (g) g.aim = null; return true; },
+  teleport(x, y) { const g = V1420.g; if (g && g.p) { g.p.x = clamp(x, v1420Arena().ax + 12, v1420Arena().ar - 12); g.p.y = clamp(y, v1420Arena().ay + 12, v1420Arena().ab - 12); } return true; },
+  aiTeleport(x, y) { const g = V1420.g; if (g && g.ai) { g.ai.x = clamp(x, v1420Arena().ax + 12, v1420Arena().ar - 12); g.ai.y = clamp(y, v1420Arena().ay + 12, v1420Arena().ab - 12); } return true; },
+  setAiHp(h) { const g = V1420.g; if (g && g.ai) g.ai.hp = h; return true; },
+  setPlayerHp(h) { const g = V1420.g; if (g && g.p) g.p.hp = h; return true; },
+  freezeAi(on) { const g = V1420.g; if (g && g.ai) g.ai._frozen = on !== false; return true; },
+  aiMove(dt, tier) { const g = V1420.g; if (!g) return 0; const A = v1420Arena(); const x0 = g.ai.x, y0 = g.ai.y; v1442PaintAiMove(g, A, tier == null ? 0 : tier, dt); return +Math.hypot(g.ai.x - x0, g.ai.y - y0).toFixed(2); },
+  playerMove(dt) { const g = V1420.g; if (!g) return 0; const A = v1420Arena(); const x0 = g.p.x, y0 = g.p.y; v1442PaintPlayerMove(g, A, dt); return +Math.hypot(g.p.x - x0, g.p.y - y0).toFixed(2); }
+};
+
+/* =====================================================================
+   v14.4.2 — 🖥️ 코어 엔진 전 오브 도크 노출·연동 + BREACH 잔존 버그 영구 수정
+   1) 장착한 모든 오브(액티브 버튼 + 패시브/트리거 칩)를 아레나 하단 도크에 빠짐없이 표시
+      · 레이더(7바퀴 스캔) · 에러(3회 · 2초 완전 정지) · 해킹의 오브(0101 방어막 5회)
+      · 리플레이어(풀스크린 REWIND) · 스나이퍼(자동 4초 · 모든 공격 파괴) · 세 힘의 마법진(자동 · 랜덤 1/3)
+      · 성기사의 갑옷(금색 HP + 흡수 · 피해 감소) · 성스러운 십자가(HP 25% 미만 → 75% 회복)
+      · 그 외 모든 액티브 오브도 코어 엔진용 효과로 자동 매핑되어 발동
+   2) BREACH! 사각 폭발 잔상(breachFx)이 시간이 지나도 사라지지 않던 초신성 버그 수정
+      (b.t += dt 누락 → 0.62초 뒤 100% 제거 · 스테이지 시작/종료 시 배열 초기화)
+   ===================================================================== */
+
+function v1442CoreOrbInit(g) {
+  if (!g) return null;
+  let eq = [];
+  try { eq = (typeof orbEquippedDefs === 'function') ? orbEquippedDefs().filter(Boolean) : []; } catch (e) { eq = []; }
+  const C = {
+    eq: eq, items: [],
+    buffs: { invuln: 0, haste: 0, slowT: 0, slowMul: 1, freezeT: 0, shield: 0 },
+    scanT: 0, gold: 0, holyUsed: false, triforce: null, tfHealT: 0,
+    sniperOn: false, sniperT: 0, sniperN: 0,
+    yabawiOn: false, yabawiT: 5, yabawiMul: 1, yabawiLeft: 5,
+    hist: [], tapCount: 0, keyCount: 0, fxLog: [], lastUsed: null, breachAged: 0
+  };
+  for (let s = 0; s < eq.length; s++) {
+    const o = eq[s]; if (!o) continue;
+    const isManual = !!(o.active && !o.auto && o.active.kind);
+    if (isManual) {
+      let chMax = o.active.charges || 1;
+      try { const lv = (typeof orbEnhLevel === 'function') ? orbEnhLevel(o.id) : 0; chMax += Math.floor(lv / 4); } catch (e) { }
+      if (o.id === 'hid_hack') chMax = 5;
+      if (o.id === 'leg_radar') chMax = 4;
+      if (o.id === 'leg_error') chMax = 3;
+      if (o.id === 'leg_replayer') chMax = 1;
+      C.items.push({
+        slot: s, orbId: o.id, def: o, kind: o.active.kind, kindType: 'active',
+        name: (o.id === 'hid_hack') ? '0101 방어막' : o.active.name,
+        left: chMax, max: chMax, cd: 0, cdMax: 0, id: 'v1442_orb_' + s, rect: null
+      });
+    } else {
+      C.items.push({
+        slot: s, orbId: o.id, def: o, kind: (o.trigger || o.auto || 'passive'), kindType: 'chip',
+        name: o.name, tag: o.trigger ? 'TRIGGER' : 'PASSIVE', id: 'v1442_chip_' + s, rect: null
+      });
+    }
+  }
+  /* 세 힘의 마법진 — 전투 시작 자동 · 랜덤 1개 (힐 15% / 힘 +25% / 이속 +15%) */
+  if (eq.some(o => o.id === 'leg_triforce')) {
+    C.triforce = (typeof v1440TriforceRoll === 'function') ? v1440TriforceRoll() : ['heal', 'atk', 'spd'][Math.floor(Math.random() * 3)];
+    const tc = C.triforce === 'heal' ? ['#22e58b', '#8dffc0'] : (C.triforce === 'atk' ? ['#ff7b24', '#ffd9a8'] : ['#2cb8ff', '#c8f0ff']);
+    v1433CorePushVfx(g, 'triforce', tc[0], tc[1], 2.8, g.p.x, g.p.y, '세 힘의 마법진 · ' + (C.triforce === 'heal' ? '힐' : C.triforce === 'atk' ? '힘' : '이속'), 'leg_triforce');
+    v1430Fx('세 힘의 마법진: ' + (C.triforce === 'heal' ? '힐 (15% 회복)' : C.triforce === 'atk' ? '힘 (+25%)' : '이속 (+15%)'), g.p.x, g.p.y - 28, tc[1], true);
+  }
+  /* 성기사의 갑옷 — 금색 HP +1 (피격 1회 흡수 · 받는 피해 감소 15%는 표시용) */
+  if (eq.some(o => o.id === 'leg_paladin')) { C.gold = 1; }
+  /* 성스러운 십자가 — HP 25% 미만 자동 1회 · 최대 HP 75% 회복 */
+  C.holyOn = eq.some(o => o.id === 'leg_holycross');
+  C.sniperOn = eq.some(o => o.id === 'leg_sniper');
+  C.yabawiOn = eq.some(o => o.id === 'ep_yabawi');
+  g.orb2 = C;
+  C.fxLog.push({ t: 0, ev: 'init', items: C.items.map(i => i.orbId + ':' + i.kindType), triforce: C.triforce, gold: C.gold, sniper: C.sniperOn, holy: C.holyOn });
+  return C;
+}
+
+/* ---------------------------------------------------------------- 코어 엔진용 속도·시간 왜곡 훅 */
+function v1442CoreSpeed(g, base) {
+  const C = g && g.orb2; if (!C) return (typeof v1433CoreSpeed === 'function') ? v1433CoreSpeed(g, base) : base;
+  let v = (typeof v1433CoreSpeed === 'function') ? v1433CoreSpeed(g, base) : base;
+  if (C.buffs.haste > 0) v *= 1.35;
+  if (C.triforce === 'spd') v *= 1.15;
+  return v;
+}
+function v1442CoreHazardDt(g, dt) {
+  const C = g && g.orb2; if (!C) return dt;
+  if (C.buffs.freezeT > 0) return 0;           /* 에러 · 정지형 오브: 패턴·탄환 완전 정지 */
+  let m = 1;
+  if (C.buffs.slowT > 0) m *= C.buffs.slowMul;
+  if (C.scanT > 0) m *= 0.60;                  /* 레이더 스캔 중 패턴 40% 감속 */
+  if (C.yabawiOn) m *= C.yabawiMul;            /* 야바위: 0.75 / 1.25 */
+  if (C.triforce === 'atk') m *= 0.80;         /* 힘 +25% → 패턴 25% 느리게 */
+  return dt * m;
+}
+function v1442CoreSpawnScale(g) {
+  const C = g && g.orb2; if (!C) return 1;
+  if (C.buffs.freezeT > 0) return 0;
+  let m = 1;
+  if (C.triforce === 'atk') m *= 0.80;
+  if (C.buffs.slowT > 0) m *= Math.min(1, C.buffs.slowMul + 0.15);
+  return m;
+}
+
+/* ---------------------------------------------------------------- 피해 방어 훅 */
+function v1442CoreBeforeDamage(g, label) {
+  const C = g && g.orb2; if (!C) return null;
+  const px = g.p.x, py = g.p.y;
+  /* 방어막 계열 (수호의 방벽 · 황금 방벽 · 메가 가드 · 철벽 태세 등) */
+  if (C.buffs.shield > 0) {
+    C.buffs.shield -= 1;
+    g.inv = Math.max(g.inv, 0.4); g.hitFlash = 0.25;
+    v1433CorePushVfx(g, 'shieldblock', '#8fd6ff', '#3a8dff', 0.9, px, py, '방어막!', 'shield');
+    v1430Fx('방어막! (남은 ' + C.buffs.shield + ')', px, py - 24, '#a8e0ff');
+    v1430Sfx('shield');
+    C.fxLog.push({ t: +g.t.toFixed(2), ev: 'shield-block', label: String(label || ''), left: C.buffs.shield });
+    return 'blocked';
+  }
+  /* 성기사의 갑옷 — 금색 HP (피격 1회 흡수) */
+  if (C.gold > 0) {
+    C.gold -= 1;
+    g.inv = Math.max(g.inv, 0.4); g.hitFlash = 0.25;
+    v1433CorePushVfx(g, 'paladin', '#ffe9a0', '#ffb81e', 1.4, px, py, '금색 갑옷!', 'leg_paladin');
+    v1430Fx('금색 갑옷 흡수!', px, py - 24, '#ffe9a0');
+    v1430Sfx('shield');
+    C.fxLog.push({ t: +g.t.toFixed(2), ev: 'gold-block', label: String(label || '') });
+    return 'blocked';
+  }
+  return null;
+}
+/* 피해 반영 후 — 성스러운 십자가 (HP 25% 미만 → 최대 HP 75% 회복 · 전투당 1회) */
+function v1442CoreAfterDamage(g) {
+  const C = g && g.orb2; if (!C) return;
+  if (C.holyOn && !C.holyUsed && g.hp > 0 && g.hp <= Math.max(1, Math.floor(g.maxhp * 0.25))) {
+    C.holyUsed = true;
+    const heal = Math.max(1, Math.round(g.maxhp * 0.75));
+    g.hp = Math.min(g.maxhp, g.hp + heal);
+    v1433CorePushVfx(g, 'holycross', '#ffe58a', '#fff6d0', 2.0, g.p.x, g.p.y, '성스러운 십자가!', 'leg_holycross');
+    v1430Fx('+' + heal + ' HP', g.p.x, g.p.y - 26, '#ffe58a');
+    v1430Sfx('heal');
+    C.fxLog.push({ t: +g.t.toFixed(2), ev: 'holycross', hp: g.hp });
+  }
+}
+
+/* ---------------------------------------------------------------- 보조: 공격 제거 */
+function v1442CoreClearHazards(g, maxN) {
+  let left = (maxN == null) ? 1e9 : Math.max(0, maxN | 0);
+  let n = 0;
+  const names = ['beams', 'rains', 'walls', 'pings', 'locks', 'roots'];
+  for (let i = 0; i < names.length && left > 0; i++) {
+    const arr = g[names[i]]; if (!arr || !arr.length) continue;
+    while (arr.length && left > 0) { arr.pop(); left--; n++; }
+  }
+  return n;
+}
+function v1442CoreHazardCount(g) {
+  return g.beams.length + g.rains.length + g.walls.length + g.pings.length + g.locks.length + g.roots.length;
+}
+function v1442CoreSniperFire(g) {
+  const n = v1442CoreHazardCount(g);
+  if (!n) return 0;
+  v1442CoreClearHazards(g, null);
+  const C = g.orb2; if (C) { C.sniperN++; C.fxLog.push({ t: +g.t.toFixed(2), ev: 'sniper-fire', n: n }); }
+  v1433CorePushVfx(g, 'sniper', '#7df9ff', '#ff4a5a', 1.4, g.p.x, g.p.y, 'SNIPE!', 'leg_sniper');
+  v1430Fx('스나이퍼! 공격 파괴 ×' + n, g.p.x, g.p.y - 28, '#7df9ff', true);
+  v1430Sfx('shoot');
+  return n;
+}
+
+/* ---------------------------------------------------------------- 오브 발동 */
+function v1442CoreOrbUse(g, idx) {
+  const C = g && g.orb2; if (!C) return { ok: false, err: 'no-orb2' };
+  const it = C.items[idx]; if (!it || it.kindType !== 'active') return { ok: false, err: 'no-orb' };
+  if (g.phase !== 'play') return { ok: false, err: 'not-play' };
+  if (it.orbId === 'hid_hack') {
+    if (g.orb && g.orb.hack && g.orb.hack.active > 0) return { ok: false, err: 'already' };
+    const r = (typeof v1433CoreHackUse === 'function') ? v1433CoreHackUse(g) : { ok: false, err: 'no-hack' };
+    if (r.ok && g.orb && g.orb.hack) { it.left = g.orb.hack.left; C.tapCount++; C.lastUsed = it.orbId; C.fxLog.push({ t: +g.t.toFixed(2), ev: 'use', orb: it.orbId, left: it.left }); }
+    return r;
+  }
+  if (it.cd > 0) return { ok: false, err: 'cd' };
+  if (it.left <= 0) { v1430Fx('횟수 소진', g.p.x, g.p.y - 26, '#ff8a9c'); return { ok: false, err: 'empty' }; }
+  it.left -= 1; C.tapCount += 1; C.lastUsed = it.orbId;
+  const res = v1442CoreApplyOrb(g, it);
+  C.fxLog.push({ t: +g.t.toFixed(2), ev: 'use', orb: it.orbId, kind: it.kind, left: it.left, effect: res });
+  return { ok: true, left: it.left, orb: it.orbId, effect: res };
+}
+function v1442CoreApplyOrb(g, it) {
+  const C = g.orb2, def = it.def, k = it.kind;
+  const px = g.p.x, py = g.p.y;
+  const vs = (def && def.active && def.active.vfx) ? def.active.vfx : null;
+  const doVfx = function (style, c1, c2, dur, title) {
+    v1433CorePushVfx(g, style || (vs ? vs.style : 'shield'), c1 || (vs ? vs.c1 : '#8fd6ff'), c2 || (vs ? vs.c2 : '#2a6dff'), dur || 1.8, px, py, title || it.name, it.orbId);
+  };
+  const healPct = function (pct) {
+    const amt = Math.max(1, Math.round(g.maxhp * pct));
+    const before = g.hp; g.hp = Math.min(g.maxhp, g.hp + amt);
+    if (g.hp > before) v1430Fx('+' + (g.hp - before) + ' HP', px, py - 26, '#7dffc0');
+    return g.hp - before;
+  };
+  if (k === 'radar') {
+    /* 소나 레이더 — 7바퀴 × 0.64초 = 4.48초 스캔 (패턴 40% 감속 + 위험 구역 점등) */
+    C.scanT = 7 * 0.64;
+    doVfx('radar', '#00e65b', '#18c94e', 4.5, '소나 레이더!');
+    v1430Fx('레이더 7바퀴 스캔!', px, py - 28, '#7dffb0', true);
+    v1430Sfx('select');
+    return 'radar-scan 4.48s';
+  }
+  if (k === 'error') {
+    /* 시스템 에러 — 2.0초 완전 정지 */
+    C.buffs.freezeT = Math.max(C.buffs.freezeT, 2.0);
+    doVfx('error', '#ff3b4a', '#7df9ff', 2.0, '시스템 에러!');
+    v1430Fx('시스템 정지 2초!', px, py - 28, '#ff8a9c', true);
+    v1430Sfx('toggle');
+    return 'freeze 2.0s';
+  }
+  if (k === 'replayer') {
+    /* 리플레이어 — 풀스크린 REWIND: 3초 전 HP 로 복원 + 모든 공격 폐기 + 2.5초 무적 */
+    let hp3 = g.hp;
+    for (let i = C.hist.length - 1; i >= 0; i--) { if (C.hist[i].t <= g.t - 3.0) { hp3 = C.hist[i].hp; break; } }
+    const cleared = v1442CoreClearHazards(g, null);
+    const before = g.hp; g.hp = Math.max(g.hp, Math.min(g.maxhp, hp3));
+    g.inv = Math.max(g.inv, 2.5);
+    doVfx('replay', '#7fe8ff', '#ffe58a', 2.6, 'REWIND!');
+    v1430Fx('REWIND!', px, py - 28, '#c8f6ff', true);
+    v1430Sfx('tk_rewind');
+    return 'rewind hp+' + (g.hp - before) + ' cleared ' + cleared;
+  }
+  if (k === 'shield' || k === 'mega_guard' || k === 'aegis' || k === 'defUp' || k === 'reviveGuard' || k === 'reflect') {
+    const hits = (k === 'defUp' || k === 'aegis' || k === 'reviveGuard' || k === 'reflect') ? 1 : Math.max(1, (def.active.extra && def.active.extra.hits) || (def.active.params && def.active.params.hits) || 2);
+    C.buffs.shield += hits;
+    doVfx(vs ? vs.style : 'shield', null, null, 1.4, it.name + '!');
+    v1430Fx('방어막 +' + hits, px, py - 26, '#a8e0ff', true);
+    v1430Sfx('shield');
+    return 'shield +' + hits;
+  }
+  if (k === 'invuln' || k === 'dodge') {
+    const dur = Math.max(1.2, (def.active.extra && def.active.extra.dur) || 1.5);
+    C.buffs.invuln = Math.max(C.buffs.invuln, dur);
+    doVfx(vs ? vs.style : 'dodge', null, null, dur, it.name + '!');
+    v1430Fx('무적 ' + dur.toFixed(1) + '초!', px, py - 26, '#c9a8ff', true);
+    v1430Sfx('dodge');
+    return 'invuln ' + dur + 's';
+  }
+  if (k === 'heal' || k === 'fullHeal' || k === 'regen') {
+    const gain = k === 'fullHeal' ? healPct(1) : healPct(Math.max(0.15, (def.active.extra && def.active.extra.pct) || 0.25));
+    doVfx(vs ? vs.style : 'heal', null, null, 1.8, it.name + '!');
+    v1430Sfx('heal');
+    return 'heal +' + gain;
+  }
+  if (k === 'stop' || k === 'slow') {
+    const dur = (k === 'stop') ? Math.max(1.2, (def.active.extra && def.active.extra.dur) || 1.2) : Math.max(2.0, (def.active.extra && def.active.extra.dur) || 4.0);
+    if (k === 'stop') C.buffs.freezeT = Math.max(C.buffs.freezeT, dur);
+    else { C.buffs.slowT = Math.max(C.buffs.slowT, dur); C.buffs.slowMul = Math.min(C.buffs.slowMul, (def.active.extra && def.active.extra.mul) || 0.55); }
+    doVfx(vs ? vs.style : 'clock', null, null, Math.min(2.4, dur), it.name + '!');
+    v1430Fx(k === 'stop' ? ('정지 ' + dur.toFixed(1) + '초!') : ('감속 ' + Math.round(dur) + '초!'), px, py - 26, '#9fe8ff', true);
+    v1430Sfx('freeze');
+    return k + ' ' + dur + 's';
+  }
+  if (k === 'purify' || k === 'cleanse') {
+    const cnt = k === 'cleanse' ? 99 : Math.max(2, (def.active.extra && def.active.extra.count) || 4);
+    const n = v1442CoreClearHazards(g, cnt);
+    if (k === 'cleanse') C.buffs.invuln = Math.max(C.buffs.invuln, 1.0);
+    doVfx(vs ? vs.style : 'purify', null, null, 1.4, it.name + '!');
+    v1430Fx('정화! 공격 ' + n + '개 제거', px, py - 26, '#d8fbff', true);
+    v1430Sfx('heal');
+    return 'purify ' + n;
+  }
+  if (k === 'haste') {
+    C.buffs.haste = Math.max(C.buffs.haste, 6.0);
+    doVfx(vs ? vs.style : 'haste', null, null, 1.6, it.name + '!');
+    v1430Fx('이동 속도 +35% (6초)', px, py - 26, '#a8fff0', true);
+    v1430Sfx('select');
+    return 'haste 6s';
+  }
+  if (k === 'hid_bolt') {
+    const g2 = healPct(0.15); C.buffs.slowT = Math.max(C.buffs.slowT, 2.5); C.buffs.slowMul = Math.min(C.buffs.slowMul, 0.5);
+    doVfx('bolt', '#fff36a', '#ffb400', 2.2, '뇌전 각성!');
+    return 'bolt heal+' + g2 + ' slow';
+  }
+  if (k === 'hid_flame') {
+    const g2 = healPct(0.10); C.buffs.invuln = Math.max(C.buffs.invuln, 1.2);
+    doVfx('flame', '#ffb347', '#ff2a1e', 2.2, '화염 각성!');
+    return 'flame heal+' + g2 + ' invuln';
+  }
+  if (k === 'hid_ice') {
+    const g2 = healPct(0.05); C.buffs.freezeT = Math.max(C.buffs.freezeT, 1.2);
+    doVfx('ice', '#bff2ff', '#3aa8ff', 2.2, '빙결 각성!');
+    return 'ice heal+' + g2 + ' freeze';
+  }
+  if (k === 'genesis') {
+    const g2 = healPct(0.15); C.buffs.slowT = Math.max(C.buffs.slowT, 2.5); C.buffs.slowMul = Math.min(C.buffs.slowMul, 0.5); C.buffs.invuln = Math.max(C.buffs.invuln, 1.5);
+    doVfx('star', '#c58bff', '#ffe27a', 2.6, '제네시스 각성!');
+    return 'genesis heal+' + g2 + ' slow invuln';
+  }
+  /* 그 외 모든 액티브(심판의 창 · 용염 폭발 · 별빛 심판 · 운명 고정 · 폭주 등) — 코어 타격: 현재 공격 전부 소멸 + 0.5초 무적 */
+  const n = v1442CoreClearHazards(g, null);
+  C.buffs.invuln = Math.max(C.buffs.invuln, 0.5);
+  doVfx(vs ? vs.style : 'sword', null, null, 1.6, it.name + '!');
+  v1430Fx(it.name + '! 공격 ' + n + '개 분쇄', px, py - 26, '#ffe58a', true);
+  v1430Sfx('explode');
+  return 'strike clear ' + n;
+}
+function v1442CoreOrbTap(id, g) {
+  if (!g || !g.orb2) return false;
+  for (let i = 0; i < g.orb2.items.length; i++) {
+    const it = g.orb2.items[i];
+    if (it.id === id) { if (it.kindType === 'active') v1442CoreOrbUse(g, i); return true; }
+  }
+  return false;
+}
+function v1442CoreOrbKey(c, g) {
+  if (!g || !g.orb2) return false;
+  const C = g.orb2;
+  const useFirst = function () {
+    for (let i = 0; i < C.items.length; i++) if (C.items[i].kindType === 'active') { C.keyCount++; v1442CoreOrbUse(g, i); return true; }
+    return false;
+  };
+  if (c === 'KeyE') return useFirst();
+  if (c === 'Digit1' || c === 'Digit2') {
+    const idx = c === 'Digit1' ? 0 : 1;
+    if (idx < C.items.length && C.items[idx].kindType === 'active') { C.keyCount++; v1442CoreOrbUse(g, idx); return true; }
+    return false;
+  }
+  return false;
+}
+
+/* ---------------------------------------------------------------- 업데이트 (매 프레임) */
+function v1442CoreOrbUpdate(g, dt) {
+  /* BREACH! 잔상 수명 관리는 v1433CoreOrbUpdate(13zj)에서 단일 처리 (중복 노화 방지) */
+  const C = g.orb2; if (!C) return;
+  /* 히스토리 (리플레이어 3초 전 HP 복원) */
+  C.hist.push({ t: g.t, hp: g.hp });
+  if (C.hist.length > 600) C.hist.shift();
+  /* 버프 타이머 */
+  if (C.buffs.invuln > 0) { C.buffs.invuln = Math.max(0, C.buffs.invuln - dt); if (g.phase === 'play') g.inv = Math.max(g.inv, 0.05); }
+  if (C.buffs.haste > 0) C.buffs.haste = Math.max(0, C.buffs.haste - dt);
+  if (C.buffs.slowT > 0) { C.buffs.slowT = Math.max(0, C.buffs.slowT - dt); if (C.buffs.slowT <= 0) C.buffs.slowMul = 1; }
+  if (C.buffs.freezeT > 0) C.buffs.freezeT = Math.max(0, C.buffs.freezeT - dt);
+  if (C.scanT > 0) C.scanT = Math.max(0, C.scanT - dt);
+  for (let i = 0; i < C.items.length; i++) {
+    const it = C.items[i];
+    if (it.kindType === 'active') {
+      if (it.cd > 0) it.cd = Math.max(0, it.cd - dt);
+      if (it.orbId === 'hid_hack' && g.orb && g.orb.hack) { it.left = g.orb.hack.left; it.cd = g.orb.hack.cd > 0 ? g.orb.hack.cd : 0; }
+    }
+  }
+  /* 세 힘의 마법진 (힐): 8초마다 최대 HP 15% 회복 */
+  if (C.triforce === 'heal' && g.phase === 'play') {
+    C.tfHealT += dt;
+    if (C.tfHealT >= 8.0) {
+      C.tfHealT = 0;
+      if (g.hp < g.maxhp) {
+        const amt = Math.max(1, Math.round(g.maxhp * 0.15));
+        const b0 = g.hp; g.hp = Math.min(g.maxhp, g.hp + amt);
+        if (g.hp > b0) { v1430Fx('+' + (g.hp - b0) + ' HP', g.p.x, g.p.y - 24, '#7dffc0'); C.fxLog.push({ t: +g.t.toFixed(2), ev: 'triforce-heal', hp: g.hp }); }
+      }
+    }
+  }
+  /* 스나이퍼 — 활성 공격이 있는 동안 누적 4초마다 모든 공격 파괴 */
+  if (C.sniperOn && g.phase === 'play') {
+    if (v1442CoreHazardCount(g) > 0) {
+      C.sniperT += dt;
+      if (C.sniperT >= 4.0) { C.sniperT = 0; v1442CoreSniperFire(g); }
+    }
+  }
+  /* 야바위 — 5초마다 동전 던지기 (50% ×0.75 감속 / 50% ×1.25 가속) */
+  if (C.yabawiOn && g.phase === 'play') {
+    C.yabawiT -= dt;
+    if (C.yabawiT <= 0) {
+      C.yabawiT = 5.0;
+      if (Math.random() < 0.5) { C.yabawiMul = 0.75; C.yabawiLeft = 0; C.fxLog.push({ t: +g.t.toFixed(2), ev: 'yabawi', card: 'A', mul: 0.75 }); v1430Fx('야바위 A · 패턴 -25%', g.p.x, g.p.y - 26, '#5fd8ff'); }
+      else { C.yabawiMul = 1.25; C.yabawiLeft = 1; C.fxLog.push({ t: +g.t.toFixed(2), ev: 'yabawi', card: 'B', mul: 1.25 }); v1430Fx('야바위 B · 패턴 +25%', g.p.x, g.p.y - 26, '#ff5c7a'); }
+      v1430Sfx('select');
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- 도크 드로잉 */
+function v1442CoreDrawDock(g, A, P, t) {
+  const C = g && g.orb2; if (!C) return;
+  if (!C.items.length) return;
+  const n = C.items.length;
+  const x0 = A.ax + 8, x1 = A.ar - 8, gap = 6;
+  const y = A.ab - 48, h = 40;
+  const w = Math.floor((x1 - x0 - gap * (n - 1)) / n);
+  for (let i = 0; i < n; i++) {
+    const it = C.items[i];
+    const x = x0 + i * (w + gap);
+    it.rect = { x: x, y: y, w: w, h: h };
+    if (it.kindType === 'active') {
+      const def = it.def, R = (typeof ORB_RARITY !== 'undefined' && ORB_RARITY[def.rarity]) ? ORB_RARITY[def.rarity] : { label: '오브', col: '#9fe8ff' };
+      const ready = it.left > 0 && !(it.orbId === 'hid_hack' && g.orb && g.orb.hack && g.orb.hack.active > 0);
+      const activeOn = (it.orbId === 'hid_hack' && g.orb && g.orb.hack && g.orb.hack.active > 0);
+      ctx.save();
+      if (!ready && !activeOn) ctx.globalAlpha = 0.55;
+      roundRect(x, y, w, h, 10);
+      const bg = ctx.createLinearGradient(x, y, x, y + h);
+      if (activeOn) { bg.addColorStop(0, 'rgba(8,70,46,0.96)'); bg.addColorStop(1, 'rgba(3,28,20,0.97)'); }
+      else if (def.rarity === 'hidden') { bg.addColorStop(0, 'rgba(44,20,84,0.95)'); bg.addColorStop(1, 'rgba(14,6,30,0.97)'); }
+      else if (def.rarity === 'ultra') { bg.addColorStop(0, 'rgba(88,40,190,0.96)'); bg.addColorStop(1, 'rgba(30,16,60,0.97)'); }
+      else if (def.rarity === 'legendary') { bg.addColorStop(0, 'rgba(52,44,16,0.95)'); bg.addColorStop(1, 'rgba(16,12,6,0.97)'); }
+      else if (def.rarity === 'epic') { bg.addColorStop(0, 'rgba(70,26,48,0.95)'); bg.addColorStop(1, 'rgba(22,8,16,0.97)'); }
+      else { bg.addColorStop(0, 'rgba(16,44,66,0.95)'); bg.addColorStop(1, 'rgba(6,16,26,0.97)'); }
+      ctx.fillStyle = bg; ctx.fill();
+      const pul = 0.6 + 0.4 * Math.sin(t * 5 + i);
+      ctx.strokeStyle = activeOn ? '#7dffc0' : (ready ? v1420HexA(P.accent2 || '#7dffc0', 0.85) : 'rgba(255,255,255,0.25)');
+      ctx.lineWidth = ready || activeOn ? 1.7 : 1.1; ctx.stroke();
+      /* 아이콘 */
+      if (typeof drawOrbMini === 'function') drawOrbMini(x + 19, y + h / 2, 13, def, 1);
+      /* 이름 */
+      const cnt = '×' + it.left;
+      const cntW = measure(cnt, 10.0, true, { df: true }) + 6;
+      let fs = 9.6;
+      const maxW = w - 40 - cntW - 6;
+      if (measure(it.name, fs, true, { df: true }) > maxW) {
+        let f2 = 9.6, gg = 0;
+        while (gg++ < 12 && measure(it.name, f2, true, { df: true }) > maxW) f2 -= 0.4;
+        fs = Math.max(6.4, f2);
+      }
+      txt(it.name, x + 36, y + 6.4, fs, '#ffffff', { kfont: true, df: true });
+      txt(it.orbId === 'hid_hack' ? '0101 방어막 · E' : (it.cd > 0 ? '재충전…' : '탭 / E'), x + 36, y + 22.4, 6.6, 'rgba(200,235,225,0.72)', { kfont: true });
+      txt(cnt, x + w - 7, y + 6.0, 10.0, ready ? '#ffe58a' : 'rgba(200,210,220,0.6)', { align: 'right', kfont: true, df: true });
+      if (activeOn) txt('발동 중', x + w - 7, y + 22.4, 6.6, '#7dffc0', { align: 'right', kfont: true, df: true });
+      /* 활성 지속 게이지 */
+      let prog = 0;
+      if (C.scanT > 0 && it.kind === 'radar') prog = C.scanT / 4.48;
+      else if (C.buffs.freezeT > 0 && it.kind === 'error') prog = C.buffs.freezeT / 2.0;
+      if (prog > 0) { roundRect(x + 4, y + h - 3.4, (w - 8) * clamp(prog, 0, 1), 2.0, 1); ctx.fillStyle = P.accent2 || '#7dffc0'; ctx.fill(); }
+      ctx.restore();
+      uiRect(it.id, x, y, w, h);
+    } else {
+      /* 패시브/트리거 칩 */
+      const def = it.def, R = (typeof ORB_RARITY !== 'undefined' && ORB_RARITY[def.rarity]) ? ORB_RARITY[def.rarity] : { label: '오브', col: '#9fe8ff' };
+      roundRect(x, y, w, h, 10);
+      ctx.fillStyle = (def.rarity === 'hidden') ? 'rgba(30,12,54,0.86)' : (def.rarity === 'legendary' ? 'rgba(32,26,10,0.86)' : 'rgba(12,20,32,0.86)'); ctx.fill();
+      ctx.strokeStyle = def.rarity === 'hidden' ? 'rgba(255,140,225,0.75)' : (def.rarity === 'legendary' ? 'rgba(255,226,122,0.6)' : 'rgba(140,200,240,0.45)');
+      ctx.lineWidth = 1.2; ctx.stroke();
+      if (typeof drawOrbMini === 'function') drawOrbMini(x + 18, y + h / 2, 12, def, 0.95);
+      let fs = 9.0;
+      const maxW = w - 36 - 8;
+      let f2 = fs, gg = 0;
+      while (gg++ < 12 && measure(it.name, f2, true, { df: true }) > maxW) f2 -= 0.4;
+      fs = Math.max(6.4, f2);
+      txt(it.tag || 'PASSIVE', x + 34, y + 5.6, 6.2, 'rgba(255,255,255,0.62)', { kfont: true });
+      txt(it.name, x + 34, y + 17.4, fs, '#eaf6ff', { kfont: true, df: true });
+      /* 발동 상태 미니 표시 */
+      let st = '';
+      if (it.orbId === 'leg_triforce') st = C.triforce === 'heal' ? '힐' : (C.triforce === 'atk' ? '힘' : '이속');
+      else if (it.orbId === 'leg_sniper') st = '자동 ' + (C.sniperT).toFixed(1) + '/4s';
+      else if (it.orbId === 'leg_paladin') st = C.gold > 0 ? '금색 HP' : '소모';
+      else if (it.orbId === 'leg_holycross') st = C.holyUsed ? '사용됨' : '대기';
+      else if (it.orbId === 'ep_yabawi') st = C.yabawiMul < 1 ? 'A -25%' : (C.yabawiMul > 1 ? 'B +25%' : '');
+      if (st) txt(st, x + w - 6, y + 6.0, 6.4, 'rgba(255,225,140,0.86)', { align: 'right', kfont: true, df: true });
+      uiRect(it.id, x, y, w, h);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- 검증용 훅 */
+const V1442_CORE_DEBUG = {
+  state(gArg) {
+    const g = gArg || (typeof V1430 !== 'undefined' ? V1430.g : null); if (!g) return null;
+    const C = g.orb2 || {};
+    return {
+      t: +g.t.toFixed(2), lv: g.lv, hp: g.hp, maxhp: g.maxhp, inv: +g.inv.toFixed(2),
+      items: (C.items || []).map(it => ({ orbId: it.orbId, name: it.name, kind: it.kind, kindType: it.kindType, left: it.left, max: it.max, cd: +((it.cd || 0)).toFixed(2), id: it.id, rect: it.rect })),
+      buffs: C.buffs ? { invuln: +C.buffs.invuln.toFixed(2), haste: +C.buffs.haste.toFixed(2), slowT: +C.buffs.slowT.toFixed(2), freezeT: +C.buffs.freezeT.toFixed(2), shield: C.buffs.shield } : null,
+      scanT: +(C.scanT || 0).toFixed(2), gold: C.gold || 0, holyUsed: !!C.holyUsed, triforce: C.triforce || null,
+      sniperOn: !!C.sniperOn, sniperT: +(C.sniperT || 0).toFixed(2), sniperN: C.sniperN || 0, yabawiMul: C.yabawiMul || 1,
+      tapCount: C.tapCount || 0, keyCount: C.keyCount || 0, lastUsed: C.lastUsed || null,
+      fxLog: (C.fxLog || []).slice(-16), orbLog: (g.orb && g.orb.fxLog ? g.orb.fxLog : []).slice(-8), orbBlocked: g.orb ? (g.orb.blocked || 0) : 0,
+      breachFx: (g.breachFx || []).length, breachCount: g.breachCount || 0,
+      hazards: g.beams.length + g.rains.length + g.walls.length + g.pings.length + g.locks.length + g.roots.length,
+      pings: g.pings.length, dockRects: (C.items || []).map(it => it.rect).filter(Boolean)
+    };
+  },
+  use(id) {
+    const g = V1430.g; if (!g || !g.orb2) return { ok: false };
+    for (let i = 0; i < g.orb2.items.length; i++) if (g.orb2.items[i].orbId === id || g.orb2.items[i].id === id) return v1442CoreOrbUse(g, i);
+    return { ok: false, err: 'not-equipped' };
+  },
+  tapRect(id) {
+    const g = V1430.g; if (!g || !g.orb2) return false;
+    const it = g.orb2.items.find(q => q.orbId === id || q.id === id); if (!it || !it.rect) return false;
+    const r = it.rect, p = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+    return v1430PointerDown(p, { pointerId: 999, pointerType: 'mouse' });
+  },
+  ageBreach(dt) { const g = V1430.g; if (g) { if (g.breachFx && g.breachFx.length) { for (let i = g.breachFx.length - 1; i >= 0; i--) { const b = g.breachFx[i]; b.t += dt; if (b.t >= b.dur) g.breachFx.splice(i, 1); } } } return g ? (g.breachFx || []).length : -1; },
+  spawnPing(x, y, r, warn) { const g = V1430.g; if (!g) return false; g.pings.push({ zones: [{ x: x == null ? g.p.x : x, y: y == null ? g.p.y : y, r: r || 80 }], warn: warn == null ? 0.30 : warn, t: 0, state: 'warn', blastDur: 0.28, hit: false, needReact: false, reactDone: true }); return true; },
+  setHp(v) { const g = V1430.g; if (g) g.hp = Math.max(0, Math.min(g.maxhp, v)); return g ? g.hp : null; },
+  setInv(v) { const g = V1430.g; if (g) g.inv = v; return true; },
+  hazardCount() { const g = V1430.g; return g ? v1442CoreHazardCount(g) : -1; },
+  sniperFire() { const g = V1430.g; return g ? v1442CoreSniperFire(g) : -1; },
+  coreDamage(label) { const g = V1430.g; return g ? v1430Damage(g, label || 'TEST') : null; }
+};
+
+/* =====================================================================
+   v14.4.2 — 🎚️ 난이도 · 도전 모드 선택 UI → 하나의 2×3 통합 박스 (사용자 손그림 #23010/#23013)
+   · 기존 분리된 2행 (난이도 3버튼 + 모드 4버튼(없음 포함)) → 하나의 챔퍼드 프레임 안 2줄 × 3칸
+     1행: 일반 | 하드코어 | 마스터
+     2행: 암흑 | 챌린지 | 원히트
+   · 「없음」 버튼 제거 — 6개 중 정확히 1개만 활성화되는 배타적 단일 선택
+     (일반/하드코어/마스터 = 기본 난이도 + 도전 모드 없음 · 암흑/챌린지/원히트 = 일반 난이도 + 해당 모드)
+   · v14.4.1 커스텀 발광 림(암흑·챌린지·원히트·마스터)과 상단 챔퍼 정보 토스트는 그대로 유지
+   ===================================================================== */
+const V1442_MODEBOX = {
+  items: [
+    { key: 'normal', row: 0, col: 0, label: '일반', rectId: 'diff_normal', type: 'diff' },
+    { key: 'hardcore', row: 0, col: 1, label: '하드코어', rectId: 'diff_hardcore', type: 'diff' },
+    { key: 'master', row: 0, col: 2, label: '마스터', rectId: 'diff_master', type: 'diff' },
+    { key: 'darkness', row: 1, col: 0, label: '암흑', rectId: 'chmode_darkness', type: 'ch' },
+    { key: 'challenge', row: 1, col: 1, label: '챌린지', rectId: 'chmode_challenge', type: 'ch' },
+    { key: 'onehit', row: 1, col: 2, label: '원히트', rectId: 'chmode_onehit', type: 'ch' }
+  ],
+  box: null, lastRect: null, geo: null
+};
+function v1442ModeBoxSelected() {
+  const ch = (typeof CH_MODE !== 'undefined') ? CH_MODE : 'none';
+  if (ch && ch !== 'none') return ch;
+  const d = (typeof DIFFICULTY !== 'undefined') ? DIFFICULTY : 'normal';
+  return d === 'hardcore' ? 'hardcore' : (d === 'master' ? 'master' : 'normal');
+}
+/* 통합 박스 지오메트리 */
+function v1442ModeBoxGeom(y) {
+  const w = Math.min(W - 56, 336), x = Math.round((W - w) / 2), h = 88;
+  const pad = 5, gap = 5, rowH = 36, rowGap = 6;
+  const cw = Math.floor((w - pad * 2 - gap * 2) / 3);
+  const geo = { x: x, y: y, w: w, h: h, pad: pad, gap: gap, rowH: rowH, rowGap: rowGap, cw: cw, cols: [] };
+  for (let c = 0; c < 3; c++) geo.cols.push(x + pad + c * (cw + gap));
+  geo.rows = [y + pad, y + pad + rowH + rowGap];
+  return geo;
+}
+function v1442DrawModeBox(y) {
+  const t = G.t || 0;
+  const geo = v1442ModeBoxGeom(y);
+  const sel = v1442ModeBoxSelected();
+  /* 6개 중 활성 1개 (배타적) */
+  const selDef = V1442_MODEBOX.items.find(q => q.key === sel) || V1442_MODEBOX.items[0];
+  const pul = 0.5 + 0.5 * Math.sin(t * (sel === 'onehit' ? 6.2 : 3.4));
+  const RIM = {
+    normal: { r1: '#7fd6ff', r2: '#2a6da8', hi: '#eaf8ff', bg0: 'rgba(22,64,96,0.96)', bg1: 'rgba(8,24,40,0.97)', acc: '#9fe8ff', glow: '#2a9dff' },
+    hardcore: { r1: '#ffd166', r2: '#b47a12', hi: '#fff6d8', bg0: 'rgba(104,74,16,0.96)', bg1: 'rgba(40,26,4,0.97)', acc: '#ffd166', glow: '#ffb02e' },
+    master: { r1: '#ff4d6a', r2: '#8a0f24', hi: '#ffe6ea', bg0: 'rgba(150,20,42,0.96)', bg1: 'rgba(48,6,16,0.97)', acc: '#ff6b86', glow: '#e22242' },
+    darkness: { r1: '#a855f7', r2: '#7c3aed', hi: '#f3e8ff', bg0: 'rgba(64,36,128,0.96)', bg1: 'rgba(26,12,58,0.97)', acc: '#c084fc', glow: '#7c3aed' },
+    challenge: { r1: '#ffb84d', r2: '#ff6a00', hi: '#fff4d8', bg0: 'rgba(156,66,10,0.96)', bg1: 'rgba(56,22,4,0.97)', acc: '#ffb84d', glow: '#ff6a00' },
+    onehit: { r1: '#ff5570', r2: '#b91c1c', hi: '#ffe4e8', bg0: 'rgba(176,24,44,0.96)', bg1: 'rgba(40,4,10,0.97)', acc: '#ff5570', glow: '#b91c1c' }
+  };
+  const Rsel = RIM[sel] || RIM.normal;
+  ctx.save();
+  /* ── 바깥 통합 프레임 (챔퍼드 메탈 베벨 · 선택 모드 색 발광) ── */
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const ag = ctx.createRadialGradient(geo.x + geo.w * 0.5, geo.y + geo.h * 0.5, 10, geo.x + geo.w * 0.5, geo.y + geo.h * 0.5, geo.w * 0.62);
+  ag.addColorStop(0, v1440Rgba(Rsel.glow, 0.10 + 0.07 * pul)); ag.addColorStop(1, v1440Rgba(Rsel.glow, 0));
+  ctx.fillStyle = ag; ctx.fillRect(geo.x - 16, geo.y - 14, geo.w + 32, geo.h + 28);
+  ctx.restore();
+  chamferRect(geo.x, geo.y, geo.w, geo.h, 12);
+  const fg = ctx.createLinearGradient(geo.x, geo.y, geo.x, geo.y + geo.h);
+  fg.addColorStop(0, 'rgba(20,28,50,0.94)'); fg.addColorStop(0.5, 'rgba(10,14,28,0.96)'); fg.addColorStop(1, 'rgba(5,8,16,0.97)');
+  ctx.fillStyle = fg; ctx.fill();
+  chamferRect(geo.x - 1.6, geo.y - 1.6, geo.w + 3.2, geo.h + 3.2, 13);
+  ctx.strokeStyle = v1440Rgba(Rsel.r2, 0.55 + 0.25 * pul); ctx.lineWidth = 1.5; ctx.stroke();
+  chamferRect(geo.x, geo.y, geo.w, geo.h, 12);
+  const rg = ctx.createLinearGradient(geo.x, geo.y, geo.x + geo.w, geo.y + geo.h);
+  rg.addColorStop(0, Rsel.r2); rg.addColorStop(0.5, Rsel.r1); rg.addColorStop(1, Rsel.r2);
+  ctx.strokeStyle = rg; ctx.lineWidth = 1.9; ctx.stroke();
+  chamferRect(geo.x + 2.2, geo.y + 2.2, geo.w - 4.4, geo.h - 4.4, 10);
+  ctx.strokeStyle = v1440Rgba(Rsel.hi, 0.22); ctx.lineWidth = 0.8; ctx.stroke();
+  /* 상단 하이라이트 헤어라인 */
+  ctx.fillStyle = v1440Rgba(Rsel.hi, 0.24); ctx.fillRect(geo.x + 16, geo.y + 1.8, geo.w - 32, 0.9);
+  /* 양옆 샤프 코너 장식 */
+  ctx.save(); ctx.strokeStyle = Rsel.r1; ctx.lineWidth = 1.7; ctx.lineCap = 'round';
+  for (const sx of [geo.x + 8, geo.x + geo.w - 8]) {
+    ctx.beginPath(); ctx.moveTo(sx - 3, geo.y + 9); ctx.lineTo(sx, geo.y + 6); ctx.lineTo(sx + 3, geo.y + 9); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx - 3, geo.y + geo.h - 9); ctx.lineTo(sx, geo.y + geo.h - 6); ctx.lineTo(sx + 3, geo.y + geo.h - 9); ctx.stroke();
+  }
+  ctx.restore();
+  /* ── 6개 캡슐 버튼 (2줄 × 3칸) ── */
+  V1442_MODEBOX.geo = geo;
+  V1442_MODEBOX.box = { x: geo.x, y: geo.y, w: geo.w, h: geo.h };
+  for (let i = 0; i < V1442_MODEBOX.items.length; i++) {
+    const it = V1442_MODEBOX.items[i];
+    const RK = RIM[it.key];
+    const on = it.key === sel;
+    const bx = geo.cols[it.col], by = geo.rows[it.row], bw = geo.cw, bh = geo.rowH;
+    it.rect = { x: bx, y: by, w: bw, h: bh };
+    roundRect(bx, by, bw, bh, bh / 2);
+    if (on) {
+      const g = ctx.createLinearGradient(bx, by, bx, by + bh);
+      g.addColorStop(0, RK.bg0); g.addColorStop(1, RK.bg1);
+      ctx.fillStyle = g; ctx.fill();
+      const sg = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+      sg.addColorStop(0, RK.r2); sg.addColorStop(0.5, RK.r1); sg.addColorStop(1, RK.r2);
+      ctx.strokeStyle = sg; ctx.lineWidth = 1.9; ctx.stroke();
+      roundRect(bx - 1.3, by - 1.3, bw + 2.6, bh + 2.6, (bh + 2.6) / 2);
+      ctx.strokeStyle = v1440Rgba(RK.r2, 0.35 + 0.30 * pul); ctx.lineWidth = 1.4; ctx.stroke();
+      roundRect(bx + 1.8, by + 1.8, bw - 3.6, bh - 3.6, (bh - 3.6) / 2);
+      ctx.strokeStyle = v1440Rgba(RK.hi, 0.34); ctx.lineWidth = 0.7; ctx.stroke();
+      ctx.fillStyle = v1440Rgba(RK.hi, 0.30); ctx.fillRect(bx + 10, by + 1.5, bw - 20, 0.9);
+      /* 선택 글로우 */
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const gg = ctx.createRadialGradient(bx + bw / 2, by + bh / 2, 4, bx + bw / 2, by + bh / 2, bw * 0.6);
+      gg.addColorStop(0, v1440Rgba(RK.glow, 0.18 + 0.12 * pul)); gg.addColorStop(1, v1440Rgba(RK.glow, 0));
+      ctx.fillStyle = gg; ctx.fillRect(bx - 6, by - 6, bw + 12, bh + 12);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = 'rgba(14,20,38,0.72)'; ctx.fill();
+      /* 비선택에도 자기 색 힌트 림 (은은하게) */
+      ctx.strokeStyle = v1440Rgba(RK.r1, 0.34); ctx.lineWidth = 1.0; ctx.stroke();
+      roundRect(bx + 1.6, by + 1.6, bw - 3.2, bh - 3.2, (bh - 3.2) / 2);
+      ctx.strokeStyle = v1440Rgba(RK.hi, 0.07); ctx.lineWidth = 0.7; ctx.stroke();
+    }
+    /* 라벨 */
+    const label = it.label;
+    const hasIcon = on && (it.key === 'darkness' || it.key === 'challenge' || it.key === 'onehit' || it.key === 'master');
+    let fs = label.length >= 4 ? 10.4 : (label.length === 3 ? 11.2 : 11.6);
+    if (on) fs += 0.6;
+    if (hasIcon && typeof v1441Icon === 'function') {
+      const iconKind = it.key === 'darkness' ? 'eye' : it.key === 'challenge' ? 'flame' : it.key === 'onehit' ? 'skull' : 'star';
+      const txtW = measure(label, fs, true, { df: true });
+      const totalW = 12 + 4 + txtW;
+      const sx0 = bx + (bw - totalW) / 2;
+      v1441Icon(iconKind, sx0 + 6, by + bh / 2, 5.4, RK.hi, RK.bg1);
+      txt(label, sx0 + 12 + 4, by + (bh - fs) / 2 - 0.6, fs, RK.hi, { kfont: true, df: true, shadow: true });
+    } else {
+      txt(label, bx + bw / 2, by + (bh - fs) / 2 - 0.6, fs, on ? RK.hi : v1440Rgba(RK.r1, 0.74), { align: 'center', kfont: true, df: true, shadow: on });
+    }
+    uiRect(it.rectId, bx, by, bw, bh);
+  }
+  V1442_MODEBOX.lastRect = { x: geo.x, y: geo.y, w: geo.w, h: geo.h };
+  ctx.restore();
+}
+
+/* 검증용 훅 */
+const V1442_MODEBOX_DEBUG = {
+  selected() { return v1442ModeBoxSelected(); },
+  items() { return V1442_MODEBOX.items.map((it, i) => ({ key: it.key, label: it.label, rectId: it.rectId, row: it.row, col: it.col, rect: V1442_MODEBOX.items[i].rect || null })); },
+  box() { return V1442_MODEBOX.box; },
+  geo() { return V1442_MODEBOX.geo; },
+  ids() { return V1442_MODEBOX.items.map(i => i.rectId); },
+  apply(key) {
+    const it = V1442_MODEBOX.items.find(q => q.key === key); if (!it) return false;
+    if (it.type === 'ch') { setDifficulty('normal'); setChMode(key); }
+    else { setDifficulty(key); setChMode('none'); }
+    return v1442ModeBoxSelected();
   }
 };
 
@@ -97534,8 +99751,12 @@ function drawTitle() {
 
   // v14.3.6 — 하단은 슬림 난이도 바 하나만 (사운드·연습·패치노트·백업·업데이트는 ⚙ 설정 시트로 수납 · 조작 안내 문장 제거)
   const after = TY.after;
-  drawDiffPill(after);
-  if (typeof drawChModePill === 'function') drawChModePill(after + 40);   /* v14.4.0 — 도전 모드 토글: 없음·암흑·챌린지·원히트 */
+  /* v14.4.2 — 난이도·도전 모드 2×3 통합 박스 (일반/하드코어/마스터 · 암흑/챌린지/원히트 · 배타적 단일 선택) */
+  if (typeof v1442DrawModeBox === 'function') v1442DrawModeBox(after);
+  else {
+    drawDiffPill(after);
+    if (typeof drawChModePill === 'function') drawChModePill(after + 40);
+  }
   if (typeof v1441DrawModeToast === 'function') v1441DrawModeToast();   /* v14.4.1 — 4종 모드 정보 토스트 (챔퍼 메탈 베벨 · 모드 바/푸터 0px 겹침) */
   else if (typeof drawV137MasterToast === 'function') drawV137MasterToast();   // v13.7 — 구 마스터 토스트 폴백
 
@@ -114844,6 +117065,10 @@ function resetInput() {
 
 /* ------------------------------------------------------------- 입력 */
 function toLocal(e) {
+  /* v14.4.2 — 가로모드 회전(rotate 90°) 중에는 회전 역변환으로 논리 좌표를 계산 */
+  if (typeof V1442 !== 'undefined' && V1442.orient && V1442.orient.rot && typeof v1442RotToLocal === 'function') {
+    try { return v1442RotToLocal(e); } catch (err) { }
+  }
   const r = cvs.getBoundingClientRect();
   return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
 }
@@ -115170,18 +117395,21 @@ cvs.addEventListener('pointerdown', (e) => {
   else if (id === 'orb_hub_deck') { G.titleDeckOpen = true; G.deckSel = orbDeckActiveIdx(); G.titleDeckMsg = null; if (G.sound) AU.sfx('select'); }   // v11.6 — 빠른 덱 전환
   else if (id === 'prof_hub' || id === 'prof_result') { G.profileOpen = true; if (G.sound) AU.sfx('select'); }   // v11.7 — 프로필 창
   else if (id === 'orb_hub_tickets') { G.ticketVault = true; if (G.sound) AU.sfx('select'); }   // v11.7 — 제작권 보관함
-  else if (id === 'diff_normal') { setDifficulty('normal'); G.hoverCard = Math.min(G.hoverCard, TITLE_CARDS.length - 1); G.lockToast = null; G.masterToast = null; if (typeof v1441HideModeToast === 'function') v1441HideModeToast(); if (G.sound) AU.sfx('select'); }
-  else if (id === 'diff_hardcore') { setDifficulty('hardcore'); G.lockToast = null; G.masterToast = null; if (typeof v1441HideModeToast === 'function') v1441HideModeToast(); if (G.sound) AU.sfx('select'); }
-  else if (id === 'diff_master') { setDifficulty('master'); G.lockToast = null; G.masterToast = null; if (typeof v1441ShowModeToast === 'function') v1441ShowModeToast('master'); if (G.sound) AU.sfx('select'); }   // v14.4.1 — 마스터 정보 토스트 (하단 바 0px 겹침)
-  /* v14.4.0 — 도전 모드 토글: 없음 / 암흑 / 챌린지 / 원히트 (직교 토글 · 원히트와 〈심연〉 카드는 제외 안내) */
+  /* v14.4.2 — 2×3 통합 박스: 6개 중 딱 1개만 활성 (배타적 단일 선택 · 「없음」 제거) */
+  else if (id === 'diff_normal') { setDifficulty('normal'); setChMode('none'); G.hoverCard = Math.min(G.hoverCard, TITLE_CARDS.length - 1); G.lockToast = null; G.masterToast = null; if (typeof v1441HideModeToast === 'function') v1441HideModeToast(); if (G.sound) AU.sfx('select'); }
+  else if (id === 'diff_hardcore') { setDifficulty('hardcore'); setChMode('none'); G.lockToast = null; G.masterToast = null; if (typeof v1441HideModeToast === 'function') v1441HideModeToast(); if (G.sound) AU.sfx('select'); }
+  else if (id === 'diff_master') { setDifficulty('master'); setChMode('none'); G.lockToast = null; G.masterToast = null; if (typeof v1441ShowModeToast === 'function') v1441ShowModeToast('master'); if (G.sound) AU.sfx('select'); }
   else if (id.indexOf('chmode_') === 0) {
     const mv = id.slice(7);
-    if (typeof setChMode === 'function') setChMode(mv);
-    G.lockToast = null;
-    /* v14.4.1 — 4종 모드 정보 토스트 배너 (없음 = 닫기) */
-    if (typeof v1441ShowModeToast === 'function') { if (mv === 'none') v1441HideModeToast(); else v1441ShowModeToast(mv); }
-    if (mv === 'onehit' && typeof v1440OneHitBlockToast === 'function' && TITLE_CARDS[G.hoverCard] === 'abyss') v1440OneHitBlockToast();
-    if (G.sound) AU.sfx('select');
+    if (mv === 'none') { if (typeof v1441HideModeToast === 'function') v1441HideModeToast(); }
+    else {
+      if (typeof setChMode === 'function') setChMode(mv);
+      setDifficulty('normal');   /* 도전 모드 = 일반 난이도 위에 얹는 단일 선택 */
+      G.lockToast = null;
+      if (typeof v1441ShowModeToast === 'function') v1441ShowModeToast(mv);
+      if (mv === 'onehit' && typeof v1440OneHitBlockToast === 'function' && TITLE_CARDS[G.hoverCard] === 'abyss') v1440OneHitBlockToast();
+      if (G.sound) AU.sfx('select');
+    }
   }
   else if (id === 'sound') { G.sound = !G.sound; AU.setEnabled(G.sound); if (G.sound) AU.sfx('select'); }
   else if (id === 'practice') { G.practice = !G.practice; if (G.sound) AU.sfx('select'); }
@@ -116451,6 +118679,12 @@ if (typeof V1421PN_DEBUG !== 'undefined') window.__ut.v1421pn = V1421PN_DEBUG;  
 if (typeof V1422_DEBUG !== 'undefined') window.__ut.v1422 = V1422_DEBUG;   // v14.2.2 — 경쟁 12종 · 랜덤 매칭 · AI 티어 랜덤
 if (typeof V1430_DEBUG !== 'undefined') window.__ut.v1430 = V1430_DEBUG;   // v14.3.0 — 연습용 보스 『코어 엔진』 16단계
 if (typeof V1436_DEBUG !== 'undefined') window.__ut.v1436 = V1436_DEBUG;   // v14.3.6 — PvAI 배틀 아레나(랜덤 장애물·칼/총·궁극기) 검증 훅
+/* v14.4.2 — Bo3 랭크전 · 기권 · 가로모드 · PvAI 무기/VFX · 페인트 검 · 코어 전 오브 · 2×3 모드 박스 · 자동 업데이트 훅 */
+if (typeof V1442_DEBUG !== 'undefined') window.__ut.v1442 = V1442_DEBUG;
+if (typeof V1442_PAINT_DEBUG !== 'undefined') window.__ut.v1442paint = V1442_PAINT_DEBUG;
+if (typeof V1442_CORE_DEBUG !== 'undefined') window.__ut.v1442core = V1442_CORE_DEBUG;
+if (typeof V1442_MODEBOX_DEBUG !== 'undefined') window.__ut.v1442modebox = V1442_MODEBOX_DEBUG;
+/* v1442auto 훅은 62-v1442-autoupdate.js(60-main 이후 로드)가 직접 등록한다 (TDZ 방지) */
 if (typeof V1436_TITLE_DEBUG !== 'undefined') window.__ut.v1436title = V1436_TITLE_DEBUG;   // v14.3.6 — 타이틀 미니멀 UI · ⚙ 설정 시트 검증 훅
 if (typeof V1433_BRAND_DEBUG !== 'undefined') window.__ut.v1433brand = V1433_BRAND_DEBUG;   // v14.3.3 — OVERDRIVE: BREACH 브랜드(로고·시즌 부제·글꼴)
 if (typeof V1433_ORB_DEBUG !== 'undefined') window.__ut.v1433orb = V1433_ORB_DEBUG;   // v14.3.3 — 오브 문양 리메이크 · 리본 · 미스터리 오브 · 발동 VFX
@@ -116495,6 +118729,178 @@ window.__ut.v133CanEnterGolem = function () { return !v133GolemLocked(); };
     else window.addEventListener('load', doRegister, { once: true });
   } catch (e) {}
 })();
+
+/* =====================================================================
+   v14.4.2 — 🔄 구버전 캐시 강제 탈출 → 항상 최신 버전 자동 업데이트 (클라이언트)
+   · 앱 시작 + visibilitychange/focus 복귀 + SW controllerchange/SW_UPDATED 마다
+     ./version.json?t=... 를 cache:'no-store' 로 조회
+   · 서버 remote.build > 현재 빌드 (또는 remote.version !== BUILD_TAG) →
+       모든 caches.keys() 삭제 + reg.update() + ?v=<remote.build> 로 자동 리로드
+   · sessionStorage 'overdrive_escaped_build' 로 무한 리로드 루프 절대 방지
+   · localStorage 의 ut_* 게임 세이브는 절대 건드리지 않는다
+   · ⚙ → 업데이트 수동 버튼도 같은 탈출 루틴(전체 캐시 삭제 + reg.update + 강제 리로드) 수행
+   ===================================================================== */
+const V1442_AUTO = {
+  busy: false, lastCheckAt: 0, lastResult: null, remote: null,
+  guardHits: 0, escapeCount: 0, log: [], swMsg: null, controllerChanges: 0
+};
+const V1442_ESCAPE_KEY = 'overdrive_escaped_build';
+const V1442_ESCAPE_COUNT_KEY = 'overdrive_escape_count';
+
+function v1442BuildNum(tag) {
+  const m = String(tag || '').match(/v(\d+)\.(\d+)(?:\.(\d+))?/);
+  if (!m) return 0;
+  return Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3] || 0);
+}
+function v1442AutoEnvOk() {
+  try { return typeof fetch === 'function' && typeof caches !== 'undefined' && (location.protocol === 'https:' || location.protocol === 'http:'); }
+  catch (e) { return false; }
+}
+function v1442AutoLog(ev, extra) {
+  const row = Object.assign({ ev: ev, at: Date.now(), t: +(G && G.t || 0).toFixed(2) }, extra || {});
+  V1442_AUTO.log.push(row);
+  if (V1442_AUTO.log.length > 40) V1442_AUTO.log.shift();
+  return row;
+}
+function v1442EscapedBuild() { try { return sessionStorage.getItem(V1442_ESCAPE_KEY) || ''; } catch (e) { return ''; } }
+async function v1442ClearAllCaches() {
+  let keys = [];
+  try { keys = await caches.keys(); } catch (e) { keys = []; }
+  let deleted = 0;
+  for (const k of keys) { try { if (await caches.delete(k)) deleted++; } catch (e) { } }
+  return { keys: keys, deleted: deleted };
+}
+async function v1442RegUpdate() {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.serviceWorker || !navigator.serviceWorker.getRegistration) return false;
+    const reg = await navigator.serviceWorker.getRegistration('./');
+    if (reg && typeof reg.update === 'function') { try { await reg.update(); } catch (e) { } return true; }
+    try { await navigator.serviceWorker.getRegistration(); } catch (e) { }
+  } catch (e) { }
+  return false;
+}
+/* 강제 탈출: 전체 캐시 삭제 + reg.update() + (가드 기록) + ?v=<build> 로 자동 리로드 */
+async function v1442EscapeReload(reason, build) {
+  if (V1442_AUTO.busy) return { ok: false, err: 'busy' };
+  V1442_AUTO.busy = true;
+  try {
+    const b = String(build || '');
+    const cl = await v1442ClearAllCaches();
+    const regOk = await v1442RegUpdate();
+    let cnt = 0;
+    try { cnt = Number(sessionStorage.getItem(V1442_ESCAPE_COUNT_KEY) || '0') + 1; sessionStorage.setItem(V1442_ESCAPE_COUNT_KEY, String(cnt)); } catch (e) { }
+    try { sessionStorage.setItem(V1442_ESCAPE_KEY, b); } catch (e) { }
+    V1442_AUTO.escapeCount = cnt;
+    const res = { ok: true, reason: reason || '', build: b, deletedCaches: cl.deleted, cacheKeys: cl.keys.slice(), regUpdated: regOk, count: cnt, at: Date.now() };
+    try { sessionStorage.setItem('overdrive_escape_info', JSON.stringify(res)); } catch (e) { }
+    V1442_AUTO.lastResult = res;
+    v1442AutoLog('escape', res);
+    /* 자동 리로드 (?v=<remote.build> 로 최신 셸 요청) */
+    try {
+      const u = new URL(location.href);
+      if (b) u.searchParams.set('v', b);
+      u.searchParams.set('esc', String(Date.now()));
+      location.replace(u.href);
+    } catch (e) { try { location.reload(); } catch (e2) { } }
+    return res;
+  } finally {
+    V1442_AUTO.busy = false;
+  }
+}
+/* version.json 조회 → 더 새 버전이면 1회 탈출 (가드로 루프 방지) */
+async function v1442AutoVersionCheck(reason, force) {
+  if (!v1442AutoEnvOk()) return { ok: false, err: 'no-env' };
+  if (V1442_AUTO.busy) return { ok: false, err: 'busy' };
+  const now = Date.now();
+  if (!force && now - V1442_AUTO.lastCheckAt < 1500) return { ok: true, throttled: true, newer: false };
+  V1442_AUTO.lastCheckAt = now;
+  let d = null;
+  try {
+    const r = await fetch('./version.json?t=' + now, { cache: 'no-store' });
+    if (!r || !r.ok) throw new Error('HTTP ' + (r ? r.status : 0));
+    d = await r.json();
+  } catch (e) {
+    v1442AutoLog('check-fail', { reason: reason, err: String(e && e.message || e) });
+    return { ok: false, err: String(e && e.message || e) };
+  }
+  if (!d || typeof d.version !== 'string') return { ok: false, err: 'bad-version' };
+  const remoteBuild = Math.max(0, Math.floor(Number(d.build) || 0));
+  const curBuild = v1442BuildNum(BUILD_TAG);
+  const newer = (remoteBuild > curBuild) || (d.version !== BUILD_TAG && v1442BuildNum(d.version) > curBuild) || (remoteBuild === 0 && d.version !== BUILD_TAG);
+  V1442_AUTO.remote = { version: d.version, build: remoteBuild, size: d.size || 0, curBuild: curBuild };
+  if (!newer) { v1442AutoLog('up-to-date', { reason: reason, remote: d.version }); return { ok: true, newer: false, remote: d.version }; }
+  /* 무한 리로드 루프 방지: 이미 이 빌드로 탈출한 적이 있으면 다시 리로드하지 않는다 */
+  const esc = v1442EscapedBuild();
+  const escNum = esc ? (Number(esc) || v1442BuildNum(esc)) : 0;
+  if (esc && (esc === String(remoteBuild) || (escNum && remoteBuild && escNum >= remoteBuild))) {
+    V1442_AUTO.guardHits += 1;
+    v1442AutoLog('guard', { reason: reason, remote: d.version, escaped: esc });
+    return { ok: true, newer: true, guard: true, remote: d.version };
+  }
+  v1442AutoLog('newer', { reason: reason, remote: d.version, cur: BUILD_TAG });
+  return v1442EscapeReload('auto:' + (reason || ''), String(remoteBuild || d.version));
+}
+/* ⚙ → 업데이트 수동 버튼: 동일한 전체 캐시 삭제 + reg.update() + 강제 리로드 */
+async function v1442ManualUpdate() {
+  if (!v1442AutoEnvOk()) { if (typeof v13910UpdToast === 'function') v13910UpdToast('브라우저(GitHub Pages)에서만 업데이트할 수 있어요 · 최신 ' + BUILD_TAG); return { ok: false, err: 'no-env' }; }
+  let build = '';
+  try {
+    const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (r && r.ok) { const d = await r.json(); if (d && d.build) build = String(d.build); else if (d && d.version) build = String(d.version); }
+  } catch (e) { }
+  if (typeof v13910UpdToast === 'function') v13910UpdToast('최신 버전으로 업데이트 중…');
+  return v1442EscapeReload('manual', build);
+}
+/* 자동 탈출 트리거 연결: 부팅 · 가시성/포커스 복귀 · SW controllerchange / SW_UPDATED */
+(function v1442AutoBoot() {
+  try {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    setTimeout(function () { try { v1442AutoVersionCheck('boot'); } catch (e) { } }, 700);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') { try { v1442AutoVersionCheck('visible'); } catch (e) { } }
+    });
+    window.addEventListener('focus', function () { try { v1442AutoVersionCheck('focus'); } catch (e) { } });
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
+      try {
+        navigator.serviceWorker.addEventListener('message', function (e) {
+          const d = e && e.data;
+          if (d && d.type === 'SW_UPDATED') {
+            V1442_AUTO.swMsg = { version: d.version, at: Date.now() };
+            v1442AutoLog('sw-updated-msg', { version: d.version });
+            if (d.version && d.version !== BUILD_TAG) { try { v1442AutoVersionCheck('sw-msg', true); } catch (err) { } }
+          }
+        });
+      } catch (e) { }
+      try {
+        let hadCtrl = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          V1442_AUTO.controllerChanges += 1;
+          v1442AutoLog('controllerchange', { hadCtrl: hadCtrl });
+          if (hadCtrl) { try { v1442AutoVersionCheck('controllerchange', true); } catch (e) { } }
+          hadCtrl = true;
+        });
+      } catch (e) { }
+    }
+  } catch (e) { }
+})();
+
+/* 검증용 훅 */
+const V1442_AUTO_DEBUG = {
+  state() {
+    let sc = {}; try { sc = { escaped: sessionStorage.getItem(V1442_ESCAPE_KEY) || '', count: Number(sessionStorage.getItem(V1442_ESCAPE_COUNT_KEY) || '0'), info: sessionStorage.getItem('overdrive_escape_info') || '' }; } catch (e) { }
+    return { busy: V1442_AUTO.busy, remote: V1442_AUTO.remote, guardHits: V1442_AUTO.guardHits, escapeCount: V1442_AUTO.escapeCount, lastResult: V1442_AUTO.lastResult, swMsg: V1442_AUTO.swMsg, controllerChanges: V1442_AUTO.controllerChanges, session: sc, log: V1442_AUTO.log.slice(-12), buildTag: BUILD_TAG, curBuild: v1442BuildNum(BUILD_TAG), env: v1442AutoEnvOk() };
+  },
+  check(reason, force) { return v1442AutoVersionCheck(reason || 'test', true); },
+  force(reason) { return v1442EscapeReload(reason || 'test', V1442_AUTO.remote ? String(V1442_AUTO.remote.build) : '999999'); },
+  manual() { return v1442ManualUpdate(); },
+  clearCaches() { return v1442ClearAllCaches(); },
+  cacheKeys() { return caches.keys(); },
+  buildNum(t) { return v1442BuildNum(t); },
+  resetGuard() { try { sessionStorage.removeItem(V1442_ESCAPE_KEY); sessionStorage.removeItem(V1442_ESCAPE_COUNT_KEY); sessionStorage.removeItem('overdrive_escape_info'); } catch (e) { } V1442_AUTO.guardHits = 0; V1442_AUTO.escapeCount = 0; V1442_AUTO.lastResult = null; V1442_AUTO.lastCheckAt = 0; return true; }
+};
+
+/* 60-main.js 이후에 로드되므로 여기서 직접 훅을 등록한다 */
+try { if (typeof window !== 'undefined' && window.__ut) window.__ut.v1442auto = V1442_AUTO_DEBUG; } catch (e) { }
 
 </script>
 </body>
