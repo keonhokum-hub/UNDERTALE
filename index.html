@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="ut-version" content="v14.3.7-2026-12-31">
+<meta name="ut-version" content="v14.3.8-2026-12-31">
 <title>OVERDRIVE: BREACH</title>
 <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -53,7 +53,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v14.3.7 · 2026-12-31';
+const BUILD_TAG = 'v14.3.8 · 2026-12-31';
 
 /* ------------------------------------------------------------------
    v13.7 — 난이도 3단: normal(일반) / hardcore(하드코어) / master(마스터)
@@ -1562,7 +1562,7 @@ const AU = (function () {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
-      /* v13.7.7 — Android Bluetooth(A2DP) 는 기본 latencyHint 'interactive' 의 짧은 버퍼에서 언더런(치지직)을 일으킨다.
+      /* v13.7.7 — Android Bluetooth(A2DP) 는 기본 latencyHint 'interactive' 의 짧은 버퍼에서 언더런(지지직 잡음)을 일으킨다.
          'playback' 으로 큰 안정 버퍼를 요청하고, 옵션 미지원 환경은 기본 생성으로 폴백 */
       try { ac = new AC({ latencyHint: 'playback' }); latencyHintUsed = 'playback'; } catch (e) { ac = new AC(); latencyHintUsed = 'default'; }
       /* 게임 사운드 OFF 상태에서 처음 AudioContext가 열려도 master는 음소거 유지 */
@@ -23818,17 +23818,29 @@ const V1372_GLYPHS = {
     _gCi(g, 0, 0.66, 0.085);
     g.restore();
   },
-  /* 154 세 힘의 마법진 — 동심원 + 육망성 마법진 + 노드 원 6개 */
+  /* 154 세 힘의 마법진 — v14.3.8: 룬 원형 고리 + 황금 육망성(겹친 정삼각형 2개) + 꼭짓점 6곳 보석 핀 */
   triforce_circle(g) {
-    g.save(); g.lineWidth = 0.07; _gCi(g, 0, 0, 0.56, false); _gCi(g, 0, 0, 0.86, false); g.restore();
-    g.save(); g.lineWidth = 0.095; g.lineJoin = 'round';
-    _gPl(g, [[0, -0.57], [0.494, 0.285], [-0.494, 0.285]], false);
-    _gPl(g, [[0, 0.57], [0.494, -0.285], [-0.494, -0.285]], false);
+    g.save(); g.lineWidth = 0.075; _gCi(g, 0, 0, 0.93, false); g.lineWidth = 0.05; _gCi(g, 0, 0, 0.80, false); g.restore();
+    /* 바깥 룬 고리 눈금 12개 */
+    g.save(); g.lineWidth = 0.055; g.lineCap = 'round';
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; _gLn(g, Math.cos(a) * 0.825, Math.sin(a) * 0.825, Math.cos(a) * 0.905, Math.sin(a) * 0.905); }
     g.restore();
-    g.save(); g.lineWidth = 0.07;
-    for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + i * Math.PI / 3; _gCi(g, Math.cos(a) * 0.71, Math.sin(a) * 0.71, 0.095, false); }
+    /* 육망성 — 겹친 정삼각형 2개 (꼭짓점 반지름 0.67 · 날카로운 마이터) */
+    g.save(); g.lineWidth = 0.085; g.lineJoin = 'miter'; g.miterLimit = 6;
+    _gPl(g, [[0, -0.67], [0.5802, 0.335], [-0.5802, 0.335]], false);
+    _gPl(g, [[0, 0.67], [0.5802, -0.335], [-0.5802, -0.335]], false);
     g.restore();
-    _gCi(g, 0, 0, 0.075);
+    /* 중심 룬 원 */
+    g.save(); g.lineWidth = 0.055; _gCi(g, 0, 0, 0.29, false); g.restore();
+    /* 꼭짓점 6곳 소형 보석 핀 (다이아몬드) */
+    g.save();
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 3, vx = Math.cos(a) * 0.67, vy = Math.sin(a) * 0.67;
+      g.save(); g.translate(vx, vy); g.rotate(a + Math.PI / 2);
+      _gPl(g, [[0, -0.088], [0.050, 0], [0, 0.088], [-0.050, 0]], true);
+      g.restore();
+    }
+    g.restore();
   },
   /* 155 성기사의 갑옷 — 가슴에 십자 + 가 새겨진 판금 갑옷 */
   paladin_armor(g) {
@@ -23860,15 +23872,22 @@ const V1372_GLYPHS = {
     g.restore();
     _gSp(g, -0.44, -0.58, 0.13); _gSp(g, 0.46, -0.54, 0.10); _gSp(g, 0.38, 0.54, 0.09);
   },
-  /* 158 스나이퍼 — 조준경 십자 레티클 */
+  /* 158 스나이퍼 — v14.3.8: 날카로운 십자 크로스헤어 + 4방향 눈금 틱 + 중심 레이저 도트 */
   sniper_reticle(g) {
-    g.save(); g.lineWidth = 0.085; _gCi(g, 0, 0, 0.72, false); g.restore();
-    _gLn(g, 0, -0.94, 0, -0.30); _gLn(g, 0, 0.30, 0, 0.94);
-    _gLn(g, -0.94, 0, -0.30, 0); _gLn(g, 0.30, 0, 0.94, 0);
-    _gCi(g, 0, 0, 0.10);
-    g.save(); g.lineWidth = 0.075; _gCi(g, 0, 0, 0.32, false);
-    for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; _gLn(g, Math.cos(a) * 0.44, Math.sin(a) * 0.44, Math.cos(a) * 0.72, Math.sin(a) * 0.72); }
+    g.save(); g.lineWidth = 0.085; _gCi(g, 0, 0, 0.86, false); g.restore();
+    /* 십자 크로스헤어 (중앙 도트 자리는 비움 · 버트 캡으로 날카롭게) */
+    g.save(); g.lineWidth = 0.07; g.lineCap = 'butt';
+    _gLn(g, 0.15, 0, 0.86, 0); _gLn(g, -0.15, 0, -0.86, 0); _gLn(g, 0, 0.15, 0, 0.86); _gLn(g, 0, -0.15, 0, -0.86);
     g.restore();
+    /* 4방향 눈금 틱 — 각 팔에 2개, 바깥은 짧게 */
+    g.save(); g.lineWidth = 0.06; g.lineCap = 'butt';
+    for (const d of [0.42, 0.64]) {
+      const l = d < 0.5 ? 0.085 : 0.06;
+      _gLn(g, d, -l, d, l); _gLn(g, -d, -l, -d, l); _gLn(g, -l, d, l, d); _gLn(g, -l, -d, l, -d);
+    }
+    g.restore();
+    /* 중심 레이저 도트 */
+    _gCi(g, 0, 0, 0.095);
   }
 };
 
@@ -35467,7 +35486,16 @@ const V1421PN_HTML =
   '<div class="pn-sub">OVERDRIVE: BREACH — 최신 업데이트 내역</div></div>' +
   '<button id="v1421pnClose" class="pn-x" type="button" aria-label="닫기">✕</button></div>' +
 
-  '<div class="pn-ver"><span class="pn-ver-tag">최신</span><span class="pn-ver-num">v14.3.7</span><span class="pn-ver-date">2026-12-31</span></div>' +
+  '<div class="pn-ver"><span class="pn-ver-tag">최신</span><span class="pn-ver-num">v14.3.8</span><span class="pn-ver-date">2026-12-31</span></div>' +
+  '<div class="pn-lead">🎯 <b>스나이퍼 · 세 힘의 마법진</b> 오브 문양 전면 리디자인 + ⚠️ <b>에러</b> 발동 문구 정리(<b>SYSTEM HALT</b>만 표시)</div>' +
+  '<ul class="pn-list">' +
+    '<li><b>🎯 스나이퍼 (레전더리) 문양 전면 리디자인</b> — 과한 시안색 발광 블롭·모눈·빨간 꺾쇠를 걷어내고 <span class="pn-hi">다크 옵시디언·건메탈 스코프 렌즈</span> 위에 <span class="pn-hi">면도날처럼 날카로운 십자 크로스헤어</span> · <span class="pn-hi">상하좌우 4방향 눈금 틱</span>(각 팔 3개, 바깥으로 갈수록 짧게) · <span class="pn-hi">중심 작은 레드 레이저 도트</span>만 남긴 깔끔·택티컬·시크 디자인으로 다시 그렸습니다. 외곽 <span class="pn-hi">레전더리 표준 골드 베젤 림</span>은 그대로 유지.</li>' +
+    '<li><b>✦ 세 힘의 마법진 (레전더리) 문양 전면 리디자인</b> — 파스텔 구슬 6개를 삭제하고 <span class="pn-hi">깊은 심연(미드나잇 인디고~옵시디언) 배경</span> 위에 <span class="pn-hi">정교하게 빛나는 황금 육망성</span>(겹친 정삼각형 2개 · 날카로운 마이터 조인) + <span class="pn-hi">바깥쪽 룬 원형 고리</span>(이중 골드 링 · 룬 24개) + <span class="pn-hi">꼭짓점 6곳의 소형 룬 노드</span>(에메랄드·크림슨·사파이어 보석 핀)로 묵직한 하이엔드 마법진으로 재탄생. 외곽 <span class="pn-hi">레전더리 표준 골드 베젤 림</span>은 그대로 유지.</li>' +
+    '<li><b>⚠️ 에러 (레전더리) 발동 문구 정리</b> — 전투 중 에러 발동 시 뜨던 문구에서 앞머리 효과음 텍스트를 삭제하고 깔끔하게 <span class="pn-hi">SYSTEM HALT</span>만 표시합니다. 2.0초 정지 · 공격 시간 -2초 · 전투당 2회 · VFX는 그대로.</li>' +
+    '<li><b>🔒 기존 보호</b> — <span class="pn-hi">12g-v1173-legend-stars.js SHA-256 불변</span> · <span class="pn-hi">OVERDRIVE: BREACH</span> 로고·시즌 부제 · v14.3.7 노트 손그림 오브 8종(도감 164종) · 등급 표준 베젤 림 · 리본 v14.3.2 원본 유지.</li>' +
+  '</ul>' +
+
+  '<div class="pn-ver old"><span class="pn-ver-num">v14.3.7</span><span class="pn-ver-date">2026-12-31</span></div>' +
   '<div class="pn-lead">📒 노트에 직접 손그림으로 그려 보낸 <b>신규 오브 8종</b> 추가 — 도감 <b>156 → 164종</b> (리플레이어 · 야바위 · 에러 · 세 힘의 마법진 · 성기사의 갑옷 · 낡은 방어구 · 성스러운 십자가 · 스나이퍼)</div>' +
   '<ul class="pn-list">' +
     '<li><b>⏪ 리플레이어 (레전더리 · ◀◀)</b> — 전투당 1회 버튼. 이번에 예정되어 있던 보스 패턴을 취소·폐기하고 <span class="pn-hi">직전에 사용했던 패턴을 1번 더</span> 사용합니다. 첫 턴에는 직전 패턴이 없어 현재 패턴을 안전하게 그대로 1회 더 씁니다.</li>' +
@@ -49633,7 +49661,7 @@ function v1437UseError(src) {
     orbId: 'leg_error', style: 'error', c1: '#ff3b4a', c2: '#7df9ff', dur: 1.7,
     title: '에러!', sub: '보스 정지 2.0초 · 공격 시간 -2초', silent: true
   });
-  addFx('치지직— SYSTEM HALT', LAY.bossCx, 232, '#ff5a6a', 1.1);
+  addFx('SYSTEM HALT', LAY.bossCx, 232, '#ff5a6a', 1.1);
   v1437Sfx('orb_error');
   G.shake = Math.max(G.shake, 8);
   G.flash = Math.max(G.flash, 0.28); G.flashCol = '#ff3048';
@@ -50110,56 +50138,111 @@ function v1437IconError(g, cx, cy, R, gemR, P) {
   g.restore();
 }
 
-/* 4) 세 힘의 마법진 — 동심원 + 육망성 마법진 + 6개 노드 · 3색(힐·힘·속도) 오라 */
+/* 4) 세 힘의 마법진 — v14.3.8 전면 리디자인: 깊은 심연(미드나잇 인디고~옵시디언) 배경 + 정교하게 빛나는 황금 육망성 + 바깥 룬 원형 고리 + 꼭짓점 6곳 3색 보석 핀 */
 function v1437IconTriforce(g, cx, cy, R, gemR, P) {
-  const gold = '#ffe27a', goldHi = '#fff6d0', cyan = '#7fe8ff', white = '#ffffff';
+  const gold = '#ffd463', goldHi = '#fff6cf', goldDk = '#8a5c16', white = '#ffffff';
+  const lwBody = Math.max(1.2, R * 0.036), lwThin = Math.max(0.8, R * 0.02);
   g.save(); g.translate(cx, cy);
+  /* 1) 심연 렌즈 배경 — 미드나잇 인디고 → 옵시디언 */
+  const bg = g.createRadialGradient(0, -gemR * 0.08, gemR * 0.03, 0, 0, gemR);
+  bg.addColorStop(0, '#221f56'); bg.addColorStop(0.34, '#12103c'); bg.addColorStop(0.68, '#080620'); bg.addColorStop(1, '#020107');
+  g.fillStyle = bg; g.beginPath(); g.arc(0, 0, gemR, 0, TAU); g.fill();
+  /* 심연의 미세 별가루 (아주 옅게) */
   g.save(); g.globalCompositeOperation = 'lighter';
-  const hg = g.createRadialGradient(0, 0, gemR * 0.15, 0, 0, gemR);
-  hg.addColorStop(0, 'rgba(255,229,138,0.42)'); hg.addColorStop(0.55, 'rgba(184,156,255,0.22)'); hg.addColorStop(1, 'rgba(120,90,255,0)');
-  g.fillStyle = hg; g.fillRect(-gemR, -gemR, gemR * 2, gemR * 2);
-  g.restore();
-  /* 동심원 2겹 + 24 눈금 */
-  const r1 = gemR * 0.88, r2 = gemR * 0.70;
-  g.strokeStyle = gold; g.lineWidth = Math.max(1.2, R * 0.045); g.beginPath(); g.arc(0, 0, r1, 0, TAU); g.stroke();
-  g.strokeStyle = cyan; g.lineWidth = Math.max(0.9, R * 0.03); g.beginPath(); g.arc(0, 0, r2, 0, TAU); g.stroke();
   for (let i = 0; i < 24; i++) {
-    const an = i * TAU / 24, rr0 = r1 - gemR * (i % 2 === 0 ? 0.09 : 0.05);
-    g.strokeStyle = i % 2 === 0 ? goldHi : 'rgba(255,226,122,0.6)'; g.lineWidth = Math.max(0.7, R * (i % 2 === 0 ? 0.026 : 0.016));
-    g.beginPath(); g.moveTo(Math.cos(an) * r1, Math.sin(an) * r1); g.lineTo(Math.cos(an) * rr0, Math.sin(an) * rr0); g.stroke();
+    const an = v1433Hash(i * 3.7 + 1.3) * TAU, rr = gemR * (0.22 + v1433Hash(i * 7.1 + 0.5) * 0.60);
+    const a = 0.14 + v1433Hash(i * 1.9 + 4.2) * 0.32, sz = Math.max(0.5, R * (0.007 + v1433Hash(i * 5.3) * 0.011));
+    g.fillStyle = i % 3 === 0 ? 'rgba(255,236,190,' + a.toFixed(2) + ')' : 'rgba(186,200,255,' + a.toFixed(2) + ')';
+    g.beginPath(); g.arc(Math.cos(an) * rr, Math.sin(an) * rr, sz, 0, TAU); g.fill();
   }
-  /* 육망성: 위로 향한 삼각형(골드 양각) + 아래로 향한 삼각형(시안 발광) */
-  const upTri = [0, 1, 2].map(i => [Math.cos(-Math.PI / 2 + i * TAU / 3) * r2 * 0.96, Math.sin(-Math.PI / 2 + i * TAU / 3) * r2 * 0.96]);
-  const dnTri = [0, 1, 2].map(i => [Math.cos(Math.PI / 2 + i * TAU / 3) * r2 * 0.96, Math.sin(Math.PI / 2 + i * TAU / 3) * r2 * 0.96]);
-  g.save(); g.globalCompositeOperation = 'lighter';
-  g.strokeStyle = 'rgba(127,232,255,0.85)'; g.lineWidth = Math.max(1.6, R * 0.065); g.lineJoin = 'round'; v1433Poly(g, dnTri, false);
   g.restore();
-  g.strokeStyle = cyan; g.lineWidth = Math.max(1.1, R * 0.038); g.lineJoin = 'round'; v1433Poly(g, dnTri, false);
-  g.save(); g.globalCompositeOperation = 'lighter';
-  g.strokeStyle = 'rgba(255,220,120,0.85)'; g.lineWidth = Math.max(1.8, R * 0.07); v1433Poly(g, upTri, false);
+  /* 2) 바깥쪽 룬 원형 고리 — 이중 골드 링 + 24개 소형 룬 + 사이 점 */
+  const rOut = gemR * 0.925, rIn = gemR * 0.775, rRune = gemR * 0.852;
+  const rgOut = g.createLinearGradient(-rOut, -rOut, rOut, rOut);
+  rgOut.addColorStop(0, goldHi); rgOut.addColorStop(0.28, gold); rgOut.addColorStop(0.55, goldDk); rgOut.addColorStop(0.8, gold); rgOut.addColorStop(1, goldHi);
+  g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = Math.max(1.3, R * 0.042) + Math.max(1, R * 0.02); g.beginPath(); g.arc(0, 0, rOut, 0, TAU); g.stroke();
+  g.strokeStyle = rgOut; g.lineWidth = Math.max(1.3, R * 0.042); g.beginPath(); g.arc(0, 0, rOut, 0, TAU); g.stroke();
+  g.strokeStyle = 'rgba(255,226,122,0.72)'; g.lineWidth = lwThin; g.beginPath(); g.arc(0, 0, rIn, 0, TAU); g.stroke();
+  /* 룬 24개 — 4가지 각진 룬이 번갈아 새겨진 고리 */
+  g.save(); g.strokeStyle = 'rgba(255,238,178,0.95)'; g.lineWidth = Math.max(0.8, R * 0.017); g.lineCap = 'round'; g.lineJoin = 'round';
+  const rw = gemR * 0.026, rhh = gemR * 0.036;
+  for (let i = 0; i < 24; i++) {
+    const an = i * TAU / 24;
+    g.save(); g.translate(Math.cos(an) * rRune, Math.sin(an) * rRune); g.rotate(an + Math.PI / 2);
+    const kind = i % 4;
+    g.beginPath();
+    if (kind === 0) { g.moveTo(0, -rhh); g.lineTo(0, rhh); }
+    else if (kind === 1) { g.moveTo(-rw, rhh); g.lineTo(0, -rhh); g.lineTo(rw, rhh); }
+    else if (kind === 2) { g.moveTo(0, -rhh); g.lineTo(rw, 0); g.lineTo(0, rhh); g.lineTo(-rw, 0); g.closePath(); }
+    else { g.moveTo(0, rhh); g.lineTo(0, -rhh); g.moveTo(-rw, -rhh * 0.35); g.lineTo(0, -rhh * 0.95); g.lineTo(rw, -rhh * 0.35); }
+    g.stroke();
+    g.restore();
+  }
   g.restore();
-  const ug = g.createLinearGradient(-gemR * 0.6, -gemR * 0.6, gemR * 0.6, gemR * 0.6);
-  ug.addColorStop(0, goldHi); ug.addColorStop(0.5, gold); ug.addColorStop(1, '#a8741e');
-  g.strokeStyle = ug; g.lineWidth = Math.max(1.3, R * 0.048); g.lineJoin = 'round'; v1433Poly(g, upTri, false);
-  g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = Math.max(0.6, R * 0.016); v1433Poly(g, upTri, false);
-  /* 노드 오브 6개 (힐=초록 / 힘=주황 / 속도=시안 교대) */
-  const nodeCols = [['#8dffb0', '#1a8a4a'], ['#ffb46a', '#c84a1a'], ['#7fe8ff', '#1a6ab8']];
+  /* 룬 사이 작은 골드 점 12개 */
+  g.fillStyle = 'rgba(255,226,122,0.85)';
+  for (let i = 0; i < 24; i += 2) {
+    const an = (i + 0.5) * TAU / 24;
+    g.beginPath(); g.arc(Math.cos(an) * rRune, Math.sin(an) * rRune, Math.max(0.7, R * 0.015), 0, TAU); g.fill();
+  }
+  /* 3) 황금 육망성 — 겹친 정삼각형 2개 (날카로운 마이터 조인) */
+  const rh = gemR * 0.675;
+  const upTri = [0, 1, 2].map(i => { const a = -Math.PI / 2 + i * TAU / 3; return [Math.cos(a) * rh, Math.sin(a) * rh]; });
+  const dnTri = [0, 1, 2].map(i => { const a = Math.PI / 2 + i * TAU / 3; return [Math.cos(a) * rh, Math.sin(a) * rh]; });
+  const hexPath = () => {
+    g.beginPath();
+    for (let k = 0; k < 2; k++) {
+      const tri = k === 0 ? upTri : dnTri;
+      g.moveTo(tri[0][0], tri[0][1]); g.lineTo(tri[1][0], tri[1][1]); g.lineTo(tri[2][0], tri[2][1]); g.closePath();
+    }
+  };
+  g.save(); g.lineJoin = 'miter'; g.miterLimit = 8;
+  /* 음각 그림자 */
+  g.save(); g.translate(R * 0.022, R * 0.03); g.strokeStyle = 'rgba(0,0,0,0.62)'; g.lineWidth = lwBody * 1.15; hexPath(); g.stroke(); g.restore();
+  /* 가산 골드 글로우 (은은하게 빛나는) */
+  g.save(); g.globalCompositeOperation = 'lighter';
+  g.strokeStyle = 'rgba(255,196,70,0.26)'; g.lineWidth = lwBody * 2.3; hexPath(); g.stroke();
+  g.strokeStyle = 'rgba(255,226,130,0.36)'; g.lineWidth = lwBody * 1.35; hexPath(); g.stroke();
+  g.restore();
+  /* 금속 본체 — 대각 골드 그라데이션 */
+  const hg = g.createLinearGradient(-rh, -rh, rh, rh);
+  hg.addColorStop(0, goldHi); hg.addColorStop(0.3, gold); hg.addColorStop(0.55, goldDk); hg.addColorStop(0.78, gold); hg.addColorStop(1, goldHi);
+  g.strokeStyle = hg; g.lineWidth = lwBody; hexPath(); g.stroke();
+  /* 화이트-핫 코어 라인 */
+  g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,250,225,0.70)'; g.lineWidth = Math.max(0.55, R * 0.012); hexPath(); g.stroke(); g.restore();
+  g.restore();
+  /* 4) 중심 작은 룬 원 + 성광 + 미니 별 */
+  g.strokeStyle = 'rgba(255,226,130,0.82)'; g.lineWidth = Math.max(0.9, R * 0.024); g.beginPath(); g.arc(0, 0, gemR * 0.30, 0, TAU); g.stroke();
+  g.save(); g.globalCompositeOperation = 'lighter';
+  const cg = g.createRadialGradient(0, 0, 0, 0, 0, gemR * 0.24);
+  cg.addColorStop(0, 'rgba(255,252,235,0.88)'); cg.addColorStop(0.35, 'rgba(255,214,110,0.48)'); cg.addColorStop(1, 'rgba(255,200,90,0)');
+  g.fillStyle = cg; g.beginPath(); g.arc(0, 0, gemR * 0.24, 0, TAU); g.fill();
+  g.restore();
+  g.fillStyle = '#fff6cf'; g.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i * TAU / 8 - Math.PI / 2, rr = i % 2 ? gemR * 0.020 : gemR * 0.058; const px = Math.cos(a) * rr, py = Math.sin(a) * rr; if (i === 0) g.moveTo(px, py); else g.lineTo(px, py); }
+  g.closePath(); g.fill();
+  /* 5) 꼭짓점 6곳 소형 룬 노드 — 에메랄드 · 크림슨 · 사파이어 보석 핀 (골드 세공) */
+  const pinCols = [['#d6ffe2', '#34e084', '#0a5a30'], ['#ffd4da', '#ff3b57', '#6e0a1a'], ['#d6e8ff', '#3b86ff', '#0d2a78']];
   for (let i = 0; i < 6; i++) {
-    const an = -Math.PI / 2 + i * TAU / 6, nx = Math.cos(an) * r2 * 0.56, ny = Math.sin(an) * r2 * 0.56;
-    const cc = nodeCols[i % 3], nr = gemR * 0.15;
-    const rg = g.createRadialGradient(nx - nr * 0.3, ny - nr * 0.3, nr * 0.1, nx, ny, nr);
-    rg.addColorStop(0, '#ffffff'); rg.addColorStop(0.4, cc[0]); rg.addColorStop(1, cc[1]);
-    g.fillStyle = rg; g.beginPath(); g.arc(nx, ny, nr, 0, TAU); g.fill();
-    g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = Math.max(0.6, R * 0.018); g.beginPath(); g.arc(nx, ny, nr, 0, TAU); g.stroke();
+    const an = -Math.PI / 2 + i * TAU / 6, vx = Math.cos(an) * rh, vy = Math.sin(an) * rh;
+    const pc = pinCols[i % 3], ph = gemR * 0.072, pw = gemR * 0.044;
+    /* 은은한 3색 오라 */
+    g.save(); g.globalCompositeOperation = 'lighter';
+    const pg = g.createRadialGradient(vx, vy, 0, vx, vy, gemR * 0.17);
+    pg.addColorStop(0, v1433Rgba(pc[1], 0.58)); pg.addColorStop(0.5, v1433Rgba(pc[1], 0.18)); pg.addColorStop(1, v1433Rgba(pc[1], 0));
+    g.fillStyle = pg; g.beginPath(); g.arc(vx, vy, gemR * 0.17, 0, TAU); g.fill();
+    g.restore();
+    /* 다이아몬드 보석 핀 (바깥쪽으로 뾰족하게) */
+    g.save(); g.translate(vx, vy); g.rotate(an + Math.PI / 2);
+    g.save(); g.translate(R * 0.02, R * 0.028); g.fillStyle = 'rgba(0,0,0,0.55)'; v1433Poly(g, [[0, -ph], [pw, 0], [0, ph], [-pw, 0]], true); g.restore();
+    const fg = g.createLinearGradient(-pw, -ph, pw, ph);
+    fg.addColorStop(0, pc[0]); fg.addColorStop(0.42, pc[1]); fg.addColorStop(1, pc[2]);
+    g.fillStyle = fg; v1433Poly(g, [[0, -ph], [pw, 0], [0, ph], [-pw, 0]], true);
+    g.strokeStyle = '#ffe9a0'; g.lineWidth = Math.max(0.9, R * 0.022); g.lineJoin = 'miter'; v1433Poly(g, [[0, -ph], [pw, 0], [0, ph], [-pw, 0]], false);
+    /* 윗면 패싯 하이라이트 */
+    g.fillStyle = 'rgba(255,255,255,0.58)'; v1433Poly(g, [[0, -ph], [pw * 0.60, -ph * 0.05], [0, ph * 0.12], [-pw * 0.60, -ph * 0.05]], true);
+    g.restore();
   }
-  /* 중심 발광 */
-  g.save(); g.globalCompositeOperation = 'lighter';
-  const cg = g.createRadialGradient(0, 0, 0, 0, 0, gemR * 0.42);
-  cg.addColorStop(0, 'rgba(255,255,255,0.98)'); cg.addColorStop(0.4, 'rgba(255,229,138,0.7)'); cg.addColorStop(1, 'rgba(255,229,138,0)');
-  g.fillStyle = cg; g.beginPath(); g.arc(0, 0, gemR * 0.42, 0, TAU); g.fill();
-  g.restore();
-  v1433Spark4(g, gemR * 0.44, -gemR * 0.62, R * 0.10, white);
-  v1433Spark4(g, -gemR * 0.62, gemR * 0.44, R * 0.07, cyan);
   g.restore();
 }
 
@@ -50315,64 +50398,77 @@ function v1437IconHolyCross(g, cx, cy, R, gemR, P) {
   g.restore();
 }
 
-/* 8) 스나이퍼 — 조준경 십자 레티클 (록온 브래킷 + 붉은 중심점) */
+/* 8) 스나이퍼 — v14.3.8 전면 리디자인: 다크 옵시디언·건메탈 스코프 렌즈 + 면도날 십자 크로스헤어 + 4방향 눈금 틱 + 중심 작은 레드 레이저 도트 */
 function v1437IconSniper(g, cx, cy, R, gemR, P) {
-  const cyan = '#7df9ff', cyanHi = '#e8fdff', red = '#ff4a5a', white = '#ffffff';
+  const steelHi = '#dfe9f2';
   g.save(); g.translate(cx, cy);
+  /* 1) 스코프 렌즈 배경 — 옵시디언 → 건메탈 (가장자리로 갈수록 새카맣게) */
+  const bg = g.createRadialGradient(-gemR * 0.12, -gemR * 0.16, gemR * 0.04, 0, 0, gemR);
+  bg.addColorStop(0, '#2a3542'); bg.addColorStop(0.38, '#151d26'); bg.addColorStop(0.72, '#090d12'); bg.addColorStop(1, '#020304');
+  g.fillStyle = bg; g.beginPath(); g.arc(0, 0, gemR, 0, TAU); g.fill();
+  /* 렌즈 유리 반사 (사선 시트 광택 · 아주 옅게) + 스코프 튜브 안쪽 비네트 */
+  g.save(); g.beginPath(); g.arc(0, 0, gemR, 0, TAU); g.clip();
+  const sh = g.createLinearGradient(-gemR * 0.95, -gemR * 0.95, gemR * 0.25, gemR * 0.15);
+  sh.addColorStop(0, 'rgba(196,220,240,0.17)'); sh.addColorStop(0.30, 'rgba(196,220,240,0.05)'); sh.addColorStop(0.31, 'rgba(196,220,240,0)'); sh.addColorStop(1, 'rgba(196,220,240,0)');
+  g.fillStyle = sh; g.fillRect(-gemR, -gemR, gemR * 2, gemR * 2);
+  const vig = g.createRadialGradient(0, 0, gemR * 0.60, 0, 0, gemR);
+  vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(0.80, 'rgba(0,0,0,0.38)'); vig.addColorStop(1, 'rgba(0,0,0,0.82)');
+  g.fillStyle = vig; g.fillRect(-gemR, -gemR, gemR * 2, gemR * 2);
+  g.restore();
+  /* 2) 건메탈 스코프 링 (베벨 메탈 + 좌상단 하이라이트 아크) */
+  const ringR = gemR * 0.868, rw = Math.max(1.4, R * 0.050);
+  g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = rw * 1.5; g.beginPath(); g.arc(0, 0, ringR, 0, TAU); g.stroke();
+  const rg = g.createLinearGradient(-ringR, -ringR, ringR, ringR);
+  rg.addColorStop(0, steelHi); rg.addColorStop(0.26, '#7c8c9c'); rg.addColorStop(0.52, '#2a333d'); rg.addColorStop(0.78, '#63727f'); rg.addColorStop(1, '#b3c1ce');
+  g.strokeStyle = rg; g.lineWidth = rw; g.beginPath(); g.arc(0, 0, ringR, 0, TAU); g.stroke();
   g.save(); g.globalCompositeOperation = 'lighter';
-  const hg = g.createRadialGradient(0, 0, gemR * 0.15, 0, 0, gemR);
-  hg.addColorStop(0, 'rgba(125,249,255,0.36)'); hg.addColorStop(0.6, 'rgba(60,160,220,0.16)'); hg.addColorStop(1, 'rgba(60,160,220,0)');
-  g.fillStyle = hg; g.fillRect(-gemR, -gemR, gemR * 2, gemR * 2);
+  g.strokeStyle = 'rgba(236,246,255,0.85)'; g.lineWidth = Math.max(0.8, R * 0.02); g.lineCap = 'round';
+  g.beginPath(); g.arc(0, 0, ringR, Math.PI * 1.04, Math.PI * 1.46); g.stroke();
+  g.strokeStyle = 'rgba(160,190,215,0.45)'; g.beginPath(); g.arc(0, 0, ringR, Math.PI * 0.12, Math.PI * 0.40); g.stroke();
   g.restore();
-  /* 조준경 링 2겹 */
-  g.strokeStyle = cyan; g.lineWidth = Math.max(1.3, R * 0.05); g.beginPath(); g.arc(0, 0, gemR * 0.86, 0, TAU); g.stroke();
-  g.strokeStyle = 'rgba(232,253,255,0.9)'; g.lineWidth = Math.max(0.7, R * 0.022); g.beginPath(); g.arc(0, 0, gemR * 0.80, 0, TAU); g.stroke();
-  g.strokeStyle = 'rgba(125,249,255,0.75)'; g.lineWidth = Math.max(0.8, R * 0.028); g.beginPath(); g.arc(0, 0, gemR * 0.40, 0, TAU); g.stroke();
-  /* 십자 조준선 (중앙은 비워 둔다) */
-  const gap = gemR * 0.16, rOut = gemR * 0.94;
-  g.save(); g.lineCap = 'round';
-  for (const sgn of [-1, 1]) {
-    let lg = g.createLinearGradient(0, sgn * gap, 0, sgn * rOut);
-    lg.addColorStop(0, cyanHi); lg.addColorStop(0.5, cyan); lg.addColorStop(1, 'rgba(125,249,255,0.35)');
-    g.strokeStyle = lg; g.lineWidth = Math.max(1.6, R * 0.058);
-    g.beginPath(); g.moveTo(0, sgn * gap); g.lineTo(0, sgn * rOut); g.stroke();
-    lg = g.createLinearGradient(sgn * gap, 0, sgn * rOut, 0);
-    lg.addColorStop(0, cyanHi); lg.addColorStop(0.5, cyan); lg.addColorStop(1, 'rgba(125,249,255,0.35)');
-    g.strokeStyle = lg; g.beginPath(); g.moveTo(sgn * gap, 0); g.lineTo(sgn * rOut, 0); g.stroke();
+  /* 3) 십자 크로스헤어 — 면도날처럼 날카롭게 (버트 캡 · 중앙은 도트 자리 비움) */
+  const gap = gemR * 0.135, rOut = ringR - rw * 0.55;
+  const chW = Math.max(1.1, R * 0.030);
+  g.save(); g.lineCap = 'butt';
+  for (let k = 0; k < 4; k++) {
+    const dx = k === 0 ? 1 : (k === 1 ? -1 : 0), dy = k === 2 ? 1 : (k === 3 ? -1 : 0);
+    const gx = dx * gap, gy = dy * gap, ox = dx * rOut, oy = dy * rOut;
+    const lg = g.createLinearGradient(gx, gy, ox, oy);
+    lg.addColorStop(0, 'rgba(255,255,255,1)'); lg.addColorStop(0.55, 'rgba(238,246,252,0.96)'); lg.addColorStop(1, 'rgba(186,206,222,0.85)');
+    /* 어두운 밑선 → 밝은 본선 (어느 배경에서도 또렷) */
+    g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = chW + Math.max(1.0, R * 0.020);
+    g.beginPath(); g.moveTo(gx, gy); g.lineTo(ox, oy); g.stroke();
+    g.strokeStyle = lg; g.lineWidth = chW;
+    g.beginPath(); g.moveTo(gx, gy); g.lineTo(ox, oy); g.stroke();
   }
-  /* 눈금 (가로·세로 눈금선) */
-  g.strokeStyle = 'rgba(232,253,255,0.85)'; g.lineWidth = Math.max(0.8, R * 0.024);
-  for (let i = 1; i <= 4; i++) {
-    const d = gap + (rOut - gap) * (i / 5), len = gemR * (i % 2 === 0 ? 0.075 : 0.05);
-    g.beginPath(); g.moveTo(-len, d); g.lineTo(len, d); g.moveTo(-len, -d); g.lineTo(len, -d); g.stroke();
-    g.beginPath(); g.moveTo(d, -len); g.lineTo(d, len); g.moveTo(-d, -len); g.lineTo(-d, len); g.stroke();
-  }
-  /* 대각 45° 눈금 4개 */
-  g.strokeStyle = 'rgba(125,249,255,0.8)'; g.lineWidth = Math.max(1, R * 0.032);
-  for (let i = 0; i < 4; i++) {
-    const a = Math.PI / 4 + i * Math.PI / 2;
-    g.beginPath(); g.moveTo(Math.cos(a) * gemR * 0.46, Math.sin(a) * gemR * 0.46); g.lineTo(Math.cos(a) * gemR * 0.70, Math.sin(a) * gemR * 0.70); g.stroke();
-  }
-  g.restore();
-  /* 록온 브래킷 4개 (붉은 L자) */
-  g.save(); g.strokeStyle = red; g.lineWidth = Math.max(1.6, R * 0.055); g.lineCap = 'round'; g.lineJoin = 'round';
-  for (let i = 0; i < 4; i++) {
-    const a = Math.PI / 4 + i * Math.PI / 2, rr0 = gemR * 0.66;
-    const bx = Math.cos(a) * rr0, by = Math.sin(a) * rr0;
-    const dx = -Math.sign(bx), dy = -Math.sign(by), L = gemR * 0.17;
-    g.beginPath(); g.moveTo(bx + dx * L, by); g.lineTo(bx, by); g.lineTo(bx, by + dy * L); g.stroke();
+  /* 4) 상하좌우 4방향 눈금 틱 — 각 팔에 3개씩, 바깥으로 갈수록 짧게 */
+  const tickAt = [0.335, 0.52, 0.705];
+  const tickLen = [0.070, 0.056, 0.042];
+  const tkW = Math.max(0.9, R * 0.024);
+  for (let k = 0; k < 4; k++) {
+    const dx = k === 0 ? 1 : (k === 1 ? -1 : 0), dy = k === 2 ? 1 : (k === 3 ? -1 : 0);
+    const px = -dy, py = dx;  /* 팔에 수직인 방향 */
+    for (let i = 0; i < 3; i++) {
+      const d = gemR * tickAt[i], hl = gemR * tickLen[i];
+      const ax = dx * d + px * hl, ay = dy * d + py * hl, bx2 = dx * d - px * hl, by2 = dy * d - py * hl;
+      g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = tkW + Math.max(0.8, R * 0.016);
+      g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx2, by2); g.stroke();
+      g.strokeStyle = 'rgba(226,238,248,0.95)'; g.lineWidth = tkW;
+      g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx2, by2); g.stroke();
+    }
   }
   g.restore();
-  /* 중심 붉은 록온 점 + 글로우 */
+  /* 5) 중심 작은 레드 레이저 도트 — 작고 절제된 붉은 발광 */
   g.save(); g.globalCompositeOperation = 'lighter';
-  const cg = g.createRadialGradient(0, 0, 0, 0, 0, gemR * 0.26);
-  cg.addColorStop(0, 'rgba(255,255,255,0.98)'); cg.addColorStop(0.35, 'rgba(255,90,110,0.85)'); cg.addColorStop(1, 'rgba(255,60,80,0)');
-  g.fillStyle = cg; g.beginPath(); g.arc(0, 0, gemR * 0.26, 0, TAU); g.fill();
+  const lg0 = g.createRadialGradient(0, 0, 0, 0, 0, gemR * 0.20);
+  lg0.addColorStop(0, 'rgba(255,80,100,0.62)'); lg0.addColorStop(0.4, 'rgba(255,40,66,0.24)'); lg0.addColorStop(1, 'rgba(255,30,60,0)');
+  g.fillStyle = lg0; g.beginPath(); g.arc(0, 0, gemR * 0.20, 0, TAU); g.fill();
   g.restore();
-  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(0, 0, gemR * 0.075, 0, TAU); g.fill();
-  g.fillStyle = red; g.beginPath(); g.arc(0, 0, gemR * 0.045, 0, TAU); g.fill();
-  v1433Spark4(g, gemR * 0.46, -gemR * 0.58, R * 0.085, white);
-  v1433Spark4(g, -gemR * 0.56, gemR * 0.44, R * 0.06, cyan);
+  const dotR = Math.max(1.5, gemR * 0.062);
+  const dg = g.createRadialGradient(-dotR * 0.3, -dotR * 0.35, dotR * 0.08, 0, 0, dotR);
+  dg.addColorStop(0, '#ffe2e6'); dg.addColorStop(0.42, '#ff3348'); dg.addColorStop(1, '#9c0c1e');
+  g.fillStyle = dg; g.beginPath(); g.arc(0, 0, dotR, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(-dotR * 0.3, -dotR * 0.32, dotR * 0.24, 0, TAU); g.fill();
   g.restore();
 }
 
@@ -50393,11 +50489,11 @@ function v1437IconSniper(g, cx, cy, R, gemR, P) {
       leg_replayer: { gem0: '#a8e4ff', gem1: '#3a6ae8', gem2: '#141a70', gem3: '#04061a', aura: '#5fd8ff', aura2: '#ffe9a8', glow: '#6fd4ff', glyphA: '#fffbe6', glyphB: '#ffe08a', glyphC: '#a8741e', facetPhase: 0.22 },
       ep_yabawi: { gem0: '#ffe6a8', gem1: '#c8467e', gem2: '#5a1240', gem3: '#1c0414', aura: '#ff7ab0', aura2: '#ffe6b0', glow: '#ff86b8', glyphA: '#fff4e0', glyphB: '#ffd08a', glyphC: '#a04a4a', facetPhase: 0.31 },
       leg_error: { gem0: '#ffb0a0', gem1: '#c81e2a', gem2: '#5a0810', gem3: '#140204', aura: '#ff3b4a', aura2: '#ffd0c8', glow: '#ff3048', glyphA: '#fff0e0', glyphB: '#ffb08a', glyphC: '#8a1a10', facetPhase: 0.18 },
-      leg_triforce: { gem0: '#ffe9b0', gem1: '#6a5ae8', gem2: '#2a1470', gem3: '#08041c', aura: '#ffe58a', aura2: '#c8f0ff', glow: '#b89cff', glyphA: '#fffbe6', glyphB: '#ffe08a', glyphC: '#a8741e', facetPhase: 0.26 },
+      leg_triforce: { gem0: '#6a64d6', gem1: '#252068', gem2: '#0d0a32', gem3: '#030210', aura: '#5b4fd0', aura2: '#cfc0ff', glow: '#8672ff', glyphA: '#fffbe6', glyphB: '#ffe08a', glyphC: '#a8741e', facetPhase: 0.26 },
       leg_paladin: { gem0: '#e8f4ff', gem1: '#4a6ab8', gem2: '#1a2460', gem3: '#05081c', aura: '#ffe58a', aura2: '#dff0ff', glow: '#ffd76a', glyphA: '#fffbe6', glyphB: '#ffe08a', glyphC: '#a8741e', facetPhase: 0.14 },
       rar_oldarmor: { gem0: '#b8d0e0', gem1: '#3a6c9a', gem2: '#16305a', gem3: '#050c1c', aura: '#7ab8e0', aura2: '#c8d8e8', glow: '#8fc0e8', glyphA: '#f0f6ff', glyphB: '#b0c8e0', glyphC: '#4a6488', facetPhase: 0.36 },
       leg_holycross: { gem0: '#fff2b8', gem1: '#e0a020', gem2: '#6a3c08', gem3: '#1e0e02', aura: '#ffe58a', aura2: '#fff6d0', glow: '#ffd76a', glyphA: '#fffbe6', glyphB: '#ffe08a', glyphC: '#a8741e', facetPhase: 0.20 },
-      leg_sniper: { gem0: '#a8f0ff', gem1: '#1a6a9a', gem2: '#0a2a54', gem3: '#020814', aura: '#7df9ff', aura2: '#ffe08a', glow: '#5fe6ff', glyphA: '#fffbe6', glyphB: '#ffe08a', glyphC: '#a8741e', facetPhase: 0.28 }
+      leg_sniper: { gem0: '#78899a', gem1: '#232d38', gem2: '#0b1016', gem3: '#020304', aura: '#6e8ba3', aura2: '#d4e6f4', glow: '#8fb4d0', glyphA: '#fffbe6', glyphB: '#ffe08a', glyphC: '#a8741e', facetPhase: 0.28 }
     });
   }
 })();
