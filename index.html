@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="ut-version" content="v14.3.8-2026-12-31">
+<meta name="ut-version" content="v14.3.9-2026-12-31">
 <title>OVERDRIVE: BREACH</title>
 <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -53,7 +53,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v14.3.8 · 2026-12-31';
+const BUILD_TAG = 'v14.3.9 · 2026-12-31';
 
 /* ------------------------------------------------------------------
    v13.7 — 난이도 3단: normal(일반) / hardcore(하드코어) / master(마스터)
@@ -23818,29 +23818,27 @@ const V1372_GLYPHS = {
     _gCi(g, 0, 0.66, 0.085);
     g.restore();
   },
-  /* 154 세 힘의 마법진 — v14.3.8: 룬 원형 고리 + 황금 육망성(겹친 정삼각형 2개) + 꼭짓점 6곳 보석 핀 */
+  /* 154 세 힘의 마법진 — v14.3.9: 노트 손그림 그대로 — 이중 외곽 원 + 룬 링 + 육망성 + 꼭짓점/중앙 원형 룬 노드 */
   triforce_circle(g) {
-    g.save(); g.lineWidth = 0.075; _gCi(g, 0, 0, 0.93, false); g.lineWidth = 0.05; _gCi(g, 0, 0, 0.80, false); g.restore();
-    /* 바깥 룬 고리 눈금 12개 */
-    g.save(); g.lineWidth = 0.055; g.lineCap = 'round';
-    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; _gLn(g, Math.cos(a) * 0.825, Math.sin(a) * 0.825, Math.cos(a) * 0.905, Math.sin(a) * 0.905); }
+    g.save(); g.lineWidth = 0.080; _gCi(g, 0, 0, 0.94, false); g.lineWidth = 0.050; _gCi(g, 0, 0, 0.85, false); g.lineWidth = 0.045; _gCi(g, 0, 0, 0.71, false); g.restore();
+    /* 룬 링 — 촘촘한 룬 눈금 20개 */
+    g.save(); g.lineWidth = 0.050; g.lineCap = 'round';
+    for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10; _gLn(g, Math.cos(a) * 0.745, Math.sin(a) * 0.745, Math.cos(a) * 0.805, Math.sin(a) * 0.805); }
     g.restore();
-    /* 육망성 — 겹친 정삼각형 2개 (꼭짓점 반지름 0.67 · 날카로운 마이터) */
+    /* 육망성 — 겹친 정삼각형 2개 (꼭짓점 반지름 0.60 · 날카로운 마이터) */
     g.save(); g.lineWidth = 0.085; g.lineJoin = 'miter'; g.miterLimit = 6;
-    _gPl(g, [[0, -0.67], [0.5802, 0.335], [-0.5802, 0.335]], false);
-    _gPl(g, [[0, 0.67], [0.5802, -0.335], [-0.5802, -0.335]], false);
+    _gPl(g, [[0, -0.60], [0.5196, 0.30], [-0.5196, 0.30]], false);
+    _gPl(g, [[0, 0.60], [0.5196, -0.30], [-0.5196, -0.30]], false);
     g.restore();
-    /* 중심 룬 원 */
-    g.save(); g.lineWidth = 0.055; _gCi(g, 0, 0, 0.29, false); g.restore();
-    /* 꼭짓점 6곳 소형 보석 핀 (다이아몬드) */
-    g.save();
+    /* 꼭짓점 6곳 작은 원형 룬 노드 (링 + 중심 점) */
+    g.save(); g.lineWidth = 0.060;
     for (let i = 0; i < 6; i++) {
-      const a = -Math.PI / 2 + i * Math.PI / 3, vx = Math.cos(a) * 0.67, vy = Math.sin(a) * 0.67;
-      g.save(); g.translate(vx, vy); g.rotate(a + Math.PI / 2);
-      _gPl(g, [[0, -0.088], [0.050, 0], [0, 0.088], [-0.050, 0]], true);
-      g.restore();
+      const a = -Math.PI / 2 + i * Math.PI / 3, vx = Math.cos(a) * 0.60, vy = Math.sin(a) * 0.60;
+      _gCi(g, vx, vy, 0.092, false); _gCi(g, vx, vy, 0.032, true);
     }
     g.restore();
+    /* 중앙 원형 룬 노드 (링 + 중심 점) */
+    g.save(); g.lineWidth = 0.060; _gCi(g, 0, 0, 0.185, false); _gCi(g, 0, 0, 0.055, true); g.restore();
   },
   /* 155 성기사의 갑옷 — 가슴에 십자 + 가 새겨진 판금 갑옷 */
   paladin_armor(g) {
@@ -23872,22 +23870,13 @@ const V1372_GLYPHS = {
     g.restore();
     _gSp(g, -0.44, -0.58, 0.13); _gSp(g, 0.46, -0.54, 0.10); _gSp(g, 0.38, 0.54, 0.09);
   },
-  /* 158 스나이퍼 — v14.3.8: 날카로운 십자 크로스헤어 + 4방향 눈금 틱 + 중심 레이저 도트 */
+  /* 158 스나이퍼 — v14.3.9: 첨부 사진 과녁 그대로 — 바깥 과녁 링 + 상하좌우 십자 틱 + 가운데 O 링 */
   sniper_reticle(g) {
-    g.save(); g.lineWidth = 0.085; _gCi(g, 0, 0, 0.86, false); g.restore();
-    /* 십자 크로스헤어 (중앙 도트 자리는 비움 · 버트 캡으로 날카롭게) */
-    g.save(); g.lineWidth = 0.07; g.lineCap = 'butt';
-    _gLn(g, 0.15, 0, 0.86, 0); _gLn(g, -0.15, 0, -0.86, 0); _gLn(g, 0, 0.15, 0, 0.86); _gLn(g, 0, -0.15, 0, -0.86);
+    g.save(); g.lineWidth = 0.085; _gCi(g, 0, 0, 0.62, false); g.restore();
+    g.save(); g.lineWidth = 0.085; g.lineCap = 'round';
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; _gLn(g, Math.cos(a) * 0.42, Math.sin(a) * 0.42, Math.cos(a) * 0.90, Math.sin(a) * 0.90); }
     g.restore();
-    /* 4방향 눈금 틱 — 각 팔에 2개, 바깥은 짧게 */
-    g.save(); g.lineWidth = 0.06; g.lineCap = 'butt';
-    for (const d of [0.42, 0.64]) {
-      const l = d < 0.5 ? 0.085 : 0.06;
-      _gLn(g, d, -l, d, l); _gLn(g, -d, -l, -d, l); _gLn(g, -l, d, l, d); _gLn(g, -l, -d, l, -d);
-    }
-    g.restore();
-    /* 중심 레이저 도트 */
-    _gCi(g, 0, 0, 0.095);
+    g.save(); g.lineWidth = 0.095; _gCi(g, 0, 0, 0.21, false); g.restore();
   }
 };
 
@@ -24975,7 +24964,7 @@ function v1395OnPromoted(id, before, after) {
    · 잉여 오브 = 보유 − 1 (최소 1개는 항상 보존 · owned <= 1 은 분해 불가)
    · 수량 조절 −1 / +1 / MAX + 일괄 분해 (선택 오브의 잉여 전부)
    · 분해 보상 4종
-       ① 별가루        COMMON 8 / RARE 20 / EPIC 55 / LEGENDARY 150 / HIDDEN 120
+       ① 별가루        COMMON 8 / RARE 20 / EPIC 55 / LEGENDARY 120(v14.3.9 150→120) / HIDDEN 120
                        (별의 오브 합성가 200 > 분해가 120 → 합성↔분해 무한 복사 차단)
        ② 속성 파편     화염/뇌전/빙결 선택 · COMMON 2 / RARE 6 / EPIC 15 / LEGENDARY 40 / HIDDEN 60
                        (HIDDEN 합성가 200 > 분해가 60 → 무한 복사 차단)
@@ -24990,7 +24979,7 @@ function v1395OnPromoted(id, before, after) {
    ===================================================================== */
 
 /* ---------------------------------------------------------- 1) 상수 */
-const V1398_DUST = { common: 8, rare: 20, epic: 55, legendary: 150, hidden: 120 };
+const V1398_DUST = { common: 8, rare: 20, epic: 55, legendary: 120, hidden: 120 };   /* v14.3.9 — legendary 150 → 120 (결정 75 확정 선택과의 순환 120×0.6/75 = 0.96 < 1 차단) */
 const V1398_FRAG = { common: 2, rare: 6, epic: 15, legendary: 40, hidden: 60 };
 const V1398_PTS = { common: 2, rare: 6, epic: 20, legendary: 60, hidden: 120 };   /* v14.1.1 — 1/3/10/35/80 → 2/6/20/60/120 */
 const V1398_STONE_PTS = 35;                                                        /* v14.1.1 — 80 → 35 결정 */
@@ -26428,7 +26417,7 @@ const V1399_DEBUG = {
         · 결정 상점  — 결정(exchPts)로 구매하는 모든 상품 한곳에 정리
               [v14.1.1 물가] 기본 제작권 17 결정 / 레어↑ 30 결정 / 에픽↑ 55 결정 / 만능 승급석 35 결정
               + 별가루 ×100 (65 결정) · 속성 파편 ×50 (40 결정 · 화염/뇌전/빙결 선택)
-              + 에픽 확정 선택 (60 결정) · 레전더리 확정 선택 (65 결정 — v14.3.7 140 → 65 인하)
+              + 에픽 확정 선택 (60 결정) · 레전더리 확정 선택 (75 결정 — v14.3.7 140 → 65 → v14.3.9 75 · 별가루 분해 120 조정으로 무한 복사 차단)
               + 만능 승급석 ×5 (160 결정 · 1개당 32 결정 · 15 결정 할인)
               (결정 지급: 커먼 2 / 레어 6 / 에픽 20 / 레전 60 / HIDDEN 120 결정)
    ③ 오브 선택 모달: 기존 선택상자와 같은 챔퍼/사이버체 룩 · 등급 필터 · 미보유 우선 정렬
@@ -26461,7 +26450,7 @@ const V13910_PTS_ITEMS = [
   { key: 'dust100', name: '별가루 ×100', desc: '별가루 +100 (강화 · HIDDEN 합성)', price: 65, icon: 'dust', col: '#ffe9a8', act: { type: 'dust', amount: 100 } },
   { key: 'frag50', name: '속성 파편 ×50', desc: '화염 · 뇌전 · 빙결 중 선택 (+50)', price: 40, icon: 'frag', col: '#ffb98a', act: { type: 'frag', amount: 50 } },
   { key: 'pick_epic', name: '에픽 확정 선택', desc: '원하는 에픽 오브 1개를 직접 골라 획득', price: 60, icon: 'orb', tier: 'epic', col: '#ffb3c8', act: { type: 'pick', tier: 'epic' } },
-  { key: 'pick_legendary', name: '레전더리 확정 선택', desc: '원하는 레전더리 오브 1개를 직접 골라 획득', price: 65, icon: 'orb', tier: 'legendary', col: '#a8f2d8', act: { type: 'pick', tier: 'legendary' } },
+  { key: 'pick_legendary', name: '레전더리 확정 선택', desc: '원하는 레전더리 오브 1개를 직접 골라 획득', price: 75, icon: 'orb', tier: 'legendary', col: '#a8f2d8', act: { type: 'pick', tier: 'legendary' } },
   { key: 'stone5', name: '만능 승급석 ×5', desc: '5개 묶음 · 15 결정 할인 (1개당 32 결정)', price: 160, icon: 'stone', col: '#d8c8ff', act: { type: 'stone', count: 5 } }
 ];
 const V13910_SHOP_L = {
@@ -26731,7 +26720,7 @@ function v13910DrawDustShop() {
     ['• 별가루 1,000 → 원하는 RARE 또는 COMMON 오브 1개 선택', 'rgba(255,233,168,0.94)'],
     ['• HIDDEN · ULTRA 등급은 별가루 상점에서 구매 불가 (합성 · 각성 전용)', 'rgba(255,170,190,0.86)'],
     ['• 보유 중인 오브를 고르면 중복 +1 (승급 재료) — 미보유 오브가 먼저 정렬돼요', 'rgba(190,215,245,0.72)'],
-    ['• 별가루 분해 최대 150(LEGENDARY) < 최저 구매가 1,000 → 무한 복사 수학적 차단', 'rgba(190,215,245,0.66)']
+    ['• 별가루 분해 최대 120(LEGENDARY) < 최저 구매가 1,000 → 무한 복사 수학적 차단', 'rgba(190,215,245,0.66)']
   ];
   for (let i = 0; i < lines.length; i++) {
     v1398FitTxt(lines[i][0], padX + 10, iy + 10 + i * 16.2, 8.2, 6.0, W - padX * 2 - 20, lines[i][1], { kfont: true });
@@ -35486,7 +35475,18 @@ const V1421PN_HTML =
   '<div class="pn-sub">OVERDRIVE: BREACH — 최신 업데이트 내역</div></div>' +
   '<button id="v1421pnClose" class="pn-x" type="button" aria-label="닫기">✕</button></div>' +
 
-  '<div class="pn-ver"><span class="pn-ver-tag">최신</span><span class="pn-ver-num">v14.3.8</span><span class="pn-ver-date">2026-12-31</span></div>' +
+  '<div class="pn-ver"><span class="pn-ver-tag">최신</span><span class="pn-ver-num">v14.3.9</span><span class="pn-ver-date">2026-12-31</span></div>' +
+  '<div class="pn-lead">🎯 <b>스나이퍼</b> 아이콘 = 첨부 사진 원본 그대로 누끼 + ✦ <b>세 힘의 마법진</b> 손그림 구조 리디자인 · <b>힐(초록) · 힘(주황) · 이속(파랑)</b> 3종 독립 마법진 VFX + 💎 <b>레전더리 확정 선택 75 결정</b> · ⚠️ 에러 <b>보스 정지 2초</b> 표기</div>' +
+  '<ul class="pn-list">' +
+    '<li><b>🎯 스나이퍼 (레전더리) 아이콘 — 첨부 사진 원본 그대로 누끼 삽입</b> — 다시 그리지 않고 보내주신 <span class="pn-hi">주황→빨강 그라데이션 원 + 흰색 과녁 십자 + 가운데 흰색 동그라미(O)</span> 사진의 흰 배경만 투명으로 따서 <span class="pn-hi">레전더리 표준 골드 베젤 림 안쪽에 꽉 차게</span> 합성했습니다. 가장자리 안티에일리어싱을 깔끔하게 정리했고, 문양 글리프도 같은 과녁·가운데 O 모티프로 맞췄습니다.</li>' +
+    '<li><b>✦ 세 힘의 마법진 (레전더리) 문양 — 노트 손그림 구조 그대로 리디자인</b> — 노트에 그려주신 마법진처럼 <span class="pn-hi">이중 외곽 원 + 촘촘한 룬 링(룬 32개) + 또렷한 황금 육망성 + 꼭짓점 6곳·중앙의 작은 원형 룬 노드</span>로 다시 그렸습니다. 심연 인디고 배경과 레전더리 표준 골드 베젤 림은 그대로 유지합니다.</li>' +
+    '<li><b>✨ 세 힘의 마법진 발동 VFX — 3개의 독립 마법진</b> — 이제 힐·힘·이속이 <span class="pn-hi">모양도 색깔도 완전히 다른</span> 마법진으로 차례로 펼쳐집니다: <span class="pn-hi">힐 = 초록(#22e58b) 8엽 성스러운 연꽃 + 십자 꽃핵 + 회전 링 + 솟는 치유 입자</span> · <span class="pn-hi">힘 = 주황(#ff7b24) 가시·검형 육망성 + 바깥 스파이크 + 불꽃 스파크</span> · <span class="pn-hi">이속 = 파랑(#2cb8ff) 3중 바람 고리 + 회전 삼각 나침반 궤도 + 스피드 라인</span>. 힐 25% · 공격력 +25% · 이동 속도 +15% 수치와 1회 제한은 그대로입니다.</li>' +
+    '<li><b>💎 레전더리 확정 선택 75 결정 + 무한 복사 완전 차단</b> — 결정 상점의 <span class="pn-hi">레전더리 확정 선택이 65 → 75 결정</span>으로 조정되었고, 별가루 순환 복사를 막기 위해 <span class="pn-hi">레전더리 분해 별가루 150 → 120</span>으로 조정했습니다(120×0.6 = 72 < 75 · 72/75 = 0.96 < 1 · 직접 분해 60/75 = 0.80 < 1). 재화 전환 그래프의 모든 순환이 &lt; 1임을 기계 증명으로 확인했습니다(<span class="pn-hi">noArbitrage: true · 동결 상품 0</span>).</li>' +
+    '<li><b>⚠️ 에러 (레전더리) 표기 정리</b> — 픽셀 폰트에서 점이 작아 <b>20초</b>처럼 보이던 <span class="pn-hi">보스 정지 2.0초 → 보스 정지 2초</span> 문구를 정리했습니다(기능은 그대로 2초 정지 · 공격 시간 -2초).</li>' +
+    '<li><b>🔒 기존 보호</b> — <span class="pn-hi">12g-v1173-legend-stars.js SHA-256 불변</span> · <span class="pn-hi">OVERDRIVE: BREACH</span> 로고·시즌 부제 · v14.3.7 노트 손그림 오브 8종(도감 164종) · 등급 표준 베젤 림 · 리본 v14.3.2 원본 유지.</li>' +
+  '</ul>' +
+
+  '<div class="pn-ver old"><span class="pn-ver-num">v14.3.8</span><span class="pn-ver-date">2026-12-31</span></div>' +
   '<div class="pn-lead">🎯 <b>스나이퍼 · 세 힘의 마법진</b> 오브 문양 전면 리디자인 + ⚠️ <b>에러</b> 발동 문구 정리(<b>SYSTEM HALT</b>만 표시)</div>' +
   '<ul class="pn-list">' +
     '<li><b>🎯 스나이퍼 (레전더리) 문양 전면 리디자인</b> — 과한 시안색 발광 블롭·모눈·빨간 꺾쇠를 걷어내고 <span class="pn-hi">다크 옵시디언·건메탈 스코프 렌즈</span> 위에 <span class="pn-hi">면도날처럼 날카로운 십자 크로스헤어</span> · <span class="pn-hi">상하좌우 4방향 눈금 틱</span>(각 팔 3개, 바깥으로 갈수록 짧게) · <span class="pn-hi">중심 작은 레드 레이저 도트</span>만 남긴 깔끔·택티컬·시크 디자인으로 다시 그렸습니다. 외곽 <span class="pn-hi">레전더리 표준 골드 베젤 림</span>은 그대로 유지.</li>' +
@@ -49494,12 +49494,15 @@ const V1436_TITLE_DEBUG = {
    사용자가 직접 노트에 손그림으로 설계해 보낸 8종:
      1. 리플레이어 (legendary · ◀◀)  — 예정 패턴 폐기 → 직전 패턴 1회 재사용 (전투당 1회 버튼)
      2. 야바위 (epic · A/B)          — 매 보스 공격 턴 50% ×0.75 / 50% ×1.25 + 카드 플립 VFX
-     3. 에러 (legendary · △!×3)      — 보스 공격 중 전용 버튼 · 2.0초 완전 정지 + 공격 시간 -2초 (전투당 2회)
+     3. 에러 (legendary · △!×3)      — 보스 공격 중 전용 버튼 · 2초 완전 정지 + 공격 시간 -2초 (전투당 2회)
      4. 세 힘의 마법진 (legendary)   — 힐 25% · 힘(공격력) +25% · 속도 +15% (전투 내내, 전투당 1회 버튼)
      5. 성기사의 갑옷 (legendary)    — 전투 시작 금색 추가 체력 +20(오버실드·우선 소모) + 방어력(피해 감소) 15%
      6. 낡은 방어구 (rare)           — 방어력(피해 감소) 10% (pass.defMul — 기존 규칙 그대로)
      7. 성스러운 십자가 (legendary)  — HP 25% 미만 시 전투당 1회 자동 최대 HP 75% 회복
      8. 스나이퍼 (legendary)         — 보스 공격 중 누적 7초마다 적 투사체 1개 록온·파괴 / 없으면 보스 25 피해
+   v14.3.9 — 스나이퍼 아이콘 = 첨부 사진 원본 누끼 그대로 · 세 힘의 마법진 아이콘 = 노트 손그림 구조 재디자인
+             · 발동 VFX = 힐(초록 연꽃) / 힘(주황 가시검 육망성) / 이속(파랑 3중 바람 고리) 3종 독립 마법진
+             · 에러 문구 2초 표기 (픽셀 폰트에서 20초로 보이던 2.0 표기를 2초로 · 기능 무변경)
    · 아이콘: v14.3.5 하이엔드 3D 메달리온(보석 굴절 + 양각 금속 글리프) 파이프라인 재사용
        — V1435_SIG_ICONS / V1435_SIG_ICON_PAL 에 등록 (외곽 베젤 림은 등급 표준 강제 유지)
    · 발동 VFX: v14.3.5 시네마틱 파이프라인(가산 블렌딩 lighter · 오프스크린 스프라이트 · shadowBlur 0)
@@ -49507,12 +49510,15 @@ const V1436_TITLE_DEBUG = {
    · 12g-v1173-legend-stars.js 는 절대 수정하지 않는다 (SHA-256 불변)
    ===================================================================== */
 
+/* v14.3.9 — 🎯 스나이퍼 오브 아이콘: 사용자 첨부 사진(8661… 2026-12-31) 흰 배경만 투명 누끼 · 512×512 WebP(알파)
+   (tools/cutout_v1439_sniper.py → tmp/v1439/sniper_cut.webp · 다시 그리지 않고 원본 픽셀 그대로) */
+const IMG_SNIPER_ORB = "data:image/webp;base64,UklGRtJ2AABXRUJQVlA4WAoAAAAQAAAA/wEA/wEAQUxQSAkMAAABJ+WgbSRJWqf24Y959w5DROTBWLgUkWoJhYycUZQRcW60/JufImqGJG8K+bvHuwieGElOUdu2jaRk/61/56rrImICeNFWe8CMxQGrLZYbrBcIdQSe4gIHXGu4TG1y/89MTP62bcfbzKxt2zaz1Tbmfc1UK1vdrzNru3v+2iHfc/8UPklE/820bRO/0whsCGjZtmTatq75Zz7btm3bNkvgEvCywCtX+jkiZrSYEf2HxLaNJEkze/fx3kpiu/oJEMR/voOIgOS2jSDpvtgHdPdUJbZ0uWSC1/U7Lh4+/oHBYRGR0TEOh8NucYYFB5ptHi7W67B2+Y5noCUpI79cV9vW80h58WZkwvBubmFJXbHb7VanzfzOYBl5I4qjp61WV56fkRQZ6HnnMoJdcQmISS2obOhVBqeXvq7uHJzTH2C271icS45BpbehsiA1xupyBbNu+8VklNX06SfVb7sn9NfYnBbrpL6vpizD4Xcbp656R2VWtDwbVX/t0z/DalbtzxwVmTaLE51Zn7i8qgeDi6tH9E9yWhYHrVX2OBsooy7hWbr+oZXNC/rHWcx2Z78uy+GCRR6xhY0DM6un9N+wW2YGGgvNHhjkZi5qfaluy3/IZnWYi2ItvO9mWG69fnmH/mPHBWG+fdLxSq589HaNjABo0GS61xEDsxtefTkSo4EhT9zgmGauhRZ0jP0koyO+fYEmM/ybsKIewwYZKUHc7jK3BBd0G7bEqDG+fOvRacUvu31inYygXxSMCeVucvWb72Q04XOazyVhZU8/nolRFQrzeVxZTG+Z2hUjjB6iM0hIufJVjDYKdPK4lVQ3vkNG3XG67Jg3PHP61XMy+sRe15gzAssGvolG0A/N54sI3dCWaAijnDtXZaW4mql90RjmejGmqXswsXnmRDQI/OngFBWWktrmL0SjqD0nW6bniKT2RdI030E4NcS3LJDmQVwyL8TUz16IBtJ4/MI5IbRq+oQ0EuIhmw/8K4b3SUOZ3HtwLnDN12+RxjIEJ+JfzdSH30iDqV8lk0BUk0oazXD+DOBbMX5Cmg28d//ouZGlbJKmkw+u96ET2fKJNJ+Fjhv3stFTYQD/xjBokh+uChOo25CnSHQzwgguMVzSnm8LKyA42FXmqgViBzwkI/2tskcMIR9wlPjcmxemsAcwRJIebwlbGGWA8oDlBmENIkY3TtDxg5jDX+DQ5gmyX58Se7gR41KKu68Ki5jLqNpKH2wKk4jFkA7LGfotbALqeI5y16nCKiYYjXBQ15owC8SHQor+WNhFceVAjN6KDMIyhI3CFaLqCzFNPORj0IrtXCe2+SU4glFi5YgYh4LukzkszCPe+YmykhlhHw/puVi07rMwkMvufjcYNf4UFgpFpwnq3iEmOm5H+jxT9uSQ2OiMntdhEvQXxEiKS/tbaRgkZvoCvV1uGCN2+ta7Sq6BGIrWUQpmhaWC3aR4gZgKd3SywbBUJbYyQQ+jvpS9J8b62Tb176P8A7EWsal3fy1zEnPR0DfM74m9fpa+3UglBrOe3adggVgM7Ndqo0OYLKxXtQaDsBm9T5XGMWK0b9GjPoNBYrUv+tOHEKknZoP2psfwyQW303f60ovo031I7HbG0JP5gsYdYrjj6v2YLtL9JJYL2dILSj4L03n0Yr1pRtjOr+vDYPmwMJ6gB7ISirCesH1Rmc4j3sfw1iWlqtaJ+X55yNqm6AuxX6DtWqNBAEC0rCaqFwjA29US7jrGIBW02mOuWxMQQDa2SY4qMDBt00ZiSIDAaNFE5sFvJIJJewfd3xQoiKM1slUBg7E1/8DXAgdjW+6hHad45C9ES5T/IEA4WrKONggkKO10mT8WUBCtcG8LleyBVlJDzAssjG1kBlEEGHKwBar2kEkeauF3CwQN1P8rv+cCjjhQO7ptdILUnhVsRuDhVnen4UMBiKNmylYRSq1mcaFRgYhrvSExW04xymNbrWR9IpDY9bUmhFUIJrK/Tio2cUrurTMe8jgBhahRXKzpBKnwlNRHqkpQsavqSwb/kMDirI38b2ilUVuzkV7gAqnsFlt4ZXXdIXSYACNWVa/hPmLZQzVJTEwTZOLCeqg/wSxEPcrSswKaQC17AWu5QC0NVjJlvCCwgdRRcGoX4ECq+LqIXN9JDX9vI+goy5M4j10W5fUFmy+wSx2liZsR8LiWpuYEvaCl9SWnBD7OwmPm+/hlUnbv30MCIHrROeMtBLOSc8ieAwIhjYLOMt8wTMu50tzqFxAJi1WcVBQzKUXdOYqJl3riF+MCI2ohc4kdHDuOMo97RCEgiZYg/SuSUUrQIlCKEp7yU1jmZxcoOexiGS1/lKynAiZ4doHxj2imlpvqMzQL5rYXeSNwQmS2Ff+OZ2Be2gVQyBsmbALRlFkDRK8j2i/MOWreTZAyybjmbMA0esY0aVuYZsj3c4+ACtl+DHWiGi3b2RuoFswlNdFBsHoBmYZNx3DtW89Uc/iJa8E8NAiwmCdQ3Ctkkz1ZOo6+IFtYDiqPkI335XiWr48IWrE9Q83pLbapZ9g80hq2wTJ4zAi4Yv20sR7doGuJXUY3uWh1y8kOuh3HWloJXrJ2GxEv8S185V9UfDNZR+E2vkHX0SgA03V5kgcQTmMN4TMI57EqWdYqwumqVFq6U4RzWeMx2i8QE64IlD2EccQKk8kVjHNNJ28T48RXxIu5wDh9KP3IBwQyYyregyj3hSYnS1xEue+QvIHUVZRTTw6XdoRyvLeI00j4FpLbz3DONVFrfBTnPBLTxak4Z5FGxi+cE0t0mtrHObs7MWKMAE3TnhhNH9JxU1LPsR7pECkETCKdHUq9FvarUr8hnV6VpDa+i3S8NUlv8ATpwExyw+sDiC/3Yt2rWOaOgnViCRnDBrHui0hwG5nGuvCEPYUtYR01IWTYV6yjJHSdrGKdWsLGYnaw7ngkpAw7wDpHguTMOdbJ/cvUCthsmTa002V60A7LD5DnEdqFpZSdsD88ubxAu49j0XDiDdrBFyUnR9DOsLixwAm0U1lsOzCgHX0xadg7tAMX7abn0E58cYMhC2gHprSdYf94Fq2infni1PEK2nn885//n/z/0f+50/+58/+90/+98/+7k/93Z//vTv/fnf9/d/L/3Zn/d6f/353/z534nzvzP3fqf+7c/9zJ/7mz/3On/+fO/++d+N878793yn/v3P/eyf+9s/97p//3zv/nTvjPnfGfO8U/d85/7qT/3Fn/udP+c+f95070z535nzv1P3fuf+7k/9zZ/7nT/XPn//dO+O+d8d875b93jn/vpP/eWf+90/575/n3TvzvnfnfO/W/d65/7+T/3tn/vdP/e+f7cyf4587wz53inzuHP3eSf+4s/9xp/Lnz/HMn+ufO9M+dyp871z93sn/ubP7c6f658/1zJ/TnzvjPndKfO+c/d9J/7qz+3Gn/ufP+cyf25878z53anzv3P3fyf+7s/tzp/7nz+3sn+PfO8O+dwt87x793En/vLP/eafy98/x7J/L3zvTvnerfO5e/d7J/72z+3un+vfP5eyf8987o753S3zvnv3dSf++s/95p/b3z/nsn9vfO/O+d2t879793cn/v7P7e6f+98/u5E/hzZ+DnTsHPncOfOwk/dxZ+7jT+3Hn4uRPxc2fy507Fz52LnzuZP3c2fu50/Nz5/LkT8nNn5OdO6c+dk587KT93Vn7utP7cefm5E/NzZ+bnTs3PndufOzk/d3Z+7vT83Pn5uRP0c2f4507Rz52jnztJP3eWfu40/dx5+rkT9XNn6udO1c+dq587WT93tn/udP3c+fq5E/ZzZ9znTtnPnbOfO2k/d9Z+7rT93Hn7uRP3c2fu507dz527nzv5Pnf2fu70/dz5+70T8Htn0PdOwe+dg987Cb93Fn3vNPzeefi9E+l7Z+L3TqXvnYvfO5m+dzZ+73T63vn4vRPqe2fk906p752T3zupvndWfe+0/N559b0T63tn1vdOre+dW987Ob93dn3v9Pre+fW9E+R7Z9j3TrHvnWPfO0m+d5Z97zT53nn2vRPle2fK9061750r3ztZvne2e+90+d757r0T3ntnvPdOee+ds9476bx31nnvtO/eec+9Eze9ywAAVlA4IKJqAABQHAKdASoAAgACPh0OhUGhBVNPJQQAcSgOwHYfF+j9Eb+LzfLD/g/7//lf9H/c/2++c3dR295kPnX7x/0P8N/nf2o+Wn/U/bL3rfqr/2fn/9Bf8X/o//C/vP+r/bzvNebf/Mf+L9zvc+9Un9B9Uj+o/9vrzP7x6snmzf+/2nP3a9LrTNfc/74+sP2N96fJns3+73OiifWW+knAm8ichCBD+FxuPMn/v9Cn/zEh2bma0kMS9HQmuFcQDeUCD2VyuNHbwKrrLv0xeRyaZAYRjVTdQW5SbBdL9Olb7kUCe0ZkDgmsV3XRMSKXiziFhIcnzC3AO251VfrQH8Py/Msv840PSrX+0mdgBmTH/HwraOKj+1ZCvQ7R3gHfxZYLzFhuxAFoA62TmMS27vKtX1M876+q9Z9InwKqB/0CPUuQlnhCccTqusQzOLTylZQPjHKzOSiE8RCPwF4ni2H7/7v6Oc0YRz7RVcIPWqcDOW5YKQ29hBJtcf9ASEsX847K34nnrWtcv1C+zYZj7U1nR70gIxfX7CFzIk0TrXyDyUJoxYjl4nP5XsdHJSqAIt2p7uENC0qrEpQP6ssqxG/ecg9vlrhAK4ZR6znEMzPkKbVlmIoOVUh76XB21WZhnWOQ/xgNe4HITpLJadskB/ODdFLQmHNrQIvdrcM9JXfmx+mu6XmpCmSBL8yEEfhjdjYm+TI2C8hNWA+l4QBBiXPrr5ORgZM2W0Y73TKeDFaKBvKlmlb18OftG/HClAUrMVvzy0GGEn9/oV+5alB5MRWGsKObrygYp0piu8A0vUTpUyVXONXTtzgQZvHtBGj/OQuE28cUME9wlFcJeX00LlVPCj0uM51dPw+Fl9S5WoQAcNwlt8txb+y6uimEv0e9qs3791AnVaxVXn2HoOaIe1wP+udVm5BWnmF5jfdQGo1BT5UuOUkyqvdxeIPKhjYbINII4PTadmmISOe7c6qOzdG9xZKXWT/5Ajv1R6JFMfqzl61NnPCIoKvzP8QYfXUGXUKY9GRSX8T/q5hSEhgUlDXmQYPlfz8KHX5RM4AdApk5i/hnWC/YdCJdwDBgMUGNPt3Pw5WtgnyuVY4/QA+TmoLe82WOXMaFsqmkk8gdLPNamIrufc+HrevsdGnX2H9xVZjkk/q3OICV+kCS7drEEEDZPNQLTZ9laHtvBB3pyOgb9VLOr3CbSafxWW6zEZeCkbB8+r5zvfGvNW7o9vKDxO5oxTVLaxozeHkIw7XGJ/Mkh/wLTCU/R2N3gx5KTUcO8IwlBVE6cW2JK8LTf/Z8Xof/zQm2sNiSsl/Aj88zbIqO2asRFMw9/KoTfKGlfGwAaqolxDM+ZL/ecsWCFtsAoPUeowP1nGpzBmwdvLDsrwI6akjXePZGNBbMnaJGBUJr6xFkLj3wnXJNYp31VIrQ0hcmF/ZeH4W3VWPUbiLHBElr/QwdYiuZiU1Oi569XueufyMwQDmyu3PNhPMvzYXo+MpE5vUnkwJrt/8oZRP/JzG78MrZ7eeom3atVo5TQPmwBaUbxniEaoFV5LFUv+GuNOl0xpbmzvZEjKmD1ZT5Wqxoynng3rxXlXDF9G03VHsFPN1C2W7yvdQ2YOaHF4/V7SOWVF0Vsi08vMTXfDcSEVad8ey688p1ZN6p1mksayT33Ol6X3AaCH4NqMWrqewBEuNQ3dT7hnxGUWqQyXG/zv+nfy+xkSWn94jYerbyLC8ABVDVILss1puBbF0gJxk7EVwiixe5Pj2Q6IwWwH89UFffwH2j+He9agoPoX6GX/+TuOqtGih/q2OVK5UrHYC35ejqvLK3Olp5INgN8wwA0MDt0vDsz8DBw9Pmq1QRJooGGgg1fwqSBkwiqbF0TlqnbAWDTrnveYzVlFADekY/9dFZzPwAGh7HLfqKIFVCgBLHzPYqsHTJ6J41ohyZnp5DLw9lUVPt1ZyMoU01oiyZXoaOlHZ7j1KedFdU7pGTtXQw93JNAHNdAXc7X6fVR0rRwNKd9MdmrkI+8TUQXBvf8uAKoB3qSsFeHsWbofOT3KFp2XegLDhjpki1nVxGtSilycTs4Gxk4mJq9zgPEPb1Opk5FdxDled5DfUiY7gv6ejPJypVUQBHgEqw33VT6jh0Eb5NrmaNMs10gfITcVrZEQouA6mbAkIvB0AaLSoN9jPSvHC80um9TWpE96MOk80A/QG1O9pb2DJVCC04eUZyrSFmQ3B8khH0a2hr6UQjmSmWUgpvZKYB81Tka5H9dCKnQ5dLGnV7qg5gsl2r7Ho7NBqzpMIxBMwRI2ZV39TDLUGmZYM3bvImuS6MzD30TXpaZfE76JYOp/AbzzGdHvz9Vi22oM6oA/p5YT/mGhB0MQGXvtXcPqXXcukb+xLK0ai4t9zUjaj7OXhM+5qWVO4WGMM+ACxbVR7EXLXioWDAolSP3CzZnobT+VoAFqgFAOpRlFEbj+mBvsjiyhSUp8vGxF8SmqL5V5iLEFcczH/8rvTat+wXWNl9Qti8kmOAfsr25BQA5XI+exqGg2nypypnkpTee+207CdY2HtvycT3nyNAvrEhd9vMBheTvgTu8IMwb98viPGfXCf19fDC9tagNMMcbbupANs8W/mNxUTEq/q3cz6Z5CYFqEEDlr/3XJwVIa/Cy8zaP4NA+JRm2j15UOH5R/1SUsgxAUXEGucVRt3LL5olKA0XfEQaY6xAoj9oyUyLQxMe3BrOrlSYRQudzi5nwUxzM08ji5mHmfEPmx/kxdHI36dLwHH+AIV1TfGIp0+qKMT/lQ7KhhmNFWr6+Dxea2MyX73WMOiDfObguGAJ/TYjjf/+qblCEfpxo2xwnKd8yVRHoFF7J/74CCBOl981UmaU8MIm8w9jzGK6CFRDZo4j2KNMPNnND/zCTj4xToHOEGc4UUfUiWfjCJMzAVqbIJccvMHKfF4JFMK3wF1aNZD9pguST7EP7AXofd1yIGd1XcWMmIfeA4sqb/v+e7OlzLWMXFz4NEAOTpIUjte8GUuqhEB97y4/GaNDfvKO2O4Ar45FSoQdMPPeiLru2NY6d5jOXCK9X7bY8ONukNoe5LWIlIkRfEoFHv4B2wG8sjW9w0zuS10O2/sZnooAPCZFCYu2CXAxMKCTyECiPNf1D6iGqEJ1xsTuAn+B6F2215EgWiulmdg+xXIBFvGCRKsTDutr0gVsbVcmazvIkjScj3X7DFgcgSRRGHdohIti69IkTEA3aQfxqt/PfbJDHl52TIEpu6t/fk8VBSVDhPVXMBK0Xdvg7QWUoRUUb5E0GykKvHNrCLOL1HeHgbv11G4fh51wXZkeScxVv//IoU2QNc80rQFzthHE1uQhqcWFpRFCG+yIZkAO52YYzYn69LzYptH+SIjn4vPAHmeTjQQklaOK1AE2PkVX0wwBBC7B64ABUBkSkHFlGZBJIiFanrHalu4y/RnraVgFFyRQgcRkS5qVDhMvH0tMh1U03VviGGZ7wnNYAjAUt8lq9GeeUWQt8zdcPEa7rbInzMSclhiEulg9RXuhtnbCfZxaVUNeumbLSDYMLC+IPNSJKw+cwuLJHzoV67nH1Pb370QYKUILP2LikqY2gDuHAv/uHFdsS2iakD+0YDBUZa9bM0ahu1E7evc8oOqf0iWl0UAq0EU4nExxpSILEVJydOZcYQZToXg5zaX8/BYVhhL5gQgNObf7kYMN4nwf1AkrZZk8zt2x4s8r2L9SrgDiDgtxIFIo51PKSj21rO9CqtKSTNX5An2Kfc6U3eSCJs9mY1dapVeivhKj0qdJQkE4SWgHe2xh71HBT8BqW7xiMavSIPIITzcp1SKdGtT/B/Nv7qtE66U1w00sCxseIrMZAuPyZhTaKcSHdlnYyapL4O3nvo991VszOKKw1gtTXx2/ViTZa0X1bkSrTHsRLLckh/XkkAPIpZoESPDdFIZ9dSlClxF6VsUNUEaTLNGS7sB8zUnS/MHiVu6Hj6WIanefn6Dr/E6WgdSsQWEnweggOBEfMrm2Dei31eXMflPr9ll40Pv+H+2+LADoJr2rzxXeZjyIeVBHqJpPd/7Uxa/vAd6yxxCUpxHfR1UprLt3L3SpTuczoFVUyPwZxoEYhCEUj2QPVuE+Chs+iwidue5sOtsZzzaJ+6A+x5GDfmziU8m5P9r4jhUGCXuWFIlPCJ6ZjZNUQHSmQ7vnPi3mF5iKdH7aRTIaRB4aztSuBLsN/F2Tb6NX5BThZzwTo84xuGiikhtq+pSA/m7tYSWknx1roLegJqs1+5aUSUqxdD77h/6FqaQMCspR6GdMLCvOEEsD31BAs8r6vV9Ny3qyPfGzpd7L9ZVmFbXJJGV4ms468j76lOj0a21mkSNqFuYPHjosz1sAhv+3m3vMGGYdbkHLJvmiKGYDO9DrXSQtMjjsHEhh7PPtzQHK4N4efBuCAFECPiJOcD6mDFJDnUwnKxqsQXszbJeAU82miTX8uo55nflfTx8nxs8TmUOLpUhk/lTzICLwo2iS0GUqCOdjjQJ5RKUjo/qLNXhnU11Ts7jp5mxKekr/v/o7jLTQ8lnAldqhKTJUO1rLXr+FX5tF/UX3b3eZA8CnG9p0BA+a+fQj2HNGIkvJL/ERRGPXZibi5lfyR1b7v0rNPwkj6iMCbNLlh9dshdoHPMSbDyCdXnOcGGQO5PHBAUpC3VRSsW+/uHyeai67FktWLvnPZb9Rm+Of2VreiJcz6mM3yEfpYXWZCEfv/IDUo+NPl1O2PZXESYblNEXbaCO9wbKD92+TuIUDioVg3zpeXOMykGch13y/5TsVj5aXZfdsRzt7ZGpRsm7xuay3osG/5SkjwuwV5G9xgYb7WFU0KugTMagV8IM9a8giD9FQw9DcT/dIYRL/3K0xCSjw/gpsQQkyTgGMuK19/uW+llRyQ8RcLWe7d2CmNfqy5Z7TgzzQ+cn+D7hjx/8p2wE+MDPs6WY5ogZY+XRWYLl9Ec/Nc7OK+ivM0mpc46L9eYYB3KSUChV2QvLqU00Kd9bV2soE80HpIfPxipeHw5wuGSeF0arZXe/CV4262/AxV0ZhKC1StZNotjqYN16kp7U/fIm4b5nl7oXo7itO+ClRGTuiAgWdxzIvxzCNvVA8oRgTIfBNyJUFjm3NgxujRN3CC75hk/RUu5xfOT/HkSzr4i9EC0SzwMdmdUmH9gl0nC5Hv2balO6DOmrDKc7czdISRhrW+yYYPbOdnnmBnDc6s3loZ5Xh69eRuNh+qgD8VHVNcwWlKCeAo32k/fB7TFidChhDxFty/fQuEPa/L6g1NSHoylvM0GZHD/LF0qHMRruBJi+ZSzxJkfZlV2SEWLfom8HVut8E3Twf05LdTsvvguBDFPBwA051nJJZEkaTjwiaGfyNkRvSY9kwnKVOClRyssYRHGqcXuLS65ZE8/c/CghbPvOtZHtqhXEOCMpDVSeZwsba9fgJYlJbOjnHUShWNNj+heDNfIEpGLFg2B4hG8wpKLFeG5D3BkxCESCSFRAlC6eIYh5Iy05hFe4LbLbnv7T/cf4Cms5Ewe3d8i3Hm3mZ72gv9jieRNpcuQIxrQpxlYRwtxUAM3I6OuwHx/N9yzMVvxV7xNp6eZ8uca+44lnDh+T7XhKR0rcY/6R3/8hM9s+RwIwTYv9l7TUuSpMMBROGkui3vHfZrG561i7mkqFVl3/iAK5mtSJu0/uKpzGyTf9Yn5DzhwPzoMOlTSW+u9mbszi4Fh/1vDtjyzeCtIrZ3HCm8S9b3gSbexmqpuP4Y/b5JFUEv9BI/7PUe1Q2VMSOnUiP4AD+/3EwAAAAq4M9EsAQGoKiLe2RVGhUMi7//TksojE1Mr4tJSXXaQm0VZL7vC/XZpn5uqDI90FwMCkG7dQ0ezmBB04WR/EDxuDeUtnKF1/DVs/RvVkxAEqcESYqYkpm4YSVrjKI1lQxWsCwF56PLhrZMP6M5ivT69ahNpKgWgSa8r9GNa2xXpwh9AKr8n4yAMTNECW8Wp2ZD8bRUhAkisW9sOa+LTqZan0yXTNGYdczhgI96Vg8RdpPbp/TrehGdZU/svL77Ov5fSsJp01yl63+vJnKsi697TYAsHu8sgI6H0frn58PkGp2MEtRslr6H2CZ7nKm9JbfYeh1f8a91AVATVVW+c+/qdjONWOLL1cjmSrmqxXZhmBBT3o21qrRD4mVDXwCz9Z6d0j/dIN66zwpDe7rQCL5YeFWZJC9Rb8VF2nc0qmJ0UOPs7YrgG1YOaYVs/Q1CnRTAF+/shkg3v5dH6jPA6iF7fZp0AAAAA/Q20UXjJxtp3LSXNX07SmAq3QWvyoe+z7l7hrmyJ7RLDUUTElRkNMblrIvHgBH5FsWIOWtC8Ngc53xrWnO7pl7jV/p1+WtADVGqxlzHQke79lkbZGy/RSsAB8o5Y4YiwN9KyLe/THJyytlwOeaSe2PX1vvIQ+rtSWE2x1lQdR6IMETtS0qdUkXWRwMTyqZw6fs5vuTggdxMC7ySmix6NjxmfR0Oz4KAAxQ4YLFfM9QF3T7JUSwIUgXcYNej/wqOnS/WCUo0SWinJsZNX0b0kUVq0RrTfjx0tTdQR3aBRy6iPF6tKHbMeEOzw8fANQ1iQtYkx6tXZY4aNgiE8G6YP0DipCrl1ayKqlFmACeUFTfa3IfwG2Xk6v+h8MyVKCfwLJ35CVf2QEQ1E7j3gB9sZPdaCZOgd0tPQgrmGxeICxseJg7nuKY6Pr8+gAzD3WYW5xfe7xDAZbm+KnAexaLJwyengvrvjvVUCLDTScfJEtZSEIrdAvmrAvsN1Eymgjd/zT9tpvC1ss3My1yzwB05IqupbgEjpjCZRIG8a8ax+0t5kuOsuuwuJqZmU6lTWgFW7R1iZc1OUqK2MzlmL9g+Mf6olw5gGr/zIvxru9CA4miwVIisBmL+/A9ZgyTSGcXLDqJcZ0/Vz04rk/CCBuAiLkKzVEchpS5RFEUlspyDmrk7ECrXhAAAAR6+dNZFfElMNO31Aa61Z/LfhI/vJNqjWr2cCl39gIIhs4/9asdsllBaJt4y6jLMKKiY1c2v5MfxXQBmVfRCLVe0onkZNMamICBEhwyUJlEe02r2d2FNX9ftTMufYRnBOC3ZCIQXSzXfzwc7Z3wjsYYrC15h3l9VW+RjtDEYJu5qJlNI8HwT1ZY0ivfoguNwKyiD2u4iZNjq9Zb+Llq6SmQf6Gz/1OK0Dz9Tdy1DZvc9p16X2quwMkNSXWJ7BDcK3Cxw0ZJsfeAihf3oYRShLIR8QuX6/KW64WwUlTptQuPFjf4194D2xCdtHWDUlEnOOrLK7yYBCNkmaoT65Lmd0Clh2wfHczApkxQhHsFQ5Avb5gMD/UdQkgwN34KYdaYGytsKF8bp2kB8Ryh2/B8iznJUnBo6Xtb3vND2SMLpKnK7gTqx1OE7IBXFOObVd3d8oWpflSK/UkuPHAlky0Zq1NTGkW237Hnw7zUN+CzZHvR+YGpJ7Tv78jViEq0qsCWtGOmLZgYBxX1uW5ZTD/g2PnLahTHBziPgOwTv+ONsKM4CBUTVdtOQodhLxeHRKXSU+vN85aoSAN9z4kzs75pBbyUstiMDQojHjjpKNql902Cnn/bNkkhiXclkI3cARbKGABCgvNjDWR8QLizCiwFSa8/8AUPwQHsyZ2WOJ6B5rGoV5pXP66mS/dk0bBdFgq8HAtkxuYFVubUUjz/Dlayhs+rH9yD913nekTqli2+PmbllnIw3+ZzxwISdkBbv3H5SVC1TYlAgk4/5zHN7F+b4MKgvoH0EoDWlHtnVGbkyoD26dMxMfs/se/oeLhniHYx9wasusLI1S//TVm7y7sn8uAIp2A/FbJWG0kRv7G47ajXpRoSYEBqYjTu2cW6O1N8mzUG2q69hN9IYfAbVCx0280s9PobS4jBtqPnBw9a1/CbrtvNB+yhYPBac5U0BCvMACuZhVmcd7xM4n9BIE05QuQHCiRiMMpwMWjFYgvt6gbVM3ycxYy3IvsLE8YC2GQg8L/XmaVUrfFeJ/xOeJjtj7gYhAl6WjV4AeG26CX/dXrLXKmmTFEKL6uwTpQv6XiCbdfNKX+0zu4wgVzoQcnltOq2+IeYX4Gcj9Spv89J+RtB4OJhxu51frc5wrRZqy8Lk28FMKKkQX5cVbk8ZpB1EJJIgaI7YDGV93ONohzQrWZXg7H9bWwCgsFup9qp5hh4v5Dp7Nec24KgjmQbYg7C72Vu0+N4DQill962adO7L6hJAKY7cYFvZmHwA0W32vIFFeUlH5+OgnfY/vrbUqjJLIIAcTLDXfGMFX1giDdCgWmAMXrrjrwycWv1Nwh38f0jUyZmz+LAl55bmLZ1R0C9/IWiTHL2Ju4MmFaFMdQSHMuu90o4Rp9RH1Dr1DpdsFTVkdMCCz7/0fV72TcFNGA4JLgsAdztK/0A3lEBETKJJybmTJKGNeIiloY5bcNCdtIchHV+VcmXtbrxlTPTHzlfb+5maxGzIEV27uluNlwHjSQCd37v6xSIKhoEcgTOz3cIC1v1MyrbDyRnI+2n7jdhKfuRespAZlQyuYayOYLS7zhv4zIWnd9cES3SxcVBBmS47Y0lM3tbga8OwLlRQkUZ5mC7O53s7jVDeFksYgUzdcgYVlbvExgn+KhM9Yk0yLEZZdFwsY6OuhSGjhCFUnfXguyP32BhZ4/XU+s5g6EMaD/L1Rqssv04tc5uPpXVFcqEMPSqVDuIwT/km5zcQEgmt8O1JxM+DDVZN75iKQzxXVeL0Av21WrAHa5L3MtjEFEMgQzY8o1q6U7Acnf8LOCypMr01NRf0VZeurEPYQ1uShMvJHvKRBV5NpXJS7NC6Wgd2uwnsov7Rfw0pwFnHjKmye3Q1VAZuIwSypQlf1+HAGuMg8VGyISLm4j12iP3mXG/JYVgA97MAYADvm4BQ0aYT/FyG0ppmToZKMUD8M61RHqrfXbjaCiiLNBi7xr3zOy53AbJPKO4L1rmCozZDfZLSW43t4vLNsSwcKeChUmhS32qcwfRGgDB/ST/afAzQADgXzUpbTjUuYwvrj4y0VkzI1v1ff0TTuVB9sk/ZE/fL6Pj0IHI9PnmyA6++s47uPh3UVzhPjV76R58Kz1rmcGlVZc5XdvqqRNiEFIB4qOcNfp6zTiOVP73kR0lVz0Q4VOUKSvRLC6uDWxuVs+GRKFUJrRQ28KqSM03oQsbMPoqIjUukDyrWiUvLlxOalCK3EuPWdXIVAwG+0XP+MW6qfBlcDfDiCAsMJQtXCPeU1C0Y7UdNsqvGctkZiUPeQ1nGzWd8NQa1k5MiSJGy+xpyf95IQN1WvxiV5t+Ij/RATC0rKjRAkYDtHdGcj8Ak6N6jSYXBtmT4Mlf2ViKH6o9nPkFPzUqH3x1T4THXBUaL8TTtMXb5f1xCbVDna2pso81bzqvdBHWqMRqIICA0V8VoJ+RPmJt3qKQ+2U5nOshCP3ICLrKz91nxZ1du35TaUfO0FKGpo1QjPevYBy3+iIA44ZIqV7m9nDi8vZyZb+qnpgVE18WBZAJ7QlfHY5/qBwdqMA2FsaVDiXEYqasswlQ8PI9thVnuV+OKObxH8992z9FJQn45t6gJ1UMWWJPZN/HUgPoWXG5sm10cnRPqm06a9oSbM17/TZLgCMYuFxldtBMa+zknFTYemfq/19yZliAiJthJ2XkjXBBCzuw0EMvB6eXfgBjW0hP14CW3m4pTLb0pv3LGY7HQJjUeQZ2T/fcD16Idn8pi+z+06rVjiepRL72i4E/lKIS9DilYi9K0xbUu3mu3Ztpu1gekNx0v8ImyK+YJ99cSi4XIQmSDROpVTPFHdsBJgDCwNWnr5b1aPMJ/z6u2XUCzCBDlHoh8PDfATWRPUfu7GADtsbw/aa6cuMv/rUMTrSGYc3WxNhirZ0Nmau1ldD9a3HqQeZPCj1xaNhW5GEYHqKG96ciEgJw81MSI+TBShGvyKIciM69aBUSM2kl5nbprRqL32GCIycubze1ZZso4NUEdpmcAlEyLNPp0CqBB2YqbFQmP3cDPv1As1njwhs56xcsk8JFByVjxQhh++0P0+6InP2y6bkWo9cOHjEzvBS94EJ5YO18H0zK/FV6iPfCuq7fRHZ7euebdc+vV+C1u++AhTkkWaklRgPpLOBiXp68cN6ZCgWe1lER5D3aWXIwdFt3gZ4neoZKSgynFS54v3fHfStts6113refi+wyTWiQSRHIafjK3T3QiNZu4j5ckbFuJSGaldNV25gBhEWqqKPOsI9CFGDWscjIRih+z+5MB7dj4TmOb2EfCSedFNbO7HEtiAh/p3C0TxodwbSOSE2Aq06Zx3s37ikbG7D+NK3wiR86uheCmtDWufbQ/OlvtFxnz4V5o8b3uzwFJRyCKBpI9kufynRwbUrKlYF384qRDEM8EMVqKN+Sr1z32g5/4tNc9hmue4uh9LvzhLfc+swkmFRXWGHZbrdgGyslkCkUlHNXfMPt4ZKS/t8narxuITD2weWRKTC/uTzG19MPIGxBVK9/7yiNXKrQgmlXIVH6D2uNGPlSwp4JCA4ONJEVlOZSzPBWhkip0vn2EYW398fqEOsrvzo+bs681PmPqPKAGUIAbSSqBUdnPEbVzg3zfudRRnV3dkEs6d9VC+D2YHNhF6oY6PK4NiJcis2kq7YLEet1dBQlYnjE1LXy8x9xeXUDOeCcD40/XmHWyeCrElL2l/uSLByHBcK7VBB9WmJfoMzqVYj608E0Nug6VZpQhNbMHTe4hhgiTX26v+piC0iPX8JKnl1iMGfvVO3fCm2xrpzje5wdhkRUgvEh0Do5QvVZtR+yaY+yX+Ini+E18bZwxmk+MxdHG3ez5xxVkyNBK4Nz2pqjIQB5mvS6scZ7HSqcWiMYB1t8jEgQ8k8/oZOPCN51D2KG9i3NatxYIv7WKqXvGzOAUFMaoxYRRp10ZYhha7Tkls35J1XwVPwQlzXoAGcENgndHaApljLvnr9jZO9Qb1XvHeYlpu5r3fsPiesN9E8R3MZG16Ecsl8LKDfOv9mLR2Le4Xtq2aTGSlsfAbdLMZqFSXCf3ua95qLEEJ46mAjc5HkUw4IB68T2bTWUOOMT4QlfPOBZszH/y0gPoHwPVfeI4gSXHwe1/tqG+ZNbbynNTKnFNiGtbces91YaKBspnjLcLaTXWll+5+3rumDZyN5xl2rgNJOWrvF7+RX8PV/YbXEbDCHJAZHZ5FxGfsVbvXi8AdRIgz6pKF7HsgSFld60JzrqPEEUhe8hEAfkqGBQxTTt0ldG/qoiSB4cHzi04fkp/bJxhwZSifgPWJI7V9ESTiD2l+sY7GrPM0ZA9r25/XHiw+8GgQFQ3e5PhgDKTAI2BEs34sv8UWKfLI5MG8U0OWRAqANyIoQ+RWCyqf7mlG5y4TkEJPq+XfGq5we5iQHCAylrYsYAG/+23SISbGZDlSoZEZejTAyFdiLwuE+d90YCnIAX7cdapOV6sszL9S+fDbSMFGnMYMFO9OlZ4KCGPAur205MKzVzm0rjHjp/RQPXAlSCXvgMqmFtl9f3W/FTGdOUUBZaIKhJzRhySOFpoxOXpGoHE+B6MMok9XB6gCztABb1kU/harrZYtcnVnz99GnUcwCmT+RusBkb4pZMsu/1doYfdsGO8gbfciXHmi0VGlH5TkXEan1FOm/VtVKBXuVTj9Q+esxAmGlfeEu2C6Uoy2GgVGEw2sD65IvYr8hzyIUUHeWJdK5jAUaHug21mG/OsJUHRAvN2e4fyY5gcVz6ZE5cfvFewxvBKbUO9QkMtn3EpsWHjTvdriJ8Sg3zc/bG8ofT+UCzWHKm0f2mVQZnfv5eQkC/JKxum7At520tKo/w/iT19tJ4FvBkaZqdR+6K5nC0QyhGPgo00mD8nvauOfhiPt/0RWFYOmPtqBS3igqykPaTX1jhpCb36exKDoafcS0pOI0mlXukRvRRCXCNeiDyFDMDp3QXLeWcbxYRRgaU82Ms3rte7rDvvD647CD1tfiR4GCdHSfU2dxyloGj4Z1rgyPuhxGoym39/Xh8bJUKK4+6zn+xBwwaUAZo0zcT8mn2+eCRnAOMfuP+vrEq7PiUimDgCp8C623nb3Seg4rz1TIWu/Ls1eNlUYV4gSJYBB21Cg2EYBD4O02o4KVfqvaWqS4MT6l0R9zidgJanzFHO4QXsUJQowFQ75btE7urw1Is+Qzuvtes9EBo9X01l+NOH5cIksaM2uSil9B/of/0YsyKyPyrWPBONkgmMQ/YOznDvmY4CW1WK+ErvYgGKg8751RhlQPgJTzpp5pAYrjsQO91/i1xqjLSSw5vjAjAtCV8oy3Kfy0IEYFK+tOpZZrdLaheZpy21d6XBkYzIOyrl1Tigknjgk38nzOeq6BTo36KwIPf2zm2Ujxg3o1hRZRzEuXe0omo/+WFa2jhBa0NJ0Om5TptqqI0k5HGUT4YCyTSAcGQj3IR2rZv7UCR085sIrD/9q7I3HqgP3jEfyVb8Q6LqKDI+PG6sAS3D5Uw4zY6EgockMdpD4J4V87OWq5ic7GLc/LhDxatFuP9+IjfGLTVHEsjm3XBrDU0i2cbUxgn82z5gr7qfoFCv5ZLlssXhkNGiZEtTiXw/szz8w1w2hJyWdSpMRhWJbVGExs0u2dsF5wNP1T7qdb7PKyi3bZq/TZSSA/J1WpGm0iH84CtHVTIhkbCPkuYcPLz7lL5Pp6XA3abWhcG4AMEq7THMcxQTUIIpjFlTdk0PqZcNn5IOJoKdJ7xcwD2QW1wzFRXLg0vIPn6AaHz/hFlQgS+PncyzoXFS9MWNE49WvAQv65L6K/kM0Wa8epgjD5KT/Rzp72eRFpSmSVq6AHPVj3I5pkYliIu4m9Qtitsqk7HO+DH2REG1BcUfWG2EreENC7vV581HlDIXO7soc1rVPqmtYQzFkTEUAMq4hnKe2b/wlqhxFwpjl+yplbPY3wXR/SQe7H8LdZbVxxPvTpBRGoCqSAzoAdAGkvvugEgmR22BqnuVQnmJxds1dEPn0RGfDNGjEmIErIAhTu2iek2771UUot1TI78wmcmFIhJeTUHILw7Pilcmh0FZKEzUut5KPxZBYzrm66gE2CCcL1CUXQbZx6Idu4wcM4WSAPeTlwa6T5xULfATQC+OBA3pO5zouhrZ/HS8I0mQYVTE/P/hP7LNTZv5YkhbGEebvLeLOEgFInTky2YDbLMp5s7EJyWZGKSDdghjZCZfiNl0q+12opFlsJhvykdm4U+RIP5GqewQImxfDYY52YoH7WAC6ipTtA7QhGcHC5uXruNQ0ahk+pg5o66kXkXaoC9SM1ru8TycTd+hGf0RtkjPNGUAwkq5ZU8FeUQGbPmLy20Skkz5thvh6XjQX5rJTj/Ux5QNwa8soprWy/CGyTgiFHkGZXj259vMQ9NHcsZzQMrFr7xnGZaPaKq+1Be4KFWCzCTZq7IQnWfbFJdUe7TRqjcUBjbANb4BYu3lKNEkIcfDEZgLCe0Ca8DmF19mS+NDVPrH5Hmcc++LEtMzbtIuGWcSk5e8M7ByUClWxCWkhfERl0oLkiwW/MHg7eP3+F0N9yELgOA77nkdHeYxKZjH+/0heaVpIW4uJzJb2uS+3CHvAh79ihYkhgBh4bfppi+D3iJIM41uhzklKVoL3XGZ1Ee1zjyeMH767sJFBpkHJqdZCKk34q7nUK24tzFyDAw5axq/Loqq8yqrDmDJKqVHyV9tv2Q+NOKRyI8KfugAGvYWOlZ8z11ksty5456T1CVh+CPkruUdYzACskAhyYJKTOM6TPTAAkKoad5tDisW5CiShJsQBn2rxB5DFpf3lidmTI+n2V64GN6Io0XDUbLX7AkGUAKIVCF7AztLyk0Tp8uBW/70pNpvxIJt2b7U1mYpvQFTrq3Pf9CHjlSAKGL+c+Ns71p9VKvpzMs4QeAfbdzvivuTOTzevGrY3CnHy3GV8ghaR/pNjjAN3qRoue3M9/2yfz4BmX/e2DgxG6xMSYDDZnRUl3MWreLsZL3oEDF7jv6x6aYsaJt3AIXLVizx7QBQvy+PH0GcvQJI3YzBf+pNrDZCMDtdnXmiOsQkDTQOwcB7sHqhb16LFEJSxK/UTn4R18FoPVo8Z5XFTFAc/I2TFAN63mH8mmaiQRBEViY3WjLAA1+tafEHh/XxK3gNjV1RG9R3ckruHgsuX2ygth7f9A/c+6pFupZMcOVCawvVPnEv8yfbfZjDWL59dzBqsaN2KrdkPRNofanwTL3rE5cYKWJF/1U8dg4iVqKe5lC2S/9QX/UsMUckF48nTxk4doOlQOUsiiDPktBeVxHmke4/i3n3cIysCiY6aKxCOUFMHsWohkmk79sLbCAgm3AXfYSqvQP5ov4Ug/j5LuKlsXoIlDHTXHgNDMYfotvBFm3CrgPpiRWzojN/eilxIBbIxmbyE1O7U9+ieDKrcjfieIPf3v9gB++lHursC2RgOoN0k3u1ZyZBqRuTTYJ2zw2PlPCOOYuyuz0PMwmAwEDIODV4RU9PxNnz99jWc1QCogDTLveRSpPQ826RWNxNkmA3KNNFQS1SHo18LnwgC01baJsaRYomIH8jXCgeL6+vri9w6SXpjvy5difXig3EIp9XTuj6AvEAO6bjhQWk8HvxgYjOXy7RGNm8CecbppvDMT6qpwIqR4yjLXLbxMXE0XJAnvnP1/obtw8wLF68/zjnYf4LQeAp+4t/8c3DCZVtfDC+hvd/jy/El/s4rCCPmjsLl94TSlH8XXtxHSMkM6rCsBaBLQ+QuCbPFPVnIMovIM4bHQg/WwsNZSplGJzfQmgUJFXmWwyVFROPzMKMkfVEbykypt4dnXsJV/w2JPZ/6Z6Y7bKEJdMD4BHyaOL+fDdozGayv46yQppzSLKvBQVJYNJnzV5oYNvYdtgQ8DM9hTT+8pjll0Pl50nPj5pkGwW9cwb6z/WIewPvm1VnMY6a505SSBNHW3r/zWbBYSb7nhripKSqVTpTxeAR5PmfaTGeNBHYaapStm8kHqVe7FqLQc57vanfGovUgV8S9tM2j8IRm57A9T2Zw+lea77NU/6G/QD0rnRktsiUVqauCBdQU2eQsCQrjcFtjqMlWbkh/QL8BBah34MXwT/5yKtQ23A+Fy5XkccT61BjyeNIKIbci7KbEz0T4F3HjZeBaDoqdA8GDqt3i6MxG1xoLrQ/bdjNnD0jdEY8OYwlf28Y5D1N+1QVOeYmttTs06CxPH006AuNrYhss5T9I0c/rjUEyM76im7AgcNaPLuM7aiQyQrscJvjXIzHK918NTIOzh4ONNlit4p7DCGURPf+OL53TEAfEheZphPxPyHrJX8xFXPc5cHS+wWhts7d6rSDydTEJl203pYmOj0YYkuP0p0eMB3O/ZXTknQ60UE0BnaNdkzkAYb/UnGXl1AENbXzc9xI19esijIzdhJfski7wD3G8Nuttw7KuuidJuh5rG/viJMK2xDzqiSNC5i9fRLeTRRaDNoP7lUii1Z88gD2zSSV5fjCcP0HCFtBUGVYWUMdxsiHXZ1pA0lii+r1Hcl9NRqL+qWIGGSLeuvp0xPlC/yWk/Qkh8oRt2b15C845q+GD429JM+OK8BahGn19eqSk1Hkvs8V0+FilllJyz0jkalEMegQ0Gv0n/XFXWJH6zX+TlBccARS28DIzCzOdEgI109DOHyYPOQI8+IsNI1xGZSq0t0CbzzcYlJivWwYPFeszhrmjdHkUOcisrGcMIJkt3D1lkX6kpK4assUIcPB3+a0gi8UfNBXcbYgHTVV7bVbfzKkMXXQ2AOsWVZ95UGcBqM/HpJBLViKlIw51WRIHAYzDaP/Ny8SOjm1UO9iJAEGXvSCoBPQYpbPx2j1LkDO6DdyZabNaOj369c2Tg9WFEzCf7rJwbTR48THK4n5enOiPCofzQVX17bn+5Dtq+MrnDvSMeIf7RTtwePWeMt0FuZXJfjSjRqLM17Jbw3Eyd8hDq0JifyGUuAekJHzwrqxTe9BPCGaaP1sNKIAcCXjl9OlUeViDtoNcXM9o9yrkLNvVQeqMvIgt2HDEbc9wip7sW8Bphd65LK0KkdCLuQP54iRMU6KJ/YBAeSZHk5kOeo4PSp2Pl+/5z7yc8voRxgFGedYY+0ZEC8X/3NznuhIGZPrgSPDK7NWnnvFNUA2JLi7N0PuqtV7jFgMu8cb8dNAiiEJolJp85klct/2I3qqoVnP+88pDVKpkBHIMHIzJL+dzQOkOf4rYRa6E5gV0rSYeLJuoCberxypl85mDXdR1pzK7E0mkSbzFY1xdynlqpdraYGPhLSU/OX//PkASO/KEe0wpB3mxWER9BwkYq2AmMC4qn0sXDSjdwXK6NjPSzQ5lINJnP7QVfRPqVgdiA651u9aQpnr864J7dBu1vroK52CoylWKpxD2dsjUj4GbSiWv/m1rNHMPiy6ArGRLBIXRlZPmrjjT3aBFDVCV/Kjgdg2/ra24ZpreBmQWNcFm3PiTTph5WMnw7WbdQJZe3QI014DQ9nbeb1DOBZ/aHbogWIN9/RmbFlriHN6jmLYb05qZzz6JaXsP+FIyGTq05RkVyaDhLFAVPRoXyEOad8Y/B7An5j9/1AWt1+4Eg3xox5Fz3xnL8tsDZd7dLe3LIjUHqI4Ad/Kc5ofzWGzrvuf9oijirSLyM0ifUvWfVwcfTT6kuKJmUwkE0KQMuYam00aNIO3RmVYGedIeo3f/6ZDpcouV6TM7v9c6rpx5dPqxCeezexQ1B3C6TOkGCzNZOsWc6CR0DFKsfZTvQIIpVCGzpzMxBCnNitRRyLYpxc/O5BEnM4OkFOrSDfACXfwoWCfpLJNKttTLdvH06MADreQ/Q8DOUVdz4SciVUIsy/3D2SV3zQqgtk3dqdR0TUP5mPcxu+Jss1e9+/2U/e67lOTGco/x0SAcecfhqnIlV4AJaf3WlQzuMnerfaymUxKppYdYDEEowQp6hbC+Szm2QWE1VHwLppfrZRWlD7MQBKb4UpDEq2aubAGULI8pcGe5Z7Lfhc06+jACpz+TaMSV8245T5ms2pTUs+Nn+qu01HA4EbethiHCvfKX6e+C2/g8HniRWcpUQY1o8/cBTV0Merr0iK+ShC/f1hgX1L396fT14gKVX0LPu1Jx1dFVbPjHfjOmgkuNOn1TvAy5/w1ziAxhfi39x32OYUOI7tizib3VzG4NB7uSlwKGWOhvT1rkJCZzwmm4x6E05jSUKjdJ1eJvCKeRtB2i33j9NMBJnm220Eltf/wsY/Q35gsw99+n2vMUZmAWxpD7/2MAn4cBIWOqY5I9J+1pswTzvShX6ssRlxMV3pZbHJ0NYs7PY70nR2+O/NePlyqEsFiY0IDENTJmx/2bOGDaIB+6IMoQmoMAM6DHPtqROKRVKX4DpxuncYVIM+rwQ6P3YuA2zV3zh972I5DbQpB8t3YtUYOwaKc1Pas3vUTcoVE7HGrhIVXiOHSm/DcXXtSMafoM3VJNzwGQdUO+OKyXwQFm1Z/+rB0ton82bxjtcLj0mZbpZDsHcBiAdvUnhETQKsGbcPqIJ8vbi8Z23nX7eUq+XBe60K3sY8Xmc+FauikGRZixd2fCvRWFxx+MOMLwZxq0lCH+IyOTi2m4MRP2y9UW47MbxK0ZT2GHVf56ymjH1E9PBJvuIFuITJblpc8AW0+gD0chy8G+7/6+kUEIpDJFWXBHQlSI/ejiGRdvq9IKdjx8LUqg8iAPiCTUp53itnOIoksXSt0JLheTXstBmuCUNl0PCmByN+OdW+IqYO904OqmrTwEb58Nh27AXY7XRUgyq2Hy13a+pl98LBDyEj42LRatCbCScNrTW5G+9p3s2q3o5uX5GQPr3xrFMjGqtqEPZqXV+zBNZRQsJcLTATOVGYvwHZXyHl5x7yYE8aQ5yif8+acR9GT5FAROFjKC97MccSWuKFE4k3AbM7cABuYy9pOhZKpketQ2EvTMJjF5LQWCigVeQPVwTdlwYjSlY0YZ9DhxIzMs7FhsvPSHnCisTAAg0zcth8ouipJdUgdVSV1oGLyfrb0/cV/OtYX1XgxSPEdR1Dx4KtvEimlV9YM3Pzwze5kHiDpKtx0qjq60o8AevRdzH8djjFdO5+OB7pVrN9EmRFNc1bSSJdmfj2o+TwfVL37B/VubM9OWMk75/M1N/RFN1nFgYo+O7GuNLArKUBoM4YlOVqU2eUOGIH14Wpkmh6P+ZAh9QaOpCvy8+m8axeBRA63sIT2S9k0yNxUdJFbFJyxk2KtqRjVyCTAdnu70TbxEk/uPTshbnU3ion8hseSFYWXiMuKnoK1VSPohmPfdu6Du075pvm5rjgCgGdL+4FkrvXu0A4ZRuUlZX2jfECCGNHvAuTcB7CAkxrnDn2Ep6rBP01iQMKVoDoxjsXO5MGofS2/4rorDtd0clEZuq06EaC7chzchCet9mxZW7efqv8aDGSMEo0whLDvSX7KUgI90lUAbooEP0MoYy6cXmNtftt8zRjcNynRdLpuqO1ykoy7xHMqGeiYUhwYkHHtw1ei344FZASQ3+GjqbfDdKZP/HLB2Vl/IRdkRJz8QfqKXsLxDaUxAyOMclO+MtaayGoAnVyM8z1E9Px6n31v1SvLgba04QfHiU0CA/+otkC+DOzi7GoF+ucVKIQvdLmr/I3evOGpUYQb45F+B/r0xkpBbE9NX4WFkeSo+8MAlQ7nZaJ1UUp274Wn6Zg/QahlAHCFxy8za3m1x6e6cbEfspeZFG8o/Lyif1L0iTcE/njy3Eqq0sKSqPOJH3tf/s2cw7ZN5q4+MSmRZRl6kAtbFHAKyXj0kyvXTiQJH4RpXA6gsaw3phLDlbgUGTifZ5ErCGdhgd19SVJSmEJ2vF1JNAcwPjp8P8VulpRcY2Ow0NtgTEIxwUqmnAz8Ud5ieI3CkzOxoLRDjhLtzZ/d5jby3R45Tny6I1j7fvm5wfxa25eDoTq37JcuCwefGr2SWLgR3wGoeMiryZijuLPtvnPfjQSmlBE/YvUZtxaZjXang7DT9b3KAXeN5lugt3TT+AFCe5u1RsttJqNWNrBPF83y9w1S/h/ya3lrcVXwhBfeExOeQdArBD47XgiCQLf3P4jIbJlg6HayDd+PIgHgCw0/oVgiA7gA6dKgByDP2CC6h9Iid2xQSKbIuT0AJsCyx7Dv28oTJxCo1s6F10n4tMEcE8i1teXKeJnfoUmdh1RxeKPAFUVNoZUR44IasLADRWcZRFncKAL7o8EID2EYH2fsyzUuXynzTApj22IDjLMgtW1oQ4AFhbIS6Fi6eoBxNjVmEEEn0t7GIKSbrzbMjhUuiIHUImhK+hD6fVg3gHpPGNOCfFpOXPPdd6SK/t99VI/iMoXXkGl61O2/pbYqiecNjwgK2QGB6e9KDeQj8bEPM0MFuBSzs8Q2FHqIYgxoaeVjevScKwTL4DgpIhmXQKwuOGyLfOdHYGMBAKad55urUb9A9mumbap7EOFjQZqbjBUXST8BZwHGf8xsJDYwpNOCkrEHvJRe8+due4d7ZuBYPjluft2HLHNu7mzlqrRpC3bUjcPXMVd2Fe7E8JN3EBX2i5QLSfwqgibubgsK0sYH7U6huwUFiBjNJOXBhoixPeULNIBu71+06iUkCeiXt2lrngKj1KrSnRwW1WwAP0et0ET1fi+FGz/wh7GqrGLWzp3Oqy6DizmmJM5jj4zJie+C46zHT0Mkk3M1X4FzrVt+eK0M2zL05g+lxD1oZ81xd75RF7M/ocAhi+hEp+N6ZQMPzqfebaRsO0J7IL4QY01BWFca7pHwelZpj8YFxA1vDMZsCibNzR+PGbT39wmOhK4tFfIx3rT0RuAzBk7pPhIh1TabINDBd3ybnb5oEvGCmwGl5EyJ7MTfvSEwGzyM3/DYO8zt6v57LjMQWp214BNxyP4z+YAtY9hAS4MUH1Vp7+QrXN3v1VFPWTkynJO4u1dSHKHhfRfzdEX9qcFZUKsZnv+OB4OCsW9sQOXBRsoPHdQOps4zGer0RflekHsgczxjay37dwSZWIFAXLDTYTCtDhqoTYAhJODjXc5kd1VmSCpqeHaT7TWg9Lv+Fw7VJW84lKzwTryTWdLjVW8RvYUvX/kg6pM3P95ABXqy5QgVx3eh0Qbbo9ajQ+pxkv0L/+moPUZU55W+xeh+PgsirwXkDc0cER5Uou6pvTCuLWQG1kIajkLVEwmXWeWV04rXPVZEXOnF/T51fSIbNhE7RmhD8nGkLrOxjKXOxfwphKQaK94SGO3UKhhR89k0Mhf6aF6r4ahNQjjZk1nrTawombExmSs6CcH3dDLSJ5jh5RgHOekJZYDReJX24k31EMKJ6fcIaYENeCaU0sJVh0mSmBx7/zOtulvvoonBMYcta1dsd6TEuTYvTORXGR2iDCSkoDGAOd1924SM7fwIZqZHGG8Iew4G/KXsCD6GX+dGhaoxPjMrQG/06Byv/VlFp7b9Wo+P7VbFltVfyswHClYSYSUMcIqP+86RVR+Mtvo/gKjA74aU9asxqaslq1R1nVHHdvPHXdxUzCrNFqOn9iy3K4S2g7i/r3PSJt1Cs2KJZwkFAATIZte1dNuvBWVgwVme8jzBFfipx3TBWJGOUkZuuKRUrjG8S0ntp0UoHp0TSLNp9i+ofSfWGBTBcriEh8tsNUTZ9qe1N1YurXYlPDEhnsxbX68kpsJUsUz28wVTS6+bA2bhvijC4rr/I1nmAj1xW7UcNNaaIdvk7WqbVRy2JFPGsb6ATQJER3Z8jFuA6B9xjJ02t6LFamTiq3yN1ZQJgesJZ/dkwSpqcq301V9Z4ut7TGjwuF6APghXjET8qn40/DR7Njya7u5OtDVNPVkXAWkGDvmLoFvamN8nK0+NU5x7muate/YJEkB8r+M8RYdCO7S2gFDek0+qr2OOo4B317m6Chh4nMjvb5qA7ZMn2V/hky7CSMUObi72ReEBP/tpIVf7uiWoJ5zSp6n2Sja3weCfgL1sVRYSkBQkv+aCKiemnldzhYJH3OVbLhwgwzA9f8nzXqAijZ23G3S0r+VRxCC1cUqtiQUDN1IFsLFtx655LSZ3i14tzf5hi2u72pC4CeWs1Gkq3DfEvAloabIEjE7i2fEppbWyiIjIrBTbFjRGiBsaL4za4h9rDEOoVbylZnNK1LskBDD+otTSXr/cvAc/dBVinNS9URyZqVmvo+rzpjT/Qe4tgvqQety/Dd4QrZal8Ukqm/MHvfTQo9FsBBMEDjw23zu3G/Lv7Ig5frmzZ0QO4y2DWbdDKgJHq/EnuMHlilHBs8tAtIhCmJrD2XrzNkcweRVVDOByaE9UGOegtDXhgc9PmCFtZe84wz9lqSYgzGR+SgNTG9mR81jeP2PZ8qiotx2qkYsIzkoIM3l1wP6bGzCkK7MUOkUOtp522gUCDcJVSjQq5UNHFD4syTJbOUeVlY+/CkyDC6qvrFeHlcNQYeEayaIGsRXwUbUNdoH+C2IPcte9Q1r/S7KGFBzFDReZYd5+F8Ijsfvhzvc09riBKnA6PlclXJyOAgv06zsoD+U+wi8zi5gZo9P4vJhTR/Bj2B/oY8Y0m01SPZpcSte8iEdkCYUh9Bm+Ibd61er1V3vc6nS9ekpUOw4uEcckL1y6/wNpZVPAIBnwcPPQMc2ztmgjAUne9CSdIMN9gs/ifM7yOI2O5qLk+Gw1Q1zZYPg1F39jBs5coohs9hZ/CEfBcP0NNLsD9HEDBt0GoNJd4VXCoBHhgAJwKG8IRNdxdjYsLrK3VcoBhb+BLIH7+0R/k99SIWGFZhc/BcZ7vC6LFd8XJ8Ds8Vk6vdwHb/bWnRvA46kt3yd0WrKY3lIA43tMTlrIFY04THUb87F2d5jiQs46J5FgZ3F65daPVkhAfh8Z7440NjFS4QWnObwoPzX34V1ILQXI8HGd6pxTj+qzz7FNZMNCmNEgSVsIdiKhEhWkL6wAVSk9EwM3Wn9uXmZpCfIkb8kGkD6AEp0byVnvsank2LzX7fPa6fK8DNm3RobQvd51p6M5kZsrsavXYSCUllfCVNcv2ztou+Kkzc09w1fKpB0UxmuC8aXmW3UQw9vQNk1ZQG2iGvbpB4QVyqSBBRtyiz3aDTVK+PbT+3swhFFVmN75x7DkzbrchsCOKjKW6EUxGxrb73mRMiatkApdyXCOstEsG/EHhRpRL4ppqAcIDxvBP8WUl+xKGxIo4FCzTlw58LYSWxz79xWy8XB0Fv1xX+ZfgDimkMgYEYQGtmkIluQZYgP8BBSqMM8swms2nGcrTJcb9UPxdbnxxiSkU5sHkpFjSPCwm1pIrsdr8e4mQeeXebTzLz9LQlC56hzIP5XxErMD9UWcMWZFrBaH/YD0YlDTB9Z/16y0d6+5P5dZ9Fg0Xs1lbfipfd+0iq+L4TjmVI6I7JfaINLJVyTrp31JqibuNbHDkqzOGo/r7/Hcgle4DznthczKawWHwPeu31TjutCWS/i3mXenj72DVDSz5bKm5jWjQmikfGVJ3HAtYEHrUIqFd/1DhK09FCrU9HtAAjC1vp518GOc63684wkKIs+QwR0hF5wdhBDrsaGbhf6/+h6xZqbn0FQc3sj4aCyhUOqFb1xL7YsgRlciv6dHhBcOPEGPU7uEkBwfv/d3EMlIEzWsYg8oWz0q/QyKaPIfruWtm3Q6ZQixlZxZt6JoOVWbtTGXKZ15gZIwHnZlIftRdcOi4YX0yXBYFWetb5W7xY/xtD2VycNdHksSw/pbjQcRffaZ3/LDBS3JDUnYz1Mo2WSSlg9Xv3BvO+0a1/siM8oGZP6IYKdG9Rd7n2FUIIwB5qcQyPAGz6WDiqr7haC5D1JpAUCtMKYfKdOkKLJM2hxVxympa99CtyvFxiDAQB6Rcz3pGV+FlmZ1+U7vV814cMiNfWFQwDyPxOQHXR8AdFll1zBis0Y6cbWd72qgU/Y5KZN4QKY7Ru0TF4ouH+CPTx/m8GnQAlQ+ACFdguZtz9vEqZC92yu24RaNm0NV6nRMvtauEFciRM0nJvhCJq7KGUNHW/9XgIDn875RdG3ECuPvXoW/YKssGw/imHs01EnvHYgkmdQUJAVmBUpbfRLZ/dLjju73VNhOUHuUfei3VWIdAQjdlD2E9TH0BP5FZqNF8vNDVKsuSBuAUS+OmTxAdgLuF6/gjV78kSrt+lJ7PmXE3ct5uhkMovRW8PsXTFQxmqYzm1NpT39LcFMJF7U8si/6gyhjvmprRHQCnFxT/YWJUCVSjprG2BcbHmP2J5+WPoyF5vf+Z5XyA9vJ6Mrl+5f+U5/eQKeMLccHDIdxn1A44IBjcvGp/z1pyq2yzT10dys2Z+W3vow91Jjh5me8Fleep8DNUlj0nnfMyR0Az7Z0Jyarm/M7yWbDccT1agcZDQAV+wMfvlNRBdFKfWqjkdElmbyDePmzHlUpWbiF3ZRG5yWsP0FFiNCD2wgCmnfqKfYI50EEgP9J2qvLj5yOtJeQ1ithZLn5DFnooY1Qm2rKIToY8ofIYPt+h8BX85iVwy2RhPS6JeRWx3ibWc+CCr3ibj9fiTA9BY8vhqWclUZ9KFxrU0QEm5n9SuOcSa556f5Ac45gz4ydXabkyLOD4x5lVdUBiBhmpyjqj563AhZIjWm+ajzZOhirUVYcSBoPAVCbWWxlVpe4ov5LRIDL58jqZgM4x6E86xi5hLCrEjr26nbCt5GI1rT/YU3nB2thk3xIoPni+lCqI8OjXydYLlhB9XqfYVOW6j+6l//AV6DxQHbqmYFinsQVP/zxrUWqXwGjZjMUJ170Gb2cm8HWFxX0uM00KzhvBhyosSKC8UOwwPUb3cbOJ46V8jBnf0DzyAQepj2lB9rRB6mYvM+k6as+uX3d5VhJ43AZuBjNWfKofVmQxcYrWJtUkp0KBRYr/3l6uqmMY35RMVasJBWhfrmb8uHngCjYPhMaEYSNVC80cv2QIGgq6EXW/0RXYq2E5Da5uWwWxpWhK5e9xAFSeJCf+Q8xkpKPHegdVm0KMPeIbQZ8hCPfZ40QKV3CzECE1zwE9mqKCCUC1OVTZWlOTtYnBUTQ8XlmsIgaYi5CSMbH1kv5drV6hJAk9xwnlev50QCjbDOgj2GTBQxpvPAlcUAzz91CyGM4RLQ8LDI56t7vYMMLsfvzHn3voTRjdiuxv1ixd0NurEXOlx3a7XovptQkfZUMzO/a1sIHIB1vBKY+1PwvPGLHZmRumXHS7/Mul8IYRuN1Du7sXdUTzP+gszI3+8LOg6aDvvQqDBukM/aZbjI3ckg1qduWSSVCeHI5o0JlFcfifkArHjTlg9yLA6lzqCjwxQB5tHvF5vPqq5/IaNgCedeAGkjpvCsEthPQUB6vf+LB5E+zQ97+u/m/qysYVAGDuz9WhLaBRwDjLneKr8ezgfuh7El5+qnXU9r8lf1myBpu49TTn9DYNLOqbsWJUpd3I8bGroUhcffAhu0341IOJZv/z6BNRE5SsN40/XGjcmw8RYRw2fUmBkYXLrV6T0I6ZVj+wS8nsh/2Jp3qXTs6ABs/g2emKtH9mXsL2Ip3164WTp2ederr0CwjT0Ali/heiWLeaFXoiY/hNKYfoEdU04AuZaTG4ynFhaCkhP9I3gpQyVvl2Xby3KGSXYrfKu6cOWviASBrVWXzNW+49YPw/8FnzRdzx8Tp/GKAB6ctV868DRofT0U0ElmFQ9b+0dhYOW5Jb33a6KYFzG92J/LKvTxy7IOXKEy9Tsog3HTc4NAe+RsyjbxiaIVJlSI87JizuGJzgEyZ7Ffbhp/MJAnNkxnUVZDIyNuUS66I1gmF7myGcVqBQEtd/CF7DMCrfVRG7TJrYph1/2lsPOp9Hee1tgDuoeBskgRiSVOUXkutUTfzqc5a37SqeiTjRqZ2AJQYjtHvk8XXF3y3mBdv/D7YLhvL6z5oLXGurhwYcytpQTKDJ/9FdfW8UKhShEZraWJr2HMLNuwLka9WnIZ4TccOVDKmM8d91zwcNpXlORJMKOPlCLb9X9kGEntmizSM+73RCXwnMhyuDKCpLlGIxS+Iz8hWUDhi6ZRkNBMW8bsvr6y2UKDpJ6QL2VO6k7/WRA5dGMpm3SebCFda7tyvautHJZnEaj9UCac0JuvimVlJ4ip/UNHdWYUn+DrHgbfu5rq5xPjcWWbfPJ8iR8CTm3W2TnO90H3+up9DAScUXKcP0OhGHNnADPl2xw671zcio1WX7E3BQ35kshmty8nflQ6CnWHKDx71gHTsKaS7/enu3Rh8hVhqZsb6wXZlmIqonojXCvDChLn3hQ/sdLqskMXcghoDbyM48MZIOgjpUvg6tLjIvO8Twu19LrvnmLnDKM/vN01iohX4pNRaAEEJAYgoNI3Owsm/fPpVeF5OCkgb8p52WtAGu7jX2jUvD5UCcZ6QhBrkjAK0p9rvnWSJI066fDiLWgFCeLn02rDWbLudDV0Wm0X3DPtRdYjn9Pre899SyX7fIFmPEjxkD5oT9+s7ZDwtG13dS1y52AGKDVc5t3lQXLed7XAHrobagy7JKg+xfrs/X0969lYeRboz8rPvMjIamQIrhBJXaObD+wwlGKSsFYji4uK2r573SGxza1oCTmPz+zsTjRr9JyLrxtVj0qpkYZ+wioNg1+T8/rJLpJPeCqSRbyxW3ki4bNO6/DWkejbrmUzGHzP5D7Lj0kR1IKpwm/EKhMgTIya5rHtIlOpfolGjdiWlmSEGSw7Hwz7X3YdWKLo5fSONJ3rOYhx6lHSImNtNwkwXY6r9455dS2kWA+FtaxL7GdLJRnGCh1peFW26uUDSCW4rJ/Jo1q0zUPJEbrUZmC6Hq/d/BWkDpU3lAKcqhKCgOXHRJYuNnFXCdO6JLjzzVitZweW4dTSp++YmpGceP/JVSyuynH5pdXtHYqW7mVQk6ih3uaxj1XWm4lK5i06NXg2yj5tjD+Bft4NtmzGXSlvsPUA/ghx0n/VsQW/B6KVyi66ZLVNGvxfW0PXDRIQcG+WAMKdGRAf7+AvuYw/BGbshMxoMywqwriCMTGacNmy6/AEXQ5MG/X0GTgI9d9b+RbH2alrHgWzWV86dJLowKpFwIiQpMZAOhyxe8OxZkJlkkNeYU+afkQ2dWPP8B0UUJ/pXlQM9bAN6GUMYRO5UtBHKTPZH0nUKu4wgid3YSS4dYIa8PJ9+Js0YvBshaHKYYK9noQ8AwXnUPwgNLAr57GiQZUD3zChQb33vY8c+0zH7f6a8duuvouaP0IjYUobqpfNeFuEl8ruEvTup6M6wiOkVjOgMO6MCaDOu872SKd2HAgT3CC+1CkJw9qXvlkeFvP04qGszftTtqGx0YPfSC1sSOxW5Txb6Ry+cFz0geXktK9qnCWqlxE5LrDbZ+QQeWHfZgMczK2+SgSWlXa64pWfL0M+raYcE+3lRXvcDpZOruELOR+DcRKtOCnbXVzbvZRElss1az6/0eUGEMoYB0mANA5PSl87owX/j4QUXsdTKcOlg5u/lCZ6OaXn1gEOXl2H9LZu8vhit4EaZwbuFjiCps9mW/LFzc0hGlwzAM9ALxeD9Lm6ghA65rDprT27XEughORanCHtCFowWNgpWkqUhjI/IGbMCuMUGc7RoSD3ESl1trqkxM6lvQy/+tK3eTISt2R7l2M3qundXRsRVaK414bsgPizk6sOKO2jTWKZjdNGElZOHO6Kig6nexVPSD5j7sNzsGwBZUh8INNi3QPnsWw1lNU7OsLM8mxrVW3MJN77x2xGfBm1QNSaZ4xNaVqwjvxpTlFiDi08fT/f+nZHOP+MnvqC9+VtRA9V0k7sp9/R4EGZmECT5JTAQ8Rp1yACO2kxhSroWrVjI5ryJMUwS1hmLd8FRcelNrZ9d3u2DikeXjoK8rIGJDQXjIcEDZdCe5sOov90pAJ7L+vNatALPdaDyI+Fh5j/kJnzPB63212DreZcawKTcxA5zZhAc3k3a9m/KNJmehgbNXA8O33asyakWUkreH6p9049p68D52FrqAXitYwERvI37Dmi1VLEfM052/sCC0Apyr0MQHEAYnDV8kKiISSzATSIXelKEogBVYPmRblAQQlaWDAw7KK0foTw2SJTMGea0XsdpmvZ+3amxfMgZgN6Dcd9/3yHvu3vITyt8cLK79KknrvwaI5zZcxTGNPDImKlc/dA1qIfG+6iEHtyqFCCLVqgeeUqHxQ9Z5m5REdpxFfxxLhgHzS746/pBCEZtB5AxCAe3TXRwkx+eNLL2JbKRrRAFvqA67BcYAorRvGVo89Mc4LbciuyuNT8dPmr74qysALQXz+8SQgHDLI/UeD7/esMBIDSMmevyY52pg+CbqnZdeWZavCzeitLnC5oGfcN5Qq2OnLDKcrAMk6M/ijxcxy81b0G3e74BD6USokeYz+S7y1yLJBM8XD/IZBPtUIfUBBCVAZxBen8q77Uk5yIXSP24Ri93u9Z8/jqeaXG/9MZnVCrAbp485cH75ZoPo6ejNMiEVZIQrqUStjAtYaJ/SYqznSVn0cylo01hV/gUVfm8j2crc45P4DnaK27rHBwNC5LTObxyY82f1Si3pZLFsylnwWJ9Mn/Pba+16HOKAjwM+xKzhO489AMYAw6mtML58ag3Ujfc8O2vgAC5MnWudcO2jhPVN3Ydtfv4OUOvg0kolG44QxgJly7eiUA5c8IBN6h1gL8Umlqg+iNDAufeYknC2S1wAVqpzgxfWBpkc3vW77IbT9julFWKGckerNigAjN3RAV04bHS5yxNRtE4sYC5OWs+t8HdaDhJsnoE1FVZECPurS6MU1zn0BIo9TS76GUGlA6ay1Rqz1wFOiM6MU0Wca0pBuJQSfDJnm4tbjoeY3T+oVNX2J4CZM5Wt9E/NgnXuX6+GuSV/YTN8PloOq71tgCjMppH8iZhenTUWIA2wn8lNgfUbFmjNFC2a4AwdJBRqsSUtrFnm8nc43twh6DnOah1wVNl/BV/ufHRR8VvHgsevYWcPhENde3SgFtUOGO/zBMv+a9SCAIp1+jTQmz7CFQkXMo9TDUa7RegFpAPeQq4dIpHILCgUk7h0BkYOJRRVNVz/9hsmkb8tGbNzOf1jjdNy0J4q7DFRph1dAP/UlTUr0XzZ6XLZU51oLwr8f7Z/8kqetagLAK9RGuCSmkMSeHHx1XuwrB9DO3MvwWnkxhH70gJuJ3ivhK0JbYUjZe/DHZLcTyeBlNimolrC8qLXrbLRUPJE57a0qCND0UFI5TPf29ivd3niBXX0EZHWjE88ZMeJSAkAB/LM7V5Cm8hH4xTbvM3DrTqIjWbqoejW09YgNEMghglGavARJaxeSMQL6kgLFyOEkQiLzZsXglv4v67AnZoPnl+nxqyXFd0AASmA/rh1ZUq+jX6klW3Czg1oJSi5qRfUgIVHA8zBCCB/hq6F5lqbSrMoBVFkm5/kwavRsrOzhAjJjZXrrN4FZcjZUuNJTicNtSIgBIBV+HXHLCZxPfhyqofWBRnsBx+DtMXaATtj3NoDLVq47EBF6Si2nb5LEmkEMHUGSgLv2RwIQBCFk7MVROhsrBd7WIReVeaOKKY3Dbpqvf+FaC/UANJ4sDH6/hCleYJs5JRCFzx1QvNVYpdsAto2G/Q+goYWLViL+vkXqSld7fPJhBiN2+b2Hfy1STGTWrkTtJVpJ8LRSY0J4QR/QHJJzfh2BWyDR1mFylO4h6PNPQDeWUMx2hOY3rcA9W3udCri40DqFfHsUBg2JWlqHR8KtSnM9dpZM2NLzVRdPw6iFl5GfXyOoKXqU81+LtDR7qexdWPWIXMHsCT4esq7dgKgCIw21ldeNTJ6pBJKb4Eol5rU8wmNjCNR8jBWxx3emTE6PU7nInjtytrZ69Ne2rcSoJmHQqxupu8KZQbTU2bM2FvKw+4+p4DS8ocbN55awi6rGxXkcjr6R4ceQo08n8bAbYtisg4KryXpriMkFQSlX0qGN8vZtrtBfPQ+N2qK9k5uB0dfbN7jk1uVBfYUa8ElunFKz3MuKyrQZmgFt9oZVnDokWwuJk84xsJWyJg4CqQEJDFwLdtE6XiM9Ay+ZoMedlvUascFzcJtMMCNmlpAgP9VwJQGFCV0ov7bLbSGJzlkfQEThPKOZqghov2HjcfmyO5Zy7ZuLG5W5V16dEsm+soxNnYEHS3bxXyPvQAmgMRWjfXZTRCz63LP4ImEtcw/m1RQbSs7KK4eonLZDvBlSsu9/BeXciO1CmGEnm3ZdZD0G5178RX7HuX7rjpsRxENzY64wqnRe4kzUFz/8j/FpCAz4/suZ5/BBOIhjlxa2On1tPGOEdgbwyJ199dCu5nU5Z1bjgNqyjzpHRHfMtKeJ/AjOnXfDMPTwvHq/akrOHH0C7J49t+9xfTh95sNxmf2vcqhYS248RfieDRtCcffyIxmPquH9Dg+TLrnKjhjm49EDZXczgiKOFDidgHbK9b056/HioPa0+d+RWNlAKyyoi0bF2jhkN3jkmozMTKUDKWJ5cZ1fqggbnb+gyaGxJYS44zWBelcC6nt08/jStAC3L8816Hof3XFoJsvg8KrHyvZgc36rxNUgn1ifU4kAUhd1iFSX5gWh+n+vDn4QzO3/C2j90p7c5u3/jwA9xDHenYmVouMyYh5Psah9rJ25Obl5P3cUbSydifNPyvzproehCtcKt4Ns/JfkHDXLq40WKrps7cqvBSboo6MXvj2I6e7SnULiqhURJ9q2mDfQQWODaJOPEku3TpEi2zb7B8j7FC0gznFHJ0SF8voxKyX9jGhLVEh6fvh+Q615v0e3zm4jRX2FvQqSkxQiAH9Q+QY4R3/xGFBL5H9Y3VeZ4ebJivxPKMTZbs3zgnNLwYXnV5awR26j9Tbk7igUOUQ9AO9w6//sYtmnVsJlIifvkae011ALP5SNJwrHpK2fapzeRkpQnQPv5LoPXPzqejALy+G+QTwt3TnWdLKd/DwECZT2n1zp7D0gqw93Om7b/cFS4pfIK1WxQsiOPEWgHQEiyBsAFAoRGnMGb+MYK6MZ3kWCrKL/uJCG1KV4p2/YRbSF4ghm2JOlDYzCdkJlRL4QKWsFH1rPc8tahYTqm6KZl4hm8w1ZOuIRtqIB/WEMdoZGZTRAEK0dCzZWGO02Aq+VyldZOdvvryok2eKfUu+8WJbMZvBC7NUcmYzKto1hwu3Tu0xv4UwUCcsBqkaA2vthYJQKxVlRF2GQpt97+VPOp8fOs9uxvv3z0y+GxK5r6GrvbV0+l/9EWX5POoZHhBlXN1wSX/Z4ao0CzSbGLSPSfqxwXzae9bZ80RHoybSmOsAl39hucUvwGdIZ4R8rFLPEaOoZp3O5CitLSTmR+A37y+RcjNGalDA6ts5CsiOK4NUvsA1Lff0aQvbh7dMT0MS+OaK/ghiQf4x5kCMRqSSA+Dir2SSmCtgHzgM3iDbLEBGaCKGuqXFdHERMVpucixPrLjvmQteOa9+pdxWh/i8JN6iBvbyNnE+pM5UbfIt4JdshThrNep7VFK7dk5ksy+SLHAbWZ7S1wSRIeGRVifAEcm31nocUTyuLxiWrdDHhBgYsXtjn9ZzdCd4yG24z2jYoriFC3jWtIxZAMli2rmVUTpuY4RQmhMesWoNQp1jvrvoVdkvayGoT4NcLxDsKf2sxmixLRGtzwV05J1c5aZ5dPURzAbMI66kok87Yc55xwnxuHqOxOysXnTkNxWpRxXjuEm9RZ/u19617znVDySH5vR3/JdHvkki2SDqPtlCbFC76FIIlIEfot12rx3Y8J/mHRMSlf5w1QIR6K66kAuCaABPVOCJSMDOXhqT9I/6/wDSAa3+dUsUoLE1jBu8y8dwa36cQqcY5gDJizdT7c4IwWp4AGpOKcRqVwY2/bWrtMAQr8oN4huAepU7HrWpqXTblmGIijKe/4x3vFFMkwwJjpXoRrFJDjoWwSotcfkV6ko0uk3TJjIucaF00cv3c6yLLrrLbGC6tM9jqbcT6USSSdSx1cMLk/8PSzVeKLM3YQI7JqxjketbY2V6oAWhQxjbWNYESCIX+AT34hiieQ2r6oZ+Y5oJqrMeVkAJ77mO1OsHj46NB8+f6PtIlAu+0N4MNv1+lR4pZviGmNvZ3QKk/TQcLnOH1u2pG949ULy+j/VfD7jDUjfloCsjGEnIcwIvoc2vvaXyu66VDOK6ZQFCUbA/6dNPwqr/UODy3NzwHulVCwLs21Ze05mSF7AHDfp3c7TczEzMbRD0E+qpG8/Ns+TNXApIkaDRtxpgGudC6Gpv7QFlZMPO+AQz4OYYc77bQC/E+gD4gDU1f5Uu3618U2LanZjDfJzk3+V5yNmA7J7yv+UeePYHi+4fYvszdZdmuLxJTjbPOhOnmpc+01WlgrpD3zzkRrB6j8tQAmlVKaEvv18sYccyEHki+Jkkrh3QZxlZrqwAQQ5gawwvxJQkPhRloWdgbPX2c+jl1KpY7q23QKS4+JbhGQa+H3HBysNypO9mcaTqJzADBp4w9tTPsyCIjFtl4NdqGysmUc/SKlOQkhokUccEGBs7sU5BRcyEkGqjXXFMCYDX+psGJ0IJLEaV8zO0xM+RkV+qf67HntdtSrEZ6bxyzv5QhQixLjGaYHh/Tk6/rOsn5OOE4q18lH42pi6rta/yX/ETheyBZSMgwQHLk4Ss6XaLSMKfGtGc5iykHQ9fkDn8UbyHH/p4Z+HGVFtf/k51bAH65s0fjKmOy0HhrsAB5pytkutnqW/sbOri4wcX+dgB+DxxMFXGvpbI7fGFYh7WXdXri8Ud8BtHgIF4qCiUADqlEdc4wDmlVClP8rIdvB4+q30MuE3p1X1zLb8Rohycb2rWpDrhHToZBzB0B8/y7Zk29oX2ncxF8fXuDIib3oHUX/H+iIjJ80dKfcyFHH3zRiqTmHZCzGEa+Ww+qlTLB19AJZjd7V2r5KHFlylUICnlNZ4aRzf+/TMV8ee8dNc6iu8ciXboZm9BlM9hYJAXzIbWuIbLpdR3dexZWV+qPHVcjzJkE1fmyjO0om5zctLlvpy7ESSZRZhpVu0GSebx3SyLK/8qfejeHYPhIKRot+vx/QbJer8Xxyywk8Yj4dTEpw2uCApawLJuoWBNF/x4HU38SXOSXjs/uT5merYWvzFoOcM3kMI5UKSuV/Clj7Hz/pheJu4vznDufcT6zij/w/MNqNDSLlmHtek4SpSCKDQsrfWiIyTwmJar8o/kZmbw7wp0mcY9zNYrO1KOGwjl1aIhJxRIgEU8Cf3bdn7eXP6pU2VkJC3jbYYKGij8sAVIQ7VrbTIV8aSthG+DJ7W6H2k1FMf8L1TeEI1e405pTN35O1DCp6n59wOAZojzz7thsc8ur+cZg2944HMg7WaS5LcsSDWvCjR5mjH8j/Z2/eK0nApOUDotHo1FBJE6X9TUWaD1OlSGsWXrH8Er0dRqm+GwlRjNGbxKGy2vDcP5oDkyTTRL72CCvZ0kFTaBvGQ6dBJJo1XLbKPti3OzItAD+A6w/6EREPPxJ25NJruFJT0heuFPn7+XUsO9u2+TpF2DVlxsqih+Oc7HpnyiyL15SyybFiYENMrfGTIiyRkFqb3y5b4dbbg3LHYBwCAAieod5XpWo96RuN9eOy968mD6HUr1xr2fgigf55FpIjcAQPTHvBX7wYL40a1/zNv4OuRcjwiUr7X++duDEkzCNehQkPvSrP0SNQaF5z7TMkrl0hrKgeBGKjZI48+zgVA554vYYdzgOa3K7OrF1Qpx5zmpAQbUx2uyIsps5HHZoAvb4M00QBgOku087R/U6xB7iOxtpB3RHYRaPdpLoTf3KP7RJzcNcTGElAtm3QLRk1myXfPigX5rpHcJG4M/GMAfML1FonawW03ohMIXJJmi4kodcTaDPCW4526apowuRD/gD8j5rW0F8sSfT+XlV1PqpT2zM8ekCD1bq8qg/YPwTuqt1W3zGJWtdmYXGicaXwAJ2fWRivP3pNKbRn91YZ/B80ohbaL7E5KLV/0/H5JnHfHW4LOjns7fWmr5ob4o2nhM6mj1/WM0oDL2OqD88huEQXf1ymedUKXIV28Cds04Pcex1Rz4RHfdMfeNg7ZD9+ehvwcontJFIaCYso1PTFOpojdQgdz+HkH1UAFwlnMc4aTeU0EzyLNZ9zQrMCwJZ0kTZYXmkzX19Sfbyw75rNIDSjzmcj8ePa7y7YNAVcQ40REpZXSW3ze3Y9JTML7x72G7lWMqWLpy11bcQJrToEAs9jSv8ymXvNa9tZql+u+Uez8Q2BOxRXspBkHzb1kSD+zL07qBGpNHeExum3mqG8Jn6dSx0bwz2hDRdDrindS5rOXsVytKzETjQdoF6pmD8fH1Jju9Y34n5meIqQImV0Ns8EiFqRRraiPXKk9ypdnch++bfDkX4rXhkNoQlJqP4CL5n6LeqQbXVu16CuOYSzBpgOePzoU4BS+Ain0Lzj/iNxEGYZHwMIseB0rpNeaMdCvf/Y5osBfuwIcwJRC4t7K6KObrhSX9Y0TOM3ex+sG/KlzfzkUN7gwS1075G3GDfRa3to+LTVRdTt1Aa2NdYsJagxhuQ8uISRPiUEPNjrUHmZUOio/LkGfI737Zcv1QT/kr+uT+K21cf9rkKVpxm/pNQto9g0YZ2zvUs6Mc8wEWFFvTwsnAP7mfjZ3vQgUHomwxpiS3OLNNfM0zSEFFwP7bdN0djg/EZLGQEjcAb6pUrKEUv8qPQgk8nDS7Kyg8vq49dUPl/k78KcRwj0rIudY0A7sVRGfmZspfyFXLRmW1FKit5Sftvw2WJitATU2Zr7nF8TO22DWEL4EGYPdCS48ekI/VRUlAl/QUGP22SOqNkUBz5xgJCDJCC/c00TsxMRz+mDDnqhTCcZyCn8YMMMFwxNQGU/s0RTU2vsWznAOkLo0IwOurTo2pKz9AJHUI+4SJJ+f7fGf6UgN2RPXWA5DSaOT7axcbdOoxNSq0pR/C914oywkIoXCHgTK9SzlvgSEtQhM4GpfqGZpQuAimSuzXcnljQOOA3doEA2SP5J+KB3+jWUVgvkDvMBK28D/E2uJXsllVfy71hPW1VfP+aB9dUmwtzmqHMSP1ii2oklK42h0+fAIXPU9873UMvd1wIg0CMiXx4wm2IFsJ1jcY4t4sq9arf8I0hx1YWAjcO9US4jeZ+uqz2QHpQs3QumxQAtYPxNrKd+PiMWgCtd6liAAABKnNEqcKat9agO/3QFgXjGmMConRwuS+occiNRzxIFAdQnBb6jRIConZXcp55nC7PQ62L9/5WCL4piwrxI9kvbsGueUrAc2P1tWo5EqZ2fE4fMYCuDqZbO01++6Py1q1TpogQpMt19MSeGq1PmjCaSO7aF52T9BVgRFJIbZnUTGtb4lxsGKKiDhqXR0pPG423ZjgJbFxlgfTUMkuVFrqxC3SsrrCQb5jZ1vDbFGdZWJou3wpu4yQeSmwdpKvDSQhGIxvlq//N9ll1rEEh0unQMJm4Z81iF/P4KK3DHJxUUpIypLPFc7WzItnwfwzSTJlBs+JbOL8pBRdzbTFyruZ86ShsRPzmmL5+HhzZgDDtV/4lSy7nZpr4KbewyCH1GphvvBkZV27dB8n588/UW4a5+KiiPaveFVdWyxjsE1poYid6/CCNKhO42lfHe8NFqXuuFwH+/YZHmVre1TvHNwoo3rBCpKZUFPrbfQRyRE0W3sL2rvTFqo87/qA4FtUl/Zbk+qubrBRh7ZEsijm9AZDB0iGRQ5rfJpc3ehQuH255DQJ0oX8xaXhXIYMEmsn7/dkEk6V3HtFIYufBbAkcYfoS1RgNGJzW/54Jixbcrp2gpalkJfDJkNnYsOqXRIwFQT5h21kytyuzSwIdA4rt/0/fVP3GFfxzvstEY/m2i2X2WsNK9ghBbI2ikqk4RQ4YhyVyYsGXlp9ZXLiMy2iF+n8PUeIc8dEQmNxt40oBmcROpoWEBJzQLfp1qysYUsloSAAAAAAAAAd6EUJjkielUg3JoAnuJKKuzfpyHw13DWnZXIgBMDT2LaOEuSjRnoaH3zlWoas3IHfCPhdR27UL6plMyM8PsTsVYR+2Bxvp3OwNwAIhnl/Zuci/dRTdlgRGxoh97n7YjB7nMuIt+PgDrjbQQVFT4lpS9VNwBADFNYKOYLfDSws+H6T3WQYMr4mn06h+/oKcLXtvXwJM/4iHl3v7c8Qk+Alr5+ffUc/a7bzhQKlR46UrPrUh88epacZHZYdkhNaks4CASpuosJMcYh5QXue4LzjQbB2M2DgghCi/c4XqnttxWFLNsvybrJRYUPGVsYVW4etL2CaMgciOIAnXNCndfRvpr9yra9NTzWdH2zQ+IHuxsSWPRYEtDfd7fYqPmvk4K1ZJTTP+iJ72CT7dTRhfNCvJVD5Qsg0wbbKj4dwcUjy3K11oE+y2zu3m7hzKnoNHIyzjBQD2/bojT8dQlCTf+dQrqNn510xx5Lt6DygsAUi89q7zpAA/eH72Lwu4gMXCJdai8Iqx9CBJGhYb8Pexsr9Z6KxQvHhgPkBQZ3rlrIctBlBFVw4n3WpoSLZKOsvVt7zkif4KvgVS4LAQWrCCo4QFXPLttJRpFVYPVOmeS4NLSggtQm2Zk31/29nR9WhNiyOG4A8AyTvwkzc9PWO3hQOP/ek8i09Z15r7yXvhywLOP2wWongm2aS66crDCbTS2e/ZSHBTwYE5aXuQ5JT+11Idvf8WJh7cLwwZq8zgtjLeuEiA5JUw4TiAy1AdU6+6piHQvHRYi3Ot9VFBDSlfA8FgzlqgvEKDsobZjIOIQBYkKhaE93hhadAAAA3swaQbFBz+mYVLfScRfABIGG2RL/wnU8BthwH+0wIo/GtnBlR0no5BrAGAgenzd33x/lkBRg2mtPFAMwx106txHTYvXXwxAY6VC3YBpXe5AeA1tqZVg/NUpOj5yv/jnkzSOad4n7O1722x3e63OSXmfVjnnmMfRQRkOtNGamGuftEGLkrFv6UFOzY8qCZ+vuaFaTy8bOx4lt5uGHEgETFcCz2WiVzie3i+LyTchwhIqydA98dtptjQzioEBI4wMfYhnXiFdH8Sukl7sHzqMFwBH7kOTH0uEM3Azr1IZo+Svon0kL+fMh0cIQtD5ja8dTM9B+Zo6kkz9TAJwenBCRr3o2P0QpVClQJUQEUf6a85FpmIqvxgjJ74DVUEitmhQhduSBPMeNdd0y3ah10+ZkjUrpvMyONdmAzusOHcc+s4I6NJ5Bf1kXoojRX0pYw8/GerLOst8oZRk/4TRfesQUFTGigRvdBnHxbnGLgWDQP6cT5NoSihUDeVeErfMNjfOqNk04ZrRMSMzRP/C2HcOnEKsvvnCGJTwu3VwwIL5IEk4UArnNhd7LOR8IX26G3H2qTtJv0PaNYcYSWL+ooPdgbioTIyuEdlPlg6H6xPqJ7h+rR7wWcEHGhIiZns6zNlybkfPkUaPwHBlH1AZQLnGni8DDoBeuqVlQAAAAAAA";
 const V1437_IDS = ['leg_replayer', 'ep_yabawi', 'leg_error', 'leg_triforce', 'leg_paladin', 'rar_oldarmor', 'leg_holycross', 'leg_sniper'];
 const V1437_SNIPER_PERIOD = 7.0;      /* 스나이퍼: 보스 공격 중 누적 7초마다 1회 */
 const V1437_SNIPER_DMG = 25;          /* 파괴할 투사체가 없을 때 보스 피해 */
 const V1437_PALADIN_DR = 0.15;        /* 성기사의 갑옷: 피해 감소 15% */
 const V1437_PALADIN_GOLD = 20;        /* 성기사의 갑옷: 금색 추가 체력 +20 */
-const V1437_ERROR_FREEZE = 2.0;       /* 에러: 보스 공격 2.0초 완전 정지 */
+const V1437_ERROR_FREEZE = 2.0;       /* 에러: 보스 공격 2초 완전 정지 */
 const V1437_ERROR_CUT = 2.0;          /* 에러: 보스 공격 시간 -2초 */
 const V1437_TRIFORCE_HEAL = 0.25;     /* 세 힘의 마법진: 최대 HP 25% 회복 */
 const V1437_TRIFORCE_ATK = 0.25;      /* 노트 원문 그대로 +25% (힐 25 · 힘 25 · 속도 15) */
@@ -49631,7 +49637,7 @@ function v1437PatternFrozen() {
 }
 
 /* =====================================================================
-   D) 3) 에러 — 보스 공격 중 전용 버튼 · 2.0초 완전 정지 + 공격 시간 -2초
+   D) 3) 에러 — 보스 공격 중 전용 버튼 · 2초 완전 정지 + 공격 시간 -2초
    ===================================================================== */
 function v1437UseError(src) {
   const O = G.orb;
@@ -49659,7 +49665,7 @@ function v1437UseError(src) {
   }
   orbPushVfx({
     orbId: 'leg_error', style: 'error', c1: '#ff3b4a', c2: '#7df9ff', dur: 1.7,
-    title: '에러!', sub: '보스 정지 2.0초 · 공격 시간 -2초', silent: true
+    title: '에러!', sub: '보스 정지 2초 · 공격 시간 -2초', silent: true
   });
   addFx('SYSTEM HALT', LAY.bossCx, 232, '#ff5a6a', 1.1);
   v1437Sfx('orb_error');
@@ -49686,6 +49692,10 @@ function v1437ExecTriforce(e, O) {
   addFx('힐 +' + healed, G.soul.x - 58, G.soul.y - 44, '#8dffb0', 1.05);
   addFx('힘 +' + Math.round(atkPct * 100) + '%', G.soul.x, G.soul.y - 64, '#ffb46a', 1.05);
   addFx('속도 +' + Math.round(spdPct * 100) + '%', G.soul.x + 58, G.soul.y - 44, '#7fe8ff', 1.05);
+  /* v14.3.9 — 힐(초록 연꽃) · 힘(주황 가시검) · 이속(파랑 바람 고리) 3개의 독립 마법진 VFX 순차 전개 */
+  orbPushVfx({ orbId: 'leg_triforce_heal', style: 'triforce', c1: '#22e58b', c2: '#8dffc0', dur: 2.30, t: -0.02, title: null, sub: null, silent: true });
+  orbPushVfx({ orbId: 'leg_triforce_atk', style: 'triforce', c1: '#ff7b24', c2: '#ffd08a', dur: 2.30, t: -0.17, title: null, sub: null, silent: true });
+  orbPushVfx({ orbId: 'leg_triforce_spd', style: 'triforce', c1: '#2cb8ff', c2: '#c8f2ff', dur: 2.30, t: -0.32, title: null, sub: null, silent: true });
   v1437Sfx('orb_triforce');
   G.shake = Math.max(G.shake, 6);
   return { heal: healed, atk: O.magicAtk, spd: O.magicSpd };
@@ -49772,7 +49782,7 @@ function v1437Update(dt) {
   const O = G.orb; if (!O) return;
   if (O.goldFlash > 0) O.goldFlash = Math.max(0, O.goldFlash - dt * 3.2);
   if (O.sealed) { O.errorFreezeT = 0; O.yabawiMul = 1; return; }
-  /* 에러: 2.0초 정지 타이머 (적 턴에서만 감소) */
+  /* 에러: 2초 정지 타이머 (적 턴에서만 감소) */
   if (O.errorFreezeT > 0) {
     if (G.phase !== 'enemy') { O.errorFreezeT = 0; O.errorFreezeMax = 0; }
     else O.errorFreezeT = Math.max(0, O.errorFreezeT - dt);
@@ -49960,7 +49970,7 @@ function v1437DrawEnemyUI() {
   let sub;
   if (active) sub = '공격 정지 중 · ' + O.errorFreezeT.toFixed(1) + '초';
   else if (empty) sub = '이번 전투 사용 완료';
-  else sub = '보스 공격 중 · 2.0초 정지 · 공격 시간 -2초';
+  else sub = '보스 공격 중 · 2초 정지 · 공격 시간 -2초';
   const smax = w - 48 - 10;
   let sfs = 6.8;
   if (measure(sub, sfs, true) > smax) sfs = Math.max(5.0, sfs * smax / measure(sub, sfs, true));
@@ -50138,114 +50148,138 @@ function v1437IconError(g, cx, cy, R, gemR, P) {
   g.restore();
 }
 
-/* 4) 세 힘의 마법진 — v14.3.8 전면 리디자인: 깊은 심연(미드나잇 인디고~옵시디언) 배경 + 정교하게 빛나는 황금 육망성 + 바깥 룬 원형 고리 + 꼭짓점 6곳 3색 보석 핀 */
+/* 4) 세 힘의 마법진 — v14.3.9: 사용자 노트 손그림 구조 그대로 재디자인
+      이중 외곽 원 + 촘촘한 룬 링(룬 32개) + 또렷한 황금 육망성 + 꼭짓점 6곳·중앙 작은 원형 룬 노드 */
 function v1437IconTriforce(g, cx, cy, R, gemR, P) {
-  const gold = '#ffd463', goldHi = '#fff6cf', goldDk = '#8a5c16', white = '#ffffff';
-  const lwBody = Math.max(1.2, R * 0.036), lwThin = Math.max(0.8, R * 0.02);
+  const gold = '#ffd463', goldHi = '#fff6cf', goldDk = '#8a5c16', white = '#fffbe8';
+  const lwOuter = Math.max(1.5, R * 0.046), lwInner = Math.max(0.9, R * 0.022), lwBody = Math.max(1.3, R * 0.038);
   g.save(); g.translate(cx, cy);
   /* 1) 심연 렌즈 배경 — 미드나잇 인디고 → 옵시디언 */
   const bg = g.createRadialGradient(0, -gemR * 0.08, gemR * 0.03, 0, 0, gemR);
-  bg.addColorStop(0, '#221f56'); bg.addColorStop(0.34, '#12103c'); bg.addColorStop(0.68, '#080620'); bg.addColorStop(1, '#020107');
+  bg.addColorStop(0, '#242060'); bg.addColorStop(0.34, '#131040'); bg.addColorStop(0.68, '#080622'); bg.addColorStop(1, '#020107');
   g.fillStyle = bg; g.beginPath(); g.arc(0, 0, gemR, 0, TAU); g.fill();
-  /* 심연의 미세 별가루 (아주 옅게) */
+  /* 심연의 미세 별가루 */
   g.save(); g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 24; i++) {
-    const an = v1433Hash(i * 3.7 + 1.3) * TAU, rr = gemR * (0.22 + v1433Hash(i * 7.1 + 0.5) * 0.60);
-    const a = 0.14 + v1433Hash(i * 1.9 + 4.2) * 0.32, sz = Math.max(0.5, R * (0.007 + v1433Hash(i * 5.3) * 0.011));
+  for (let i = 0; i < 22; i++) {
+    const an = v1433Hash(i * 3.7 + 1.3) * TAU, rr = gemR * (0.20 + v1433Hash(i * 7.1 + 0.5) * 0.60);
+    const a = 0.12 + v1433Hash(i * 1.9 + 4.2) * 0.30, sz = Math.max(0.5, R * (0.007 + v1433Hash(i * 5.3) * 0.010));
     g.fillStyle = i % 3 === 0 ? 'rgba(255,236,190,' + a.toFixed(2) + ')' : 'rgba(186,200,255,' + a.toFixed(2) + ')';
     g.beginPath(); g.arc(Math.cos(an) * rr, Math.sin(an) * rr, sz, 0, TAU); g.fill();
   }
   g.restore();
-  /* 2) 바깥쪽 룬 원형 고리 — 이중 골드 링 + 24개 소형 룬 + 사이 점 */
-  const rOut = gemR * 0.925, rIn = gemR * 0.775, rRune = gemR * 0.852;
-  const rgOut = g.createLinearGradient(-rOut, -rOut, rOut, rOut);
-  rgOut.addColorStop(0, goldHi); rgOut.addColorStop(0.28, gold); rgOut.addColorStop(0.55, goldDk); rgOut.addColorStop(0.8, gold); rgOut.addColorStop(1, goldHi);
-  g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = Math.max(1.3, R * 0.042) + Math.max(1, R * 0.02); g.beginPath(); g.arc(0, 0, rOut, 0, TAU); g.stroke();
-  g.strokeStyle = rgOut; g.lineWidth = Math.max(1.3, R * 0.042); g.beginPath(); g.arc(0, 0, rOut, 0, TAU); g.stroke();
-  g.strokeStyle = 'rgba(255,226,122,0.72)'; g.lineWidth = lwThin; g.beginPath(); g.arc(0, 0, rIn, 0, TAU); g.stroke();
-  /* 룬 24개 — 4가지 각진 룬이 번갈아 새겨진 고리 */
-  g.save(); g.strokeStyle = 'rgba(255,238,178,0.95)'; g.lineWidth = Math.max(0.8, R * 0.017); g.lineCap = 'round'; g.lineJoin = 'round';
-  const rw = gemR * 0.026, rhh = gemR * 0.036;
-  for (let i = 0; i < 24; i++) {
-    const an = i * TAU / 24;
+  /* 2) 이중 외곽 원 — 손그림처럼 두 겹의 또렷한 골드 링 (+ 안쪽 경계 링) */
+  const rOut = gemR * 0.932, rMid = gemR * 0.858, rRune = gemR * 0.784, rIn = gemR * 0.712;
+  const goldRing = (rad, lw) => {
+    g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = lw + Math.max(1, R * 0.022); g.beginPath(); g.arc(0, 0, rad, 0, TAU); g.stroke();
+    const gg = g.createLinearGradient(-rad, -rad, rad, rad);
+    gg.addColorStop(0, goldHi); gg.addColorStop(0.30, gold); gg.addColorStop(0.55, goldDk); gg.addColorStop(0.80, gold); gg.addColorStop(1, goldHi);
+    g.strokeStyle = gg; g.lineWidth = lw; g.beginPath(); g.arc(0, 0, rad, 0, TAU); g.stroke();
+    g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,246,214,0.42)';
+    g.lineWidth = Math.max(0.6, lw * 0.34); g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, rad, Math.PI * 1.05, Math.PI * 1.55); g.stroke(); g.restore();
+  };
+  goldRing(rOut, lwOuter);
+  goldRing(rMid, lwInner * 1.5);
+  goldRing(rIn, lwInner);
+  /* 3) 촘촘한 룬 링 — 각진 룬 32개가 빽빽하게 새겨진 고리 */
+  g.save(); g.strokeStyle = 'rgba(255,240,186,0.96)'; g.lineWidth = Math.max(0.85, R * 0.0165); g.lineCap = 'round'; g.lineJoin = 'round';
+  const rw = gemR * 0.021, rhh = gemR * 0.033;
+  for (let i = 0; i < 32; i++) {
+    const an = i * TAU / 32;
     g.save(); g.translate(Math.cos(an) * rRune, Math.sin(an) * rRune); g.rotate(an + Math.PI / 2);
     const kind = i % 4;
     g.beginPath();
-    if (kind === 0) { g.moveTo(0, -rhh); g.lineTo(0, rhh); }
+    if (kind === 0) { g.moveTo(0, -rhh); g.lineTo(0, rhh); g.moveTo(-rw, -rhh * 0.45); g.lineTo(0, 0); g.lineTo(rw, -rhh * 0.45); }
     else if (kind === 1) { g.moveTo(-rw, rhh); g.lineTo(0, -rhh); g.lineTo(rw, rhh); }
     else if (kind === 2) { g.moveTo(0, -rhh); g.lineTo(rw, 0); g.lineTo(0, rhh); g.lineTo(-rw, 0); g.closePath(); }
-    else { g.moveTo(0, rhh); g.lineTo(0, -rhh); g.moveTo(-rw, -rhh * 0.35); g.lineTo(0, -rhh * 0.95); g.lineTo(rw, -rhh * 0.35); }
-    g.stroke();
-    g.restore();
+    else { g.moveTo(0, rhh); g.lineTo(0, -rhh); g.moveTo(-rw, -rhh * 0.30); g.lineTo(rw, -rhh * 0.30); }
+    g.stroke(); g.restore();
   }
   g.restore();
-  /* 룬 사이 작은 골드 점 12개 */
-  g.fillStyle = 'rgba(255,226,122,0.85)';
-  for (let i = 0; i < 24; i += 2) {
-    const an = (i + 0.5) * TAU / 24;
-    g.beginPath(); g.arc(Math.cos(an) * rRune, Math.sin(an) * rRune, Math.max(0.7, R * 0.015), 0, TAU); g.fill();
-  }
-  /* 3) 황금 육망성 — 겹친 정삼각형 2개 (날카로운 마이터 조인) */
-  const rh = gemR * 0.675;
+  /* 룬 사이 작은 골드 점 16개 */
+  g.fillStyle = 'rgba(255,228,128,0.9)';
+  for (let i = 0; i < 16; i++) { const an = (i + 0.5) * TAU / 16; g.beginPath(); g.arc(Math.cos(an) * rRune, Math.sin(an) * rRune, Math.max(0.7, R * 0.0125), 0, TAU); g.fill(); }
+  /* 4) 또렷한 육망성 — 겹친 정삼각형 2개 (날카로운 마이터 조인) */
+  const rh = gemR * 0.600;
   const upTri = [0, 1, 2].map(i => { const a = -Math.PI / 2 + i * TAU / 3; return [Math.cos(a) * rh, Math.sin(a) * rh]; });
   const dnTri = [0, 1, 2].map(i => { const a = Math.PI / 2 + i * TAU / 3; return [Math.cos(a) * rh, Math.sin(a) * rh]; });
   const hexPath = () => {
     g.beginPath();
-    for (let k = 0; k < 2; k++) {
-      const tri = k === 0 ? upTri : dnTri;
+    for (let k2 = 0; k2 < 2; k2++) {
+      const tri = k2 === 0 ? upTri : dnTri;
       g.moveTo(tri[0][0], tri[0][1]); g.lineTo(tri[1][0], tri[1][1]); g.lineTo(tri[2][0], tri[2][1]); g.closePath();
     }
   };
   g.save(); g.lineJoin = 'miter'; g.miterLimit = 8;
-  /* 음각 그림자 */
-  g.save(); g.translate(R * 0.022, R * 0.03); g.strokeStyle = 'rgba(0,0,0,0.62)'; g.lineWidth = lwBody * 1.15; hexPath(); g.stroke(); g.restore();
-  /* 가산 골드 글로우 (은은하게 빛나는) */
+  g.save(); g.translate(R * 0.020, R * 0.026); g.strokeStyle = 'rgba(0,0,0,0.62)'; g.lineWidth = lwBody * 1.15; hexPath(); g.stroke(); g.restore();
   g.save(); g.globalCompositeOperation = 'lighter';
-  g.strokeStyle = 'rgba(255,196,70,0.26)'; g.lineWidth = lwBody * 2.3; hexPath(); g.stroke();
-  g.strokeStyle = 'rgba(255,226,130,0.36)'; g.lineWidth = lwBody * 1.35; hexPath(); g.stroke();
+  g.strokeStyle = 'rgba(255,196,70,0.24)'; g.lineWidth = lwBody * 2.3; hexPath(); g.stroke();
+  g.strokeStyle = 'rgba(255,228,134,0.34)'; g.lineWidth = lwBody * 1.35; hexPath(); g.stroke();
   g.restore();
-  /* 금속 본체 — 대각 골드 그라데이션 */
   const hg = g.createLinearGradient(-rh, -rh, rh, rh);
   hg.addColorStop(0, goldHi); hg.addColorStop(0.3, gold); hg.addColorStop(0.55, goldDk); hg.addColorStop(0.78, gold); hg.addColorStop(1, goldHi);
   g.strokeStyle = hg; g.lineWidth = lwBody; hexPath(); g.stroke();
-  /* 화이트-핫 코어 라인 */
-  g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,250,225,0.70)'; g.lineWidth = Math.max(0.55, R * 0.012); hexPath(); g.stroke(); g.restore();
+  g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,250,226,0.72)'; g.lineWidth = Math.max(0.55, R * 0.012); hexPath(); g.stroke(); g.restore();
   g.restore();
-  /* 4) 중심 작은 룬 원 + 성광 + 미니 별 */
-  g.strokeStyle = 'rgba(255,226,130,0.82)'; g.lineWidth = Math.max(0.9, R * 0.024); g.beginPath(); g.arc(0, 0, gemR * 0.30, 0, TAU); g.stroke();
-  g.save(); g.globalCompositeOperation = 'lighter';
-  const cg = g.createRadialGradient(0, 0, 0, 0, 0, gemR * 0.24);
-  cg.addColorStop(0, 'rgba(255,252,235,0.88)'); cg.addColorStop(0.35, 'rgba(255,214,110,0.48)'); cg.addColorStop(1, 'rgba(255,200,90,0)');
-  g.fillStyle = cg; g.beginPath(); g.arc(0, 0, gemR * 0.24, 0, TAU); g.fill();
-  g.restore();
-  g.fillStyle = '#fff6cf'; g.beginPath();
-  for (let i = 0; i < 8; i++) { const a = i * TAU / 8 - Math.PI / 2, rr = i % 2 ? gemR * 0.020 : gemR * 0.058; const px = Math.cos(a) * rr, py = Math.sin(a) * rr; if (i === 0) g.moveTo(px, py); else g.lineTo(px, py); }
-  g.closePath(); g.fill();
-  /* 5) 꼭짓점 6곳 소형 룬 노드 — 에메랄드 · 크림슨 · 사파이어 보석 핀 (골드 세공) */
-  const pinCols = [['#d6ffe2', '#34e084', '#0a5a30'], ['#ffd4da', '#ff3b57', '#6e0a1a'], ['#d6e8ff', '#3b86ff', '#0d2a78']];
+  /* 5) 꼭짓점 6곳 작은 원형 룬 노드 — 골드 링 + 3색(에메랄드·크림슨·사파이어) 보석 코어 + 룬 눈금 */
+  const nodeCols = [['#d6ffe2', '#34e084', '#0a5a30'], ['#ffd4da', '#ff3b57', '#6e0a1a'], ['#d6e8ff', '#3b86ff', '#0d2a78']];
+  const nr = gemR * 0.086;
   for (let i = 0; i < 6; i++) {
     const an = -Math.PI / 2 + i * TAU / 6, vx = Math.cos(an) * rh, vy = Math.sin(an) * rh;
-    const pc = pinCols[i % 3], ph = gemR * 0.072, pw = gemR * 0.044;
+    const pc = nodeCols[i % 3];
     /* 은은한 3색 오라 */
     g.save(); g.globalCompositeOperation = 'lighter';
-    const pg = g.createRadialGradient(vx, vy, 0, vx, vy, gemR * 0.17);
-    pg.addColorStop(0, v1433Rgba(pc[1], 0.58)); pg.addColorStop(0.5, v1433Rgba(pc[1], 0.18)); pg.addColorStop(1, v1433Rgba(pc[1], 0));
-    g.fillStyle = pg; g.beginPath(); g.arc(vx, vy, gemR * 0.17, 0, TAU); g.fill();
+    const pg = g.createRadialGradient(vx, vy, 0, vx, vy, nr * 2.3);
+    pg.addColorStop(0, v1433Rgba(pc[1], 0.50)); pg.addColorStop(0.5, v1433Rgba(pc[1], 0.15)); pg.addColorStop(1, v1433Rgba(pc[1], 0));
+    g.fillStyle = pg; g.beginPath(); g.arc(vx, vy, nr * 2.3, 0, TAU); g.fill();
     g.restore();
-    /* 다이아몬드 보석 핀 (바깥쪽으로 뾰족하게) */
-    g.save(); g.translate(vx, vy); g.rotate(an + Math.PI / 2);
-    g.save(); g.translate(R * 0.02, R * 0.028); g.fillStyle = 'rgba(0,0,0,0.55)'; v1433Poly(g, [[0, -ph], [pw, 0], [0, ph], [-pw, 0]], true); g.restore();
-    const fg = g.createLinearGradient(-pw, -ph, pw, ph);
-    fg.addColorStop(0, pc[0]); fg.addColorStop(0.42, pc[1]); fg.addColorStop(1, pc[2]);
-    g.fillStyle = fg; v1433Poly(g, [[0, -ph], [pw, 0], [0, ph], [-pw, 0]], true);
-    g.strokeStyle = '#ffe9a0'; g.lineWidth = Math.max(0.9, R * 0.022); g.lineJoin = 'miter'; v1433Poly(g, [[0, -ph], [pw, 0], [0, ph], [-pw, 0]], false);
-    /* 윗면 패싯 하이라이트 */
-    g.fillStyle = 'rgba(255,255,255,0.58)'; v1433Poly(g, [[0, -ph], [pw * 0.60, -ph * 0.05], [0, ph * 0.12], [-pw * 0.60, -ph * 0.05]], true);
-    g.restore();
+    /* 노드 바탕 원 */
+    g.fillStyle = '#0e0b2c'; g.beginPath(); g.arc(vx, vy, nr, 0, TAU); g.fill();
+    /* 3색 보석 코어 */
+    const cg2 = g.createRadialGradient(vx - nr * 0.24, vy - nr * 0.26, nr * 0.06, vx, vy, nr * 0.72);
+    cg2.addColorStop(0, pc[0]); cg2.addColorStop(0.46, pc[1]); cg2.addColorStop(1, pc[2]);
+    g.fillStyle = cg2; g.beginPath(); g.arc(vx, vy, nr * 0.70, 0, TAU); g.fill();
+    /* 노드 위 룬 눈금 (밝은 골드 X자) */
+    g.strokeStyle = 'rgba(255,248,220,0.82)'; g.lineWidth = Math.max(0.7, R * 0.013); g.lineCap = 'round'; g.beginPath();
+    g.moveTo(vx - nr * 0.22, vy - nr * 0.24); g.lineTo(vx + nr * 0.22, vy + nr * 0.24);
+    g.moveTo(vx + nr * 0.22, vy - nr * 0.24); g.lineTo(vx - nr * 0.22, vy + nr * 0.24); g.stroke();
+    /* 골드 링 테두리 */
+    g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = Math.max(1.2, R * 0.036); g.beginPath(); g.arc(vx, vy, nr, 0, TAU); g.stroke();
+    const ng = g.createLinearGradient(vx - nr, vy - nr, vx + nr, vy + nr);
+    ng.addColorStop(0, goldHi); ng.addColorStop(0.45, gold); ng.addColorStop(1, goldDk);
+    g.strokeStyle = ng; g.lineWidth = Math.max(1.0, R * 0.028); g.beginPath(); g.arc(vx, vy, nr, 0, TAU); g.stroke();
+    g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,252,232,0.8)'; g.lineWidth = Math.max(0.6, R * 0.013);
+    g.beginPath(); g.arc(vx, vy, nr, Math.PI * 1.08, Math.PI * 1.48); g.stroke(); g.restore();
+  }
+  /* 6) 중앙 작은 원형 룬 노드 — 골드 링 + 미니 육망성 룬 */
+  const cr = gemR * 0.185;
+  g.fillStyle = '#0d0a2a'; g.beginPath(); g.arc(0, 0, cr, 0, TAU); g.fill();
+  g.save(); g.globalCompositeOperation = 'lighter';
+  const cg3 = g.createRadialGradient(0, 0, 0, 0, 0, cr * 1.05);
+  cg3.addColorStop(0, 'rgba(255,252,236,0.85)'); cg3.addColorStop(0.45, 'rgba(255,214,110,0.34)'); cg3.addColorStop(1, 'rgba(255,200,90,0)');
+  g.fillStyle = cg3; g.beginPath(); g.arc(0, 0, cr * 1.05, 0, TAU); g.fill();
+  g.restore();
+  const sr = cr * 0.62;
+  g.save(); g.strokeStyle = 'rgba(255,238,176,0.95)'; g.lineWidth = Math.max(0.8, R * 0.018); g.lineJoin = 'miter'; g.miterLimit = 6;
+  for (let k2 = 0; k2 < 2; k2++) {
+    const base = k2 === 0 ? -Math.PI / 2 : Math.PI / 2;
+    g.beginPath();
+    for (let i = 0; i < 3; i++) { const a = base + i * TAU / 3; const px = Math.cos(a) * sr, py = Math.sin(a) * sr; if (i === 0) g.moveTo(px, py); else g.lineTo(px, py); }
+    g.closePath(); g.stroke();
   }
   g.restore();
+  g.fillStyle = '#fff8dc'; g.beginPath(); g.arc(0, 0, Math.max(1.2, cr * 0.14), 0, TAU); g.fill();
+  /* 중앙 노드 골드 링 */
+  g.strokeStyle = 'rgba(0,0,0,0.58)'; g.lineWidth = Math.max(1.6, R * 0.050); g.beginPath(); g.arc(0, 0, cr, 0, TAU); g.stroke();
+  const crm = g.createLinearGradient(-cr, -cr, cr, cr);
+  crm.addColorStop(0, goldHi); crm.addColorStop(0.32, gold); crm.addColorStop(0.6, goldDk); crm.addColorStop(0.84, gold); crm.addColorStop(1, goldHi);
+  g.strokeStyle = crm; g.lineWidth = Math.max(1.3, R * 0.036); g.beginPath(); g.arc(0, 0, cr, 0, TAU); g.stroke();
+  g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,250,226,0.72)'; g.lineWidth = Math.max(0.6, R * 0.014);
+  g.beginPath(); g.arc(0, 0, cr, Math.PI * 1.06, Math.PI * 1.52); g.stroke(); g.restore();
+  /* 7) 반짝임 */
+  v1433Spark4(g, gemR * 0.52, -gemR * 0.64, R * 0.075, white);
+  v1433Spark4(g, -gemR * 0.60, gemR * 0.30, R * 0.055, goldHi);
+  g.restore();
 }
-
 /* 5) 성기사의 갑옷 — 가슴에 십자가 + 가 새겨진 성스러운 판금 갑옷 */
 function v1437IconPaladin(g, cx, cy, R, gemR, P) {
   const gold = '#ffd24a', goldHi = '#fff6d0', steelA = '#f4f8ff', steelB = '#9fb8e0', steelC = '#3a4e86';
@@ -50398,77 +50432,52 @@ function v1437IconHolyCross(g, cx, cy, R, gemR, P) {
   g.restore();
 }
 
-/* 8) 스나이퍼 — v14.3.8 전면 리디자인: 다크 옵시디언·건메탈 스코프 렌즈 + 면도날 십자 크로스헤어 + 4방향 눈금 틱 + 중심 작은 레드 레이저 도트 */
-function v1437IconSniper(g, cx, cy, R, gemR, P) {
-  const steelHi = '#dfe9f2';
-  g.save(); g.translate(cx, cy);
-  /* 1) 스코프 렌즈 배경 — 옵시디언 → 건메탈 (가장자리로 갈수록 새카맣게) */
-  const bg = g.createRadialGradient(-gemR * 0.12, -gemR * 0.16, gemR * 0.04, 0, 0, gemR);
-  bg.addColorStop(0, '#2a3542'); bg.addColorStop(0.38, '#151d26'); bg.addColorStop(0.72, '#090d12'); bg.addColorStop(1, '#020304');
-  g.fillStyle = bg; g.beginPath(); g.arc(0, 0, gemR, 0, TAU); g.fill();
-  /* 렌즈 유리 반사 (사선 시트 광택 · 아주 옅게) + 스코프 튜브 안쪽 비네트 */
-  g.save(); g.beginPath(); g.arc(0, 0, gemR, 0, TAU); g.clip();
-  const sh = g.createLinearGradient(-gemR * 0.95, -gemR * 0.95, gemR * 0.25, gemR * 0.15);
-  sh.addColorStop(0, 'rgba(196,220,240,0.17)'); sh.addColorStop(0.30, 'rgba(196,220,240,0.05)'); sh.addColorStop(0.31, 'rgba(196,220,240,0)'); sh.addColorStop(1, 'rgba(196,220,240,0)');
-  g.fillStyle = sh; g.fillRect(-gemR, -gemR, gemR * 2, gemR * 2);
-  const vig = g.createRadialGradient(0, 0, gemR * 0.60, 0, 0, gemR);
-  vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(0.80, 'rgba(0,0,0,0.38)'); vig.addColorStop(1, 'rgba(0,0,0,0.82)');
-  g.fillStyle = vig; g.fillRect(-gemR, -gemR, gemR * 2, gemR * 2);
-  g.restore();
-  /* 2) 건메탈 스코프 링 (베벨 메탈 + 좌상단 하이라이트 아크) */
-  const ringR = gemR * 0.868, rw = Math.max(1.4, R * 0.050);
-  g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = rw * 1.5; g.beginPath(); g.arc(0, 0, ringR, 0, TAU); g.stroke();
-  const rg = g.createLinearGradient(-ringR, -ringR, ringR, ringR);
-  rg.addColorStop(0, steelHi); rg.addColorStop(0.26, '#7c8c9c'); rg.addColorStop(0.52, '#2a333d'); rg.addColorStop(0.78, '#63727f'); rg.addColorStop(1, '#b3c1ce');
-  g.strokeStyle = rg; g.lineWidth = rw; g.beginPath(); g.arc(0, 0, ringR, 0, TAU); g.stroke();
-  g.save(); g.globalCompositeOperation = 'lighter';
-  g.strokeStyle = 'rgba(236,246,255,0.85)'; g.lineWidth = Math.max(0.8, R * 0.02); g.lineCap = 'round';
-  g.beginPath(); g.arc(0, 0, ringR, Math.PI * 1.04, Math.PI * 1.46); g.stroke();
-  g.strokeStyle = 'rgba(160,190,215,0.45)'; g.beginPath(); g.arc(0, 0, ringR, Math.PI * 0.12, Math.PI * 0.40); g.stroke();
-  g.restore();
-  /* 3) 십자 크로스헤어 — 면도날처럼 날카롭게 (버트 캡 · 중앙은 도트 자리 비움) */
-  const gap = gemR * 0.135, rOut = ringR - rw * 0.55;
-  const chW = Math.max(1.1, R * 0.030);
-  g.save(); g.lineCap = 'butt';
-  for (let k = 0; k < 4; k++) {
-    const dx = k === 0 ? 1 : (k === 1 ? -1 : 0), dy = k === 2 ? 1 : (k === 3 ? -1 : 0);
-    const gx = dx * gap, gy = dy * gap, ox = dx * rOut, oy = dy * rOut;
-    const lg = g.createLinearGradient(gx, gy, ox, oy);
-    lg.addColorStop(0, 'rgba(255,255,255,1)'); lg.addColorStop(0.55, 'rgba(238,246,252,0.96)'); lg.addColorStop(1, 'rgba(186,206,222,0.85)');
-    /* 어두운 밑선 → 밝은 본선 (어느 배경에서도 또렷) */
-    g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = chW + Math.max(1.0, R * 0.020);
-    g.beginPath(); g.moveTo(gx, gy); g.lineTo(ox, oy); g.stroke();
-    g.strokeStyle = lg; g.lineWidth = chW;
-    g.beginPath(); g.moveTo(gx, gy); g.lineTo(ox, oy); g.stroke();
-  }
-  /* 4) 상하좌우 4방향 눈금 틱 — 각 팔에 3개씩, 바깥으로 갈수록 짧게 */
-  const tickAt = [0.335, 0.52, 0.705];
-  const tickLen = [0.070, 0.056, 0.042];
-  const tkW = Math.max(0.9, R * 0.024);
-  for (let k = 0; k < 4; k++) {
-    const dx = k === 0 ? 1 : (k === 1 ? -1 : 0), dy = k === 2 ? 1 : (k === 3 ? -1 : 0);
-    const px = -dy, py = dx;  /* 팔에 수직인 방향 */
-    for (let i = 0; i < 3; i++) {
-      const d = gemR * tickAt[i], hl = gemR * tickLen[i];
-      const ax = dx * d + px * hl, ay = dy * d + py * hl, bx2 = dx * d - px * hl, by2 = dy * d - py * hl;
-      g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = tkW + Math.max(0.8, R * 0.016);
-      g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx2, by2); g.stroke();
-      g.strokeStyle = 'rgba(226,238,248,0.95)'; g.lineWidth = tkW;
-      g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx2, by2); g.stroke();
+/* 8) 스나이퍼 — v14.3.9: 사용자 첨부 사진 원본 그대로 누끼 합성
+      (주황→빨강 그라데이션 원 + 흰색 과녁 십자 + 가운데 흰색 O — 다시 그리지 않음 · 흰 배경만 투명)
+      레전더리 표준 골드 베젤 림 안쪽 렌즈에 꽉 차게 채운다. */
+let _v1439SniperEl = null;
+function v1439SniperImage() {
+  let el = (typeof IMGS !== 'undefined' && IMGS && IMGS.sniper_orb) ? IMGS.sniper_orb : null;
+  if (el && el.complete && el.naturalWidth > 0) { _v1439SniperEl = el; return el; }
+  if (!el && _v1439SniperEl) el = _v1439SniperEl;
+  if (!el && typeof IMG_SNIPER_ORB === 'string') { try { el = new Image(); el.src = IMG_SNIPER_ORB; } catch (e) { el = null; } }
+  if (el && el.complete && el.naturalWidth > 0) _v1439SniperEl = el;
+  return el;
+}
+/* 사진 누끼 이미지 디코드 완료 시 오브 아이콘 캐시 무효화 (폴백 벡터 → 사진 원본으로 교체) */
+function v1439InvalidateOrbIcon() {
+  _v1439SniperEl = null;
+  try {
+    if (typeof orbIconCache === 'object' && orbIconCache) {
+      for (const key in orbIconCache) { const c = orbIconCache[key]; if (c && typeof _orbCacheRelease === 'function') _orbCacheRelease(c); delete orbIconCache[key]; }
+      if (typeof ORB_ICON_LRU !== 'undefined' && ORB_ICON_LRU && ORB_ICON_LRU.length) ORB_ICON_LRU.length = 0;
     }
+  } catch (e) { }
+}
+function v1437IconSniper(g, cx, cy, R, gemR, P) {
+  const img = v1439SniperImage();
+  g.save(); g.translate(cx, cy);
+  if (img && img.complete && img.naturalWidth > 0) {
+    /* 첨부 사진 누끼(512 · 원판 반지름 248/256)를 렌즈 클립(0.985 gemR) 안까지 꽉 차게 */
+    const dr = gemR * (256 / 248) * 1.004;
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(img, -dr, -dr, dr * 2, dr * 2);
+    /* 오목한 렌즈 안쪽 테두리 음영 — 메달리온 베젤과 자연스럽게 이어지는 유리 깊이감 */
+    const inner = g.createRadialGradient(0, 0, gemR * 0.74, 0, 0, gemR);
+    inner.addColorStop(0, 'rgba(0,0,0,0)'); inner.addColorStop(0.86, 'rgba(60,12,0,0.14)'); inner.addColorStop(1, 'rgba(30,4,0,0.42)');
+    g.fillStyle = inner; g.beginPath(); g.arc(0, 0, gemR, 0, TAU); g.fill();
+    g.restore();
+    return;
   }
-  g.restore();
-  /* 5) 중심 작은 레드 레이저 도트 — 작고 절제된 붉은 발광 */
-  g.save(); g.globalCompositeOperation = 'lighter';
-  const lg0 = g.createRadialGradient(0, 0, 0, 0, 0, gemR * 0.20);
-  lg0.addColorStop(0, 'rgba(255,80,100,0.62)'); lg0.addColorStop(0.4, 'rgba(255,40,66,0.24)'); lg0.addColorStop(1, 'rgba(255,30,60,0)');
-  g.fillStyle = lg0; g.beginPath(); g.arc(0, 0, gemR * 0.20, 0, TAU); g.fill();
-  g.restore();
-  const dotR = Math.max(1.5, gemR * 0.062);
-  const dg = g.createRadialGradient(-dotR * 0.3, -dotR * 0.35, dotR * 0.08, 0, 0, dotR);
-  dg.addColorStop(0, '#ffe2e6'); dg.addColorStop(0.42, '#ff3348'); dg.addColorStop(1, '#9c0c1e');
-  g.fillStyle = dg; g.beginPath(); g.arc(0, 0, dotR, 0, TAU); g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(-dotR * 0.3, -dotR * 0.32, dotR * 0.24, 0, TAU); g.fill();
+  /* 폴백(이미지 디코드 전 1프레임) — 같은 사진 모티프 벡터: 주황→빨강 원 + 흰 과녁 링 + 십자 틱 + 가운데 O */
+  const bg = g.createLinearGradient(-gemR * 0.8, -gemR * 0.8, gemR * 0.8, gemR * 0.8);
+  bg.addColorStop(0, '#ffb23e'); bg.addColorStop(0.5, '#ff7a30'); bg.addColorStop(1, '#ef3a28');
+  g.fillStyle = bg; g.beginPath(); g.arc(0, 0, gemR, 0, TAU); g.fill();
+  g.strokeStyle = '#ffffff'; g.lineCap = 'round';
+  g.lineWidth = Math.max(1.6, gemR * 0.095); g.beginPath(); g.arc(0, 0, gemR * 0.62, 0, TAU); g.stroke();
+  g.lineWidth = Math.max(1.6, gemR * 0.105);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.beginPath(); g.moveTo(Math.cos(a) * gemR * 0.42, Math.sin(a) * gemR * 0.42); g.lineTo(Math.cos(a) * gemR * 0.90, Math.sin(a) * gemR * 0.90); g.stroke(); }
+  g.lineWidth = Math.max(1.6, gemR * 0.10); g.beginPath(); g.arc(0, 0, gemR * 0.21, 0, TAU); g.stroke();
   g.restore();
 }
 
@@ -50493,7 +50502,7 @@ function v1437IconSniper(g, cx, cy, R, gemR, P) {
       leg_paladin: { gem0: '#e8f4ff', gem1: '#4a6ab8', gem2: '#1a2460', gem3: '#05081c', aura: '#ffe58a', aura2: '#dff0ff', glow: '#ffd76a', glyphA: '#fffbe6', glyphB: '#ffe08a', glyphC: '#a8741e', facetPhase: 0.14 },
       rar_oldarmor: { gem0: '#b8d0e0', gem1: '#3a6c9a', gem2: '#16305a', gem3: '#050c1c', aura: '#7ab8e0', aura2: '#c8d8e8', glow: '#8fc0e8', glyphA: '#f0f6ff', glyphB: '#b0c8e0', glyphC: '#4a6488', facetPhase: 0.36 },
       leg_holycross: { gem0: '#fff2b8', gem1: '#e0a020', gem2: '#6a3c08', gem3: '#1e0e02', aura: '#ffe58a', aura2: '#fff6d0', glow: '#ffd76a', glyphA: '#fffbe6', glyphB: '#ffe08a', glyphC: '#a8741e', facetPhase: 0.20 },
-      leg_sniper: { gem0: '#78899a', gem1: '#232d38', gem2: '#0b1016', gem3: '#020304', aura: '#6e8ba3', aura2: '#d4e6f4', glow: '#8fb4d0', glyphA: '#fffbe6', glyphB: '#ffe08a', glyphC: '#a8741e', facetPhase: 0.28 }
+      leg_sniper: { gem0: '#ffd2a0', gem1: '#ff7a2e', gem2: '#a82a14', gem3: '#2e0702', aura: '#ff8a3a', aura2: '#ffd9a8', glow: '#ff5a2a', glyphA: '#fffbe6', glyphB: '#ffe08a', glyphC: '#a8741e', facetPhase: 0.28 }
     });
   }
 })();
@@ -50690,7 +50699,7 @@ function v1437VfxError(c, k, a, geo) {
   c.fillStyle = red; c.fillText('ERROR', cx + 4 - jit, cy + 78);
   c.fillStyle = white; c.fillText('ERROR', cx, cy + 78);
   c.font = '600 11px ' + FONT_CYB_B; c.fillStyle = 'rgba(255,230,230,0.92)';
-  c.fillText('SYSTEM HALT · 2.0s', cx, cy + 102);
+  c.fillText('SYSTEM HALT · 2s', cx, cy + 102);
   c.restore();
   /* 확산 링 + 파편 */
   for (let i = 0; i < 2; i++) {
@@ -50701,77 +50710,231 @@ function v1437VfxError(c, k, a, geo) {
   c.restore();
 }
 
-/* 4. 세 힘의 마법진 — 대형 육망성 마법진 전개 + 3색(힐 초록 · 힘 주황 · 속도 시안) 오라 */
+/* 4. 세 힘의 마법진 — v14.3.9: 삼위일체 소환 연출
+      힐(초록 · 8엽 연꽃) · 힘(주황 · 가시검 육망성) · 이속(파랑 · 3중 바람 고리) 세 마법진을 잇는 황금 결속 삼각형 + 시작 섬광.
+      세 마법진 본체는 leg_triforce_heal / leg_triforce_atk / leg_triforce_spd 가 각자 독립적으로 그린다. */
+function v1439TriSlot(geo, slot) {
+  const bw = geo.boxW || (typeof W === 'number' ? W - 20 : 370);
+  const bx = geo.boxX != null ? geo.boxX : (geo.cx - bw / 2);
+  const R = Math.max(36, Math.min(54, bw * 0.140));
+  return { x: bx + bw * [0.20, 0.50, 0.80][slot], y: geo.cy - 4, R: R };
+}
 function v1437VfxTriforce(c, k, a, geo) {
-  const cx = geo.cx, cy = geo.cy - 2;
-  const e = 1 - Math.pow(1 - Math.min(1, k * 2.4), 3);
-  const gold = '#ffe27a', goldHi = '#fff6d0', cyan = '#7fe8ff', green = '#8dffb0', orange = '#ffb46a', white = '#ffffff', deep = '#2a1470';
+  const cx = geo.cx, cy = geo.cy - 4;
+  const e = 1 - Math.pow(1 - Math.min(1, k * 2.6), 3);
+  const gold = '#ffe27a', goldHi = '#fff6d0', white = '#ffffff';
+  const p0 = v1439TriSlot(geo, 0), p1 = v1439TriSlot(geo, 1), p2 = v1439TriSlot(geo, 2);
   c.save(); c.globalCompositeOperation = 'lighter';
-  if (k < 0.18) v1435Flash(c, geo, '#ffe9a0', a * Math.pow(1 - k / 0.18, 2) * 0.5, 0.8);
-  v1435Glow(c, cx, cy, 180 * e, '#b89cff', a * 0.28);
-  v1435Glow(c, cx, cy, 120 * e, gold, a * 0.28);
-  const R = 88 * e;
-  /* 동심원 2겹 */
-  v1435RingS(c, cx, cy, R * 1.02, gold, a * (1 - k * 0.45) * 0.9);
-  v1435RingS(c, cx, cy, R * 0.70, cyan, a * (1 - k * 0.45) * 0.75);
-  /* 육망성: 위로 향한 삼각형(골드) · 아래로 향한 삼각형(시안) — 서로 반대로 회전 */
-  const rotA = k * 0.9 - 0.4, rotB = -k * 0.9 + 0.4;
-  const triPts = (rot, up, rad) => [0, 1, 2].map(i => { const an = rot + (up ? -Math.PI / 2 : Math.PI / 2) + i * TAU / 3; return [cx + Math.cos(an) * rad, cy + Math.sin(an) * rad]; });
-  const A = triPts(rotA, true, R * 0.84), B = triPts(rotB, false, R * 0.84);
-  v1435PolyPath(c, B); c.strokeStyle = cyan; c.lineWidth = 5; c.lineJoin = 'round'; c.globalAlpha = a * (1 - k * 0.35); c.stroke();
-  c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 1.6; c.stroke();
-  v1435PolyPath(c, A); c.strokeStyle = gold; c.lineWidth = 5.5; c.stroke();
-  c.strokeStyle = goldHi; c.lineWidth = 1.8; c.stroke();
-  /* 각 변을 따라 흐르는 빛 리본 (펄스) */
-  for (let i = 0; i < 3; i++) {
-    const p0 = A[i], p1 = A[(i + 1) % 3], mid = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
-    v1435Ribbon(c, [p0, mid, p1], 3.2, '#a8741e', gold, white, a * (0.55 + 0.35 * Math.sin(k * 12 + i)) , t => Math.pow(Math.sin(Math.PI * t), 0.6), gold);
-  }
-  /* 노드 오브 6개 */
-  const nodeCols = [[green, '#1a8a4a'], [orange, '#c84a1a'], [cyan, '#1a6ab8']];
-  for (let i = 0; i < 6; i++) {
-    const an = -Math.PI / 2 + i * TAU / 6 + 0.05;
-    const nx = cx + Math.cos(an) * R * 0.62, ny = cy + Math.sin(an) * R * 0.62;
-    const cc = nodeCols[i % 3];
-    v1435Glow(c, nx, ny, 16 * e, cc[0], a * 0.9);
-    v1435BokehS(c, nx, ny, 6 * e, white, a * 0.9);
-  }
-  /* 중심 백금 코어 */
-  v1435StarS(c, cx, cy, 34 * e, white, a * 0.9 * (1 - k * 0.4), k * 1.2, 4);
-  v1435Flare(c, cx, cy, 110 * e, goldHi, a * 0.55 * (1 - k * 0.45), 0.2);
-  /* 3색 오라: 힐(초록, 위로 피어오름) · 힘(주황, 위로 솟는 화살) · 속도(시안, 좌우 스트릭) */
-  const kq = clamp((k - 0.16) * 1.25, 0, 1);
-  if (kq > 0) {
-    /* 힐 — 상승 초록 별가루 + 하트 글로우 */
-    v1435HeartGlow(c, cx - 74, cy - 18 - kq * 24, 13, green, '#e8fff0', a * (1 - kq * 0.5) * 0.9);
-    for (let i = 0; i < 10; i++) {
-      const h1 = v1433Hash(i * 3.3 + 2.1), h2 = v1433Hash(i * 7.7 + 1.3);
-      const px = cx - 74 + (h1 - 0.5) * 44, py = cy + 26 - kq * (58 + h2 * 46);
-      v1435StarS(c, px, py, 5.5, i % 2 ? green : white, a * (1 - kq) * 0.85, kq * 2 + i, 4);
-    }
-    /* 힘 — 주황 상승 화살 + 불티 */
+  if (k < 0.18) v1435Flash(c, geo, '#ffe9a0', a * Math.pow(1 - k / 0.18, 2) * 0.40, 0.8);
+  v1435Glow(c, cx, cy, 150 * e, '#b89cff', a * 0.18);
+  v1435Glow(c, cx, cy, 96 * e, gold, a * 0.16);
+  /* 황금 결속 삼각형 — 세 마법진 중심을 잇는 빛줄기 + 흐르는 빛 펄스 */
+  const pts = [[p0.x, p0.y], [p1.x, p1.y], [p2.x, p2.y]];
+  const al = a * Math.max(0, 1 - Math.max(0, k - 0.50) / 0.50) * e;
+  if (al > 0.01) {
     for (let i = 0; i < 3; i++) {
-      const q = clamp(kq * 1.3 - i * 0.16, 0, 1); if (q <= 0 || q >= 1) continue;
-      const yy = cy + 30 - q * 96;
-      v1435PolyPath(c, [[cx, yy - 20], [cx + 15, yy], [cx + 6, yy], [cx + 6, yy + 14], [cx - 6, yy + 14], [cx - 6, yy], [cx - 15, yy]]);
-      c.globalAlpha = a * (1 - q) * 0.9; c.fillStyle = orange; c.fill();
-    }
-    v1435EmberBurst(c, cx, cy + 16, kq, a * 0.8, 12, 86, orange, '#ffe0b0', 5.9, 46, 4);
-    /* 속도 — 시안 좌우 스트릭 */
-    for (let i = 0; i < 8; i++) {
-      const h1 = v1433Hash(i * 4.1 + 0.7), h2 = v1433Hash(i * 2.9 + 3.1);
-      const yy = cy + (h1 - 0.5) * 70;
-      const dir = i % 2 ? 1 : -1;
-      const px = cx + dir * (40 + kq * (60 + h2 * 80));
-      v1435StreakS(c, px, yy, 34 + h2 * 30, 2.6 + h2 * 1.4, cyan, a * (1 - kq * 0.6) * 0.8, dir > 0 ? 0 : Math.PI);
+      const A = pts[i], B = pts[(i + 1) % 3];
+      const gr = c.createLinearGradient(A[0], A[1], B[0], B[1]);
+      gr.addColorStop(0, 'rgba(255,226,122,0.25)'); gr.addColorStop(0.5, 'rgba(255,246,210,0.95)'); gr.addColorStop(1, 'rgba(255,226,122,0.25)');
+      c.strokeStyle = gr; c.lineWidth = 1.8; c.lineCap = 'round'; c.globalAlpha = al * 0.9;
+      c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.stroke();
+      for (let j = 0; j < 2; j++) {
+        const t = (k * 1.5 + i * 0.23 + j * 0.5) % 1;
+        v1435Glow(c, A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, 11, white, al * 0.95);
+      }
     }
   }
-  /* 확산 충격파 + 별가루 */
-  for (let i = 0; i < 2; i++) {
-    const q = clamp(k * 1.5 - i * 0.18, 0, 1); if (q <= 0 || q >= 1) continue;
-    v1435RingS(c, cx, cy, 34 + q * 112, i ? cyan : gold, a * (1 - q) * 0.85);
+  /* 중심 삼위일체 성광 (짧게 번쩍) */
+  const q = Math.max(0, 1 - k * 1.5);
+  v1435StarS(c, cx, cy, 24 * e, white, a * 0.8 * q, k * 1.2, 4);
+  v1435Flare(c, cx, cy, 76 * e, goldHi, a * 0.45 * q, 0.2);
+  v1435StarDust(c, cx, cy, k, a * 0.65, 12, 132, white, goldHi, 9.1, 0, 4.0);
+  c.restore();
+}
+
+/* 4-1. 세 힘의 마법진 · 힐 (초록 #22e58b) — 8엽 성스러운 연꽃 + 십자 꽃핵 + 회전 링 + 솟는 치유 입자 */
+function v1439VfxTriforceHeal(c, k, a, geo, v) {
+  const S = v1439TriSlot(geo, 0), x = S.x, y = S.y, R = S.R;
+  const e = 1 - Math.pow(1 - Math.min(1, k * 3.0), 3);
+  const G1 = '#22e58b', G2 = '#8dffc0', WH = '#f2fff8';
+  const rot = k * 1.7;
+  c.save(); c.globalCompositeOperation = 'lighter';
+  v1435Glow(c, x, y, R * 2.5 * e, G1, a * 0.34);
+  /* 바깥 회전 링 — 4분할 아크 2겹 (서로 반대 방향) */
+  const R0 = R * 0.98 * e;
+  c.lineCap = 'round';
+  c.strokeStyle = G1; c.lineWidth = 2.4; c.globalAlpha = a * 0.9;
+  for (let i = 0; i < 4; i++) { const a0 = rot + i * TAU / 4 + 0.18; c.beginPath(); c.arc(x, y, R0, a0, a0 + TAU / 4 - 0.36); c.stroke(); }
+  c.strokeStyle = G2; c.lineWidth = 1.1; c.globalAlpha = a * 0.78;
+  for (let i = 0; i < 4; i++) { const a0 = -rot * 0.7 + i * TAU / 4 + 0.46; c.beginPath(); c.arc(x, y, R0 * 0.86, a0, a0 + 0.58); c.stroke(); }
+  /* 8엽 성스러운 연꽃 꽃잎 — 8장의 잎사귀가 호흡하듯 피어남 */
+  for (let i = 0; i < 8; i++) {
+    const an = rot * 0.55 + i * TAU / 8;
+    const pl = R * (0.74 + 0.10 * Math.sin(k * 8 + i)) * e;
+    const petal = (len, wid, col, lw, al) => {
+      c.save(); c.translate(x, y); c.rotate(an);
+      c.beginPath(); c.moveTo(R * 0.17, 0);
+      c.quadraticCurveTo(R * 0.44, -wid, len, 0);
+      c.quadraticCurveTo(R * 0.44, wid, R * 0.17, 0);
+      c.closePath();
+      c.globalAlpha = al; c.strokeStyle = col; c.lineWidth = lw; c.lineJoin = 'round'; c.stroke();
+      c.restore();
+    };
+    petal(pl, R * 0.20 * e, G2, 1.9, a * 0.95);
+    petal(pl * 0.72, R * 0.125 * e, WH, 1.0, a * 0.62);
   }
-  v1435StarDust(c, cx, cy, k, a * 0.9, 14, 122, white, goldHi, 9.1, 0, 4.8);
+  /* 꽃핵 — 이중 원 + 십자(+) 치유 표식 */
+  const nr = R * 0.30 * e;
+  c.globalAlpha = a * 0.95; c.strokeStyle = G2; c.lineWidth = 1.8; c.beginPath(); c.arc(x, y, nr, 0, TAU); c.stroke();
+  c.globalAlpha = a * 0.6; c.strokeStyle = WH; c.lineWidth = 1.0; c.beginPath(); c.arc(x, y, nr * 0.72, 0, TAU); c.stroke();
+  v1435Glow(c, x, y, nr * 2.2, G1, a * 0.78);
+  const cw = nr * 0.34, chh = nr * 0.98;
+  c.fillStyle = WH; c.globalAlpha = a * 0.97;
+  c.fillRect(x - cw / 2, y - chh / 2, cw, chh); c.fillRect(x - chh / 2, y - cw / 2, chh, cw);
+  /* 솟아오르는 치유 입자 — 별가루 + 작은 십자 */
+  for (let i = 0; i < 12; i++) {
+    const h1 = v1433Hash(i * 3.3 + 2.1), h2 = v1433Hash(i * 7.7 + 1.3);
+    const pk = clamp(k * (1.05 + h1 * 0.5) - h2 * 0.15, 0, 1);
+    if (pk <= 0.01 || pk >= 1) continue;
+    const px = x + (h1 - 0.5) * R * 1.25, py = y + R * 0.55 - pk * (R * 1.55 + h2 * R * 0.55);
+    const fa = Math.sin(pk * Math.PI) * a;
+    v1435StarS(c, px, py, 4.4 + h2 * 2.2, i % 3 === 0 ? WH : G2, fa * 0.95, pk * 2 + i, 4);
+    v1435Glow(c, px, py, 8, G1, fa * 0.5);
+    if (i % 4 === 0) { c.fillStyle = WH; c.globalAlpha = fa * 0.9; c.fillRect(px - 3.2, py - 1.1, 6.4, 2.2); c.fillRect(px - 1.1, py - 3.2, 2.2, 6.4); }
+  }
+  v1435StarDust(c, x, y, k, a * 0.6, 8, R * 1.15, G2, WH, 4.4, 24, 3.2);
+  v1435RingS(c, x, y, R * (0.4 + 0.72 * e), G1, a * 0.55 * (1 - k * 0.5));
+  c.restore();
+}
+
+/* 4-2. 세 힘의 마법진 · 힘 (주황 #ff7b24) — 날카로운 가시·검형 육망성 공격 마법진 + 바깥 스파이크 + 불꽃 스파크 */
+function v1439VfxTriforceAtk(c, k, a, geo, v) {
+  const S = v1439TriSlot(geo, 1), x = S.x, y = S.y, R = S.R;
+  const e = 1 - Math.pow(1 - Math.min(1, k * 3.4), 3);
+  const O1 = '#ff7b24', O2 = '#ffd08a', O3 = '#a83a08', WH = '#fff6e8';
+  const rot = k * 1.1;
+  c.save(); c.globalCompositeOperation = 'lighter';
+  v1435Glow(c, x, y, R * 2.6 * e, O1, a * 0.34);
+  /* 바깥 가시 스파이크 12개 — 긴 가시/짧은 가시 번갈아 (살짝 회전) */
+  const baseR = R * 0.80 * e;
+  for (let i = 0; i < 12; i++) {
+    const an = -rot * 0.55 + i * TAU / 12;
+    const long = i % 2 === 0;
+    const outer = R * (long ? 1.30 : 1.12) * e;
+    const dw = long ? 0.115 : 0.085;
+    const tx = x + Math.cos(an) * outer, ty = y + Math.sin(an) * outer;
+    const bx1 = x + Math.cos(an - dw) * baseR, by1 = y + Math.sin(an - dw) * baseR;
+    const bx2 = x + Math.cos(an + dw) * baseR, by2 = y + Math.sin(an + dw) * baseR;
+    c.beginPath(); c.moveTo(bx1, by1); c.lineTo(tx, ty); c.lineTo(bx2, by2); c.closePath();
+    c.globalAlpha = a * (long ? 0.95 : 0.72); c.fillStyle = O3; c.fill();
+    c.globalAlpha = a * 0.95; c.strokeStyle = O2; c.lineWidth = 1.3; c.lineJoin = 'miter'; c.stroke();
+  }
+  /* 가시 원형 링 */
+  c.strokeStyle = O2; c.lineWidth = 1.6; c.globalAlpha = a * 0.85; c.beginPath(); c.arc(x, y, baseR, 0, TAU); c.stroke();
+  c.strokeStyle = O1; c.lineWidth = 2.6; c.globalAlpha = a * 0.55; c.beginPath(); c.arc(x, y, baseR * 1.03, 0, TAU); c.stroke();
+  /* 날카로운 육망성 — 두 정삼각형이 서로 반대로 회전 (꼭짓점 R*0.86) */
+  const rh = R * 0.86 * e;
+  for (let k2 = 0; k2 < 2; k2++) {
+    const base = (k2 === 0 ? -Math.PI / 2 : Math.PI / 2) + (k2 === 0 ? rot * 0.45 : -rot * 0.45);
+    c.beginPath();
+    for (let i = 0; i < 3; i++) { const an = base + i * TAU / 3; const px = x + Math.cos(an) * rh, py = y + Math.sin(an) * rh; if (i === 0) c.moveTo(px, py); else c.lineTo(px, py); }
+    c.closePath();
+    c.lineJoin = 'miter'; c.miterLimit = 8;
+    c.globalAlpha = a * 0.9; c.strokeStyle = O3; c.lineWidth = 4.6; c.stroke();
+    c.globalAlpha = a * 0.95; c.strokeStyle = O1; c.lineWidth = 2.4; c.stroke();
+    c.globalAlpha = a * 0.85; c.strokeStyle = O2; c.lineWidth = 0.9; c.stroke();
+  }
+  /* 중심 검형(劍形) — 위로 치솟는 날카로운 검 */
+  c.save(); c.translate(x, y); c.scale(e, e);
+  const blade = [[0, -R * 0.66], [R * 0.085, -R * 0.42], [R * 0.085, R * 0.10], [0, R * 0.18], [-R * 0.085, R * 0.10], [-R * 0.085, -R * 0.42]];
+  const bg2 = c.createLinearGradient(0, -R * 0.66, 0, R * 0.18);
+  bg2.addColorStop(0, O2); bg2.addColorStop(0.45, O1); bg2.addColorStop(1, O3);
+  c.beginPath(); c.moveTo(blade[0][0], blade[0][1]); for (let i = 1; i < blade.length; i++) c.lineTo(blade[i][0], blade[i][1]); c.closePath();
+  c.globalAlpha = a * 0.95; c.fillStyle = bg2; c.fill();
+  c.globalAlpha = a * 0.95; c.strokeStyle = WH; c.lineWidth = 1.0; c.lineJoin = 'miter'; c.stroke();
+  /* 가드 + 손잡이 + 폼멜 */
+  c.fillStyle = WH; c.globalAlpha = a * 0.92;
+  c.fillRect(-R * 0.24, R * 0.12, R * 0.48, R * 0.075);
+  c.fillRect(-R * 0.04, R * 0.19, R * 0.08, R * 0.24);
+  c.beginPath(); c.arc(0, R * 0.46, R * 0.06, 0, TAU); c.fill();
+  /* 검신 하이라이트 */
+  c.strokeStyle = WH; c.lineWidth = 0.8; c.globalAlpha = a * 0.7; c.beginPath(); c.moveTo(0, -R * 0.58); c.lineTo(0, R * 0.08); c.stroke();
+  c.restore();
+  /* 불꽃 스파크 — 위로 타오르는 불티 + 작은 4각 불꽃 */
+  v1435EmberBurst(c, x, y, k, a * 0.9, 14, R * 1.12, O1, O2, 6.1, 36, 3.6);
+  for (let i = 0; i < 8; i++) {
+    const h1 = v1433Hash(i * 3.9 + 1.7), h2 = v1433Hash(i * 6.3 + 2.9);
+    const pk = clamp(k * (1.1 + h1 * 0.4) - h2 * 0.16, 0, 1);
+    if (pk <= 0.02 || pk >= 1) continue;
+    const px = x + (h1 - 0.5) * R * 1.5, py = y + R * 0.55 - pk * (R * 1.5 + h2 * R * 0.5);
+    const fa = Math.sin(pk * Math.PI) * a;
+    v1435StarS(c, px, py, 4.6 + h2 * 2.4, i % 2 ? O2 : O1, fa * 0.95, pk * 3 + i, 4);
+    v1435Glow(c, px, py, 8, O1, fa * 0.55);
+  }
+  v1435RingS(c, x, y, R * (0.4 + 0.74 * e), O1, a * 0.6 * (1 - k * 0.5));
+  c.restore();
+}
+
+/* 4-3. 세 힘의 마법진 · 이속 (파랑 #2cb8ff) — 3중 바람 고리 + 회전 삼각 나침반 화살표 궤도 + 스피드 라인 */
+function v1439VfxTriforceSpd(c, k, a, geo, v) {
+  const S = v1439TriSlot(geo, 2), x = S.x, y = S.y, R = S.R;
+  const e = 1 - Math.pow(1 - Math.min(1, k * 3.6), 3);
+  const B1 = '#2cb8ff', B2 = '#c8f2ff', WH = '#f2fbff';
+  const rot = k * 3.4;
+  c.save(); c.globalCompositeOperation = 'lighter';
+  v1435Glow(c, x, y, R * 2.5 * e, B1, a * 0.34);
+  /* 3중 바람 고리 — 서로 다른 속도로 도는 3겹의 꼬리 달린 아크 + 화살촉 */
+  const rings = [[0.97, 1.0, 3.0], [0.80, -1.45, 2.6], [0.63, 1.95, 2.2]];
+  for (let r = 0; r < 3; r++) {
+    const rr = R * rings[r][0] * e, sp = rings[r][1], lw = rings[r][2];
+    for (let j = 0; j < 3; j++) {
+      const a0 = rot * sp + j * TAU / 3;
+      c.strokeStyle = r === 1 ? B2 : B1; c.lineWidth = lw; c.lineCap = 'round'; c.globalAlpha = a * (0.9 - r * 0.14);
+      c.beginPath(); c.arc(x, y, rr, a0, a0 + 1.12); c.stroke();
+      const aa = a0 + 1.12, hx = x + Math.cos(aa) * rr, hy = y + Math.sin(aa) * rr;
+      c.save(); c.translate(hx, hy); c.rotate(aa + Math.PI / 2);
+      c.fillStyle = WH; c.globalAlpha = a * 0.92;
+      c.beginPath(); c.moveTo(0, -5.4); c.lineTo(3.4, 2.2); c.lineTo(-3.4, 2.2); c.closePath(); c.fill();
+      c.restore();
+    }
+  }
+  /* 회전 삼각 나침반 궤도 — 정삼각형 + 꼭짓점 화살표 3개 (진행 방향) */
+  const tr = R * 0.615 * e;
+  const tp = [0, 1, 2].map(i => { const an = rot + i * TAU / 3; return [x + Math.cos(an) * tr, y + Math.sin(an) * tr, an]; });
+  c.beginPath(); c.moveTo(tp[0][0], tp[0][1]); c.lineTo(tp[1][0], tp[1][1]); c.lineTo(tp[2][0], tp[2][1]); c.closePath();
+  c.lineJoin = 'round'; c.strokeStyle = B1; c.lineWidth = 2.2; c.globalAlpha = a * 0.95; c.stroke();
+  c.strokeStyle = WH; c.lineWidth = 0.8; c.globalAlpha = a * 0.75; c.stroke();
+  for (let i = 0; i < 3; i++) {
+    const vx = tp[i][0], vy = tp[i][1], an = tp[i][2];
+    c.save(); c.translate(vx, vy); c.rotate(an + Math.PI / 2);
+    c.fillStyle = B2; c.globalAlpha = a * 0.95;
+    c.beginPath(); c.moveTo(0, -7.4); c.lineTo(4.6, 3.4); c.lineTo(0, 1.4); c.lineTo(-4.6, 3.4); c.closePath(); c.fill();
+    c.strokeStyle = WH; c.lineWidth = 0.8; c.stroke();
+    c.restore();
+  }
+  /* 중심 나침반 바늘 — 고속 회전하는 두 뾰족 바늘 */
+  c.save(); c.translate(x, y); c.rotate(rot * 1.3);
+  const nl = R * 0.40 * e, nw = R * 0.115 * e;
+  c.globalAlpha = a * 0.95; c.fillStyle = B2;
+  c.beginPath(); c.moveTo(0, -nl); c.lineTo(nw, 0); c.lineTo(0, 0); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(0, nl); c.lineTo(-nw, 0); c.lineTo(0, 0); c.closePath(); c.fill();
+  c.fillStyle = B1; c.globalAlpha = a * 0.9;
+  c.beginPath(); c.moveTo(0, -nl); c.lineTo(-nw, 0); c.lineTo(0, 0); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(0, nl); c.lineTo(nw, 0); c.lineTo(0, 0); c.closePath(); c.fill();
+  c.restore();
+  v1435Glow(c, x, y, R * 0.52 * e, B1, a * 0.62);
+  /* 스피드 라인 — 좌우로 가로지르는 질풍 스트릭 */
+  for (let i = 0; i < 10; i++) {
+    const h1 = v1433Hash(i * 4.1 + 0.7), h2 = v1433Hash(i * 2.9 + 3.1);
+    const dir = i % 2 ? 1 : -1;
+    const yy = y + (h1 - 0.5) * R * 1.45;
+    const t = (k * 2.4 + h2) % 1;
+    const px = x + dir * (t - 0.5) * R * 2.1;
+    const fade = Math.sin(t * Math.PI);
+    v1435StreakS(c, px, yy, 24 + h2 * 26, 1.7 + h2 * 1.2, i % 3 === 0 ? WH : B2, a * fade * 0.85, dir > 0 ? 0 : Math.PI);
+  }
+  v1435RingS(c, x, y, R * (0.4 + 0.72 * e), B1, a * 0.55 * (1 - k * 0.5));
+  v1435StarDust(c, x, y, k, a * 0.6, 8, R * 1.15, B2, WH, 3.3, 0, 3.2);
   c.restore();
 }
 
@@ -51003,6 +51166,10 @@ function v1437VfxSniper(c, k, a, geo, v) {
     V1434_VFX.ep_yabawi = v1437VfxYabawi;
     V1434_VFX.leg_error = v1437VfxError;
     V1434_VFX.leg_triforce = v1437VfxTriforce;
+    /* v14.3.9 — 세 힘의 마법진 3종 개별 마법진: 힐(초록) · 힘(주황) · 이속(파랑) */
+    V1434_VFX.leg_triforce_heal = v1439VfxTriforceHeal;
+    V1434_VFX.leg_triforce_atk = v1439VfxTriforceAtk;
+    V1434_VFX.leg_triforce_spd = v1439VfxTriforceSpd;
     V1434_VFX.leg_paladin = v1437VfxPaladin;
     V1434_VFX.rar_oldarmor = v1437VfxOldArmor;
     V1434_VFX.leg_holycross = v1437VfxHolyCross;
@@ -51014,7 +51181,7 @@ function v1437VfxSniper(c, k, a, geo, v) {
    K) 검증용 훅 — window.__ut.v1437
    ===================================================================== */
 const V1437_DEBUG = {
-  version() { return 'v14.3.7'; },
+  version() { return 'v14.3.9'; },
   ids() { return V1437_IDS.slice(); },
   consts() {
     return {
@@ -51054,6 +51221,8 @@ const V1437_DEBUG = {
   setSniperT(t) { if (G.orb) G.orb.sniperT = Math.max(0, Number(t) || 0); return G.orb ? G.orb.sniperT : null; },
   addBullet(o) { return addBullet(Object.assign({ type: 'v1437test', x: G.box.x + 70, y: G.box.y + 70, vx: 0, vy: 0, r: 7, hitType: 'circle', dmg: 1, life: 99 }, o || {})); },
   vfxIds() { return Object.keys(V1434_VFX).filter(id => V1437_IDS.indexOf(id) >= 0); },
+  triforceVfxIds() { return ['leg_triforce', 'leg_triforce_heal', 'leg_triforce_atk', 'leg_triforce_spd'].filter(id => !!V1434_VFX[id]); },
+  sniperImageReady() { const im = v1439SniperImage(); return !!(im && im.complete && im.naturalWidth > 0); },
   iconIds() { return (typeof V1435_SIG_ICONS === 'object') ? Object.keys(V1435_SIG_ICONS).filter(id => V1437_IDS.indexOf(id) >= 0) : []; },
   glyphs() { return V1437_IDS.map(id => { const d = ORB_BY_ID[id]; return { id: id, glyphKey: d ? d.glyphKey : '', mapped: !!(d && typeof V1372_GLYPHS !== 'undefined' && V1372_GLYPHS[d.glyphKey]) }; }); }
 };
@@ -73192,6 +73361,14 @@ function loadImages() {
     const bl = new Image();
     IMGS.brand_logo = bl;   // ★ src 보다 먼저
     bl.src = IMG_BRAND_LOGO;
+  }
+  // v14.3.9 — 🎯 스나이퍼 오브 아이콘: 사용자 첨부 사진 원본 누끼 (주황→빨강 과녁 · 512 RGBA WebP) · 13zp-v1437-notebook-orbs.js
+  if (typeof IMG_SNIPER_ORB === 'string' && IMG_SNIPER_ORB) {
+    const so = new Image();
+    IMGS.sniper_orb = so;   // ★ src 보다 먼저
+    so.onload = function () { if (typeof v1439InvalidateOrbIcon === 'function') v1439InvalidateOrbIcon(); };
+    so.src = IMG_SNIPER_ORB;
+    if (so.complete && so.naturalWidth && typeof v1439InvalidateOrbIcon === 'function') v1439InvalidateOrbIcon();
   }
 }
 const OMEGA_TV = { x: 157, y: 13, w: 69, h: 52 };
