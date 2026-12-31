@@ -1,7 +1,7 @@
 {
-  "name": "OVERDRIVE: BREACH",
+  "name": "OVERDRIVE: ZERO",
   "short_name": "OVERDRIVE",
-  "description": "OVERDRIVE: BREACH — 29보스 + 4골렘, 156종 오브와 마스터 모드까지 즐기는 턴제 탄막 배틀",
+  "description": "OVERDRIVE: ZERO — 29보스 + 4골렘, 165종 오브와 도전 모드(암흑·챌린지·원히트)까지 즐기는 턴제 탄막 배틀",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
