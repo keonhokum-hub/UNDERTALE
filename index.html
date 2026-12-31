@@ -7207,7 +7207,9 @@ function orbPointerUp(e, p) {
     if (id2 === d.pendingId) {
       if (d.pendingId.indexOf('exch_orb_') === 0) {
         const oid = d.pendingId.slice(9);
-        if (typeof v1413DisPick === 'function' && G.orbTab === 'exchange' && typeof v13910ShopSub === 'function' && v13910ShopSub() === 'disassemble') v1413DisPick(oid);
+        /* v14.3.7 — 오브 분해 페이지에서는 카드 탭 = 체크박스 토글(다중 선택) */
+        if (typeof v1413DisToggle === 'function' && G.orbTab === 'exchange' && typeof v13910ShopSub === 'function' && v13910ShopSub() === 'disassemble') v1413DisToggle(oid);
+        else if (typeof v1413DisPick === 'function' && G.orbTab === 'exchange' && typeof v13910ShopSub === 'function' && v13910ShopSub() === 'disassemble') v1413DisPick(oid);
         else if (typeof v1398SelectOrb === 'function') v1398SelectOrb(oid);
       }
       else { G.orbDetail = d.pendingId.slice(9); if (G.sound) AU.sfx('select'); }
@@ -26407,7 +26409,7 @@ const V1399_DEBUG = {
         · 결정 상점  — 결정(exchPts)로 구매하는 모든 상품 한곳에 정리
               [v14.1.1 물가] 기본 제작권 17 결정 / 레어↑ 30 결정 / 에픽↑ 55 결정 / 만능 승급석 35 결정
               + 별가루 ×100 (65 결정) · 속성 파편 ×50 (40 결정 · 화염/뇌전/빙결 선택)
-              + 에픽 확정 선택 (60 결정) · 레전더리 확정 선택 (140 결정)
+              + 에픽 확정 선택 (60 결정) · 레전더리 확정 선택 (65 결정 — v14.3.7 140 → 65 인하)
               + 만능 승급석 ×5 (160 결정 · 1개당 32 결정 · 15 결정 할인)
               (결정 지급: 커먼 2 / 레어 6 / 에픽 20 / 레전 60 / HIDDEN 120 결정)
    ③ 오브 선택 모달: 기존 선택상자와 같은 챔퍼/사이버체 룩 · 등급 필터 · 미보유 우선 정렬
@@ -26440,7 +26442,7 @@ const V13910_PTS_ITEMS = [
   { key: 'dust100', name: '별가루 ×100', desc: '별가루 +100 (강화 · HIDDEN 합성)', price: 65, icon: 'dust', col: '#ffe9a8', act: { type: 'dust', amount: 100 } },
   { key: 'frag50', name: '속성 파편 ×50', desc: '화염 · 뇌전 · 빙결 중 선택 (+50)', price: 40, icon: 'frag', col: '#ffb98a', act: { type: 'frag', amount: 50 } },
   { key: 'pick_epic', name: '에픽 확정 선택', desc: '원하는 에픽 오브 1개를 직접 골라 획득', price: 60, icon: 'orb', tier: 'epic', col: '#ffb3c8', act: { type: 'pick', tier: 'epic' } },
-  { key: 'pick_legendary', name: '레전더리 확정 선택', desc: '원하는 레전더리 오브 1개를 직접 골라 획득', price: 140, icon: 'orb', tier: 'legendary', col: '#a8f2d8', act: { type: 'pick', tier: 'legendary' } },
+  { key: 'pick_legendary', name: '레전더리 확정 선택', desc: '원하는 레전더리 오브 1개를 직접 골라 획득', price: 65, icon: 'orb', tier: 'legendary', col: '#a8f2d8', act: { type: 'pick', tier: 'legendary' } },
   { key: 'stone5', name: '만능 승급석 ×5', desc: '5개 묶음 · 15 결정 할인 (1개당 32 결정)', price: 160, icon: 'stone', col: '#d8c8ff', act: { type: 'stone', count: 5 } }
 ];
 const V13910_SHOP_L = {
@@ -27955,6 +27957,43 @@ function v1413DisClear() {
   G.v1413Sel = {}; G.v1413Focus = null; G.v1413Grade = null; G.v1413Init = true;
   G.exchSel = null; G.exchQty = 0;
 }
+/* v14.3.7 — 체크박스 다중 선택(선택 분해): 카드 탭으로 체크/해제 토글.
+   체크하면 그 오브의 잉여 전부가 선택 수량이 된다(여러 종을 한 번에 체크 가능). */
+function v1413DisToggle(id) {
+  const s = v1413DisSurplus(id);
+  if (!id || !ORB_BY_ID[id] || ORB_BY_ID[id].rarity === 'ultra' || s <= 0) return { ok: false, err: '이 오브는 잉여가 없어 분해할 수 없어요.' };
+  if (!G.v1413Sel || typeof G.v1413Sel !== 'object' || Array.isArray(G.v1413Sel)) G.v1413Sel = {};
+  G.v1413Init = true;
+  if (Object.prototype.hasOwnProperty.call(G.v1413Sel, id)) {
+    delete G.v1413Sel[id];
+    G.v1413Grade = null;
+    if (G.v1413Focus === id) G.v1413Focus = null;
+    if (G.sound && typeof AU !== 'undefined' && AU.sfx) AU.sfx('cancel');
+    return { ok: true, id: id, checked: false };
+  }
+  G.v1413Sel[id] = s;
+  G.v1413Focus = id;
+  G.v1413Grade = null;
+  if (G.sound && typeof AU !== 'undefined' && AU.sfx) AU.sfx('select');
+  return { ok: true, id: id, checked: true, qty: s };
+}
+function v1413DisSelectedCandidates() {
+  return v1398Candidates().filter(o => v1413DisSurplus(o.id) > 0);
+}
+function v1413DisSelectAll() {
+  const cands = v1413DisSelectedCandidates();
+  if (!cands.length) return { ok: false, err: '잉여 오브가 없어요.' };
+  const sel = {}; let focus = null, qty = 0, crystals = 0;
+  for (const o of ORB_LIST_SORTED) {
+    if (!ORB_BY_ID[o.id] || o.rarity === 'ultra') continue;
+    const s = v1413DisSurplus(o.id);
+    if (s > 0) { sel[o.id] = s; qty += s; crystals += s * (V1398_PTS[o.rarity] || 0); if (!focus) focus = o.id; }
+  }
+  G.v1413Sel = sel; G.v1413Focus = focus; G.v1413Grade = null; G.v1413Init = true;
+  G.exchSel = focus; G.exchQty = focus ? sel[focus] : 0;
+  if (G.sound && typeof AU !== 'undefined' && AU.sfx) AU.sfx('select');
+  return { ok: true, kinds: Object.keys(sel).length, qty: qty, crystals: crystals };
+}
 function v1413DisSetQty(q) {
   const st = v1413DisState(false);
   if (st.kinds !== 1 || !st.focus) return 0;
@@ -28081,7 +28120,7 @@ function v1413DrawDisRow(def, x, y, w, h, selectedQty) {
   ctx.lineWidth = selectedQty > 0 ? 1.7 : 1.05; ctx.stroke();
   if (selectedQty > 0) { ctx.fillStyle = 'rgba(190,245,255,0.28)'; ctx.fillRect(x + 7, y + 1.2, w - 14, 0.9); }
   drawOrbMini(x + 24, y + h / 2, 14.5, def, 1);
-  const avail = w - 43 - 34;
+  const avail = w - 43 - 30;
   let ns = 9.3;
   if (measure(def.name, ns, true, { df: true }) > avail) ns = Math.max(6.2, ns * avail / measure(def.name, ns, true, { df: true }));
   txt(def.name, x + 42, y + 5.2, ns, selectedQty > 0 ? '#e8fcff' : '#ffffff', { kfont: true, df: true });
@@ -28089,21 +28128,30 @@ function v1413DrawDisRow(def, x, y, w, h, selectedQty) {
   let ss = 6.8;
   if (measure(sub, ss, true, { kb: true }) > avail) ss = Math.max(5.2, ss * avail / measure(sub, ss, true, { kb: true }));
   txt(sub, x + 42, y + 22.5, ss, selectedQty > 0 ? 'rgba(205,242,255,0.90)' : 'rgba(195,218,248,0.74)', { kfont: true, kb: true });
+  /* v14.3.7 — 체크박스 (다중 선택 · 선택 분해) */
+  const cbS = 16, cbX = x + w - 24, cbY = y + 5;
+  roundRect(cbX, cbY, cbS, cbS, 4.5);
   if (selectedQty > 0) {
-    roundRect(x + w - 36, y + 13, 30, 19, 7);
-    const bg = ctx.createLinearGradient(x + w - 36, y + 13, x + w - 6, y + 32);
-    bg.addColorStop(0, '#bff6ff'); bg.addColorStop(1, '#b69cff');
-    ctx.fillStyle = bg; ctx.fill();
-    ctx.strokeStyle = 'rgba(240,252,255,0.82)'; ctx.lineWidth = 0.9; ctx.stroke();
-    txt('×' + selectedQty, x + w - 21, y + 16.6, 8.6, '#101a34', { align: 'center', kfont: true, df: true });
+    const cg = ctx.createLinearGradient(cbX, cbY, cbX + cbS, cbY + cbS);
+    cg.addColorStop(0, '#c8f8ff'); cg.addColorStop(1, '#b69cff');
+    ctx.fillStyle = cg; ctx.fill();
+    ctx.strokeStyle = '#f2fcff'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.save(); ctx.strokeStyle = '#0c1c36'; ctx.lineWidth = 2.1; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(cbX + 3.4, cbY + 8.4); ctx.lineTo(cbX + 6.8, cbY + 11.8); ctx.lineTo(cbX + 12.6, cbY + 4.6); ctx.stroke(); ctx.restore();
   } else {
-    v1413DrawCrystalIcon(x + w - 28, y + 22, 4.5, { glow: false });
-    txt('+' + (V1398_PTS[def.rarity] * surplus), x + w - 8, y + 14.8, 8.4, 'rgba(190,242,255,0.86)', { align: 'right', kfont: true, df: true });
+    ctx.fillStyle = 'rgba(8,14,28,0.82)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(160,210,255,0.62)'; ctx.lineWidth = 1.15; ctx.stroke();
+  }
+  if (selectedQty > 0) {
+    txt('×' + selectedQty, x + w - 8, y + 24.2, 8.8, '#bff6ff', { align: 'right', kfont: true, df: true });
+  } else {
+    v1413DrawCrystalIcon(x + w - 24, y + 30, 4.0, { glow: false });
+    txt('+' + (V1398_PTS[def.rarity] * surplus), x + w - 8, y + 24.6, 8.4, 'rgba(190,242,255,0.86)', { align: 'right', kfont: true, df: true });
   }
   const y0 = Math.max(y, V1413_DIS_L.listTop), y1 = Math.min(y + h, V1413_DIS_L.listBot);
   if (y1 > y0 + 0.01) uiRect('exch_orb_' + def.id, x, y0, w, y1 - y0);
 }
-function v1413DrawSmallBtn(id, label, x, y, w, h, enabled, accent) {
+function v1413DrawSmallBtn(id, label, x, y, w, h, enabled, accent, kr) {
   roundRect(x, y, w, h, 8);
   const g = ctx.createLinearGradient(x, y, x, y + h);
   if (enabled) { g.addColorStop(0, 'rgba(40,78,118,0.95)'); g.addColorStop(1, 'rgba(16,28,56,0.96)'); }
@@ -28112,7 +28160,7 @@ function v1413DrawSmallBtn(id, label, x, y, w, h, enabled, accent) {
   ctx.strokeStyle = enabled ? (accent || 'rgba(150,225,255,0.72)') : 'rgba(150,180,225,0.2)';
   ctx.lineWidth = enabled ? 1.3 : 1.0; ctx.stroke();
   if (enabled) { ctx.fillStyle = 'rgba(255,255,255,0.20)'; ctx.fillRect(x + 5, y + 1.2, w - 10, 0.8); }
-  txt(label, x + w / 2, y + (h - 9.8) / 2 - 0.6, 9.8, enabled ? '#e8fbff' : 'rgba(200,215,240,0.38)', { align: 'center', kfont: false, df: true });
+  txt(label, x + w / 2, y + (h - 9.8) / 2 - 0.6, kr ? 9.2 : 9.8, enabled ? '#e8fbff' : 'rgba(200,215,240,0.38)', { align: 'center', kfont: !!kr, df: true });
   uiRect(id, x, y, w, h);
 }
 function v1413DrawDisassemblePage() {
@@ -28125,7 +28173,13 @@ function v1413DrawDisassemblePage() {
   /* 헤더 */
   txt('오브 분해', padX + 2, L.headY, 13.4, '#f2fbff', { kfont: true, df: true });
   const hw0 = measure('오브 분해', 13.4, true, { df: true });
-  v1398FitTxt('잉여 오브를 골라 결정으로 분해', padX + 2 + hw0 + 8, L.headY + 4.2, 7.8, 6.0, W - padX * 2 - hw0 - 14, 'rgba(190,225,252,0.74)', { kfont: true });
+  v1398FitTxt('잉여 오브를 체크해 결정으로 분해', padX + 2 + hw0 + 8, L.headY + 4.2, 7.8, 6.0, W - padX * 2 - hw0 - 14 - 146, 'rgba(190,225,252,0.74)', { kfont: true });
+  /* v14.3.7 — 빠른 선택: 전체 선택 / 선택 해제 */
+  const qbW = 68, qbH = 22, qbY = 161.5;
+  const qAllX = W - padX - qbW * 2 - 6, qClrX = W - padX - qbW;
+  const qCands = cands.length > 0, qAny = st.kinds > 0;
+  v1413DrawSmallBtn('dis_all', '전체 선택', qAllX, qbY, qbW, qbH, qCands, 'rgba(159,240,255,0.82)', true);
+  v1413DrawSmallBtn('dis_clear', '선택 해제', qClrX, qbY, qbW, qbH, qAny, 'rgba(255,190,210,0.62)', true);
 
   /* 등급별 빠른 선택 (커먼 전부 / 레어 전부 / 에픽 전부) */
   const gW = Math.floor((W - padX * 2 - L.gradeGap * 2) / 3);
@@ -28159,7 +28213,7 @@ function v1413DrawDisassemblePage() {
   const hw = measure('잉여 오브', 10.8, true, { df: true });
   txt(cands.length + '종 · 잉여 ' + totalSur + '개', padX + 2 + hw + 8, L.listHeadY + 1.6, 8.2, '#ffe58a', { kfont: true, kb: true });
   if (st.kinds > 0) txt('선택 ' + st.kinds + '종 · ' + st.totalQty + '개', W - padX, L.listHeadY + 2.2, 8.2, '#b8f4ff', { align: 'right', kfont: true, kb: true });
-  else txt('탭해서 선택 · 위아래로 스크롤', W - padX, L.listHeadY + 2.4, 7.4, 'rgba(170,195,230,0.62)', { align: 'right', kfont: true, kb: true });
+  else txt('카드를 탭해 체크', W - padX, L.listHeadY + 2.4, 7.8, 'rgba(170,195,230,0.72)', { align: 'right', kfont: true, kb: true });
   const listH = L.listBot - L.listTop;
   ctx.save();
   ctx.beginPath(); ctx.rect(0, L.listTop, W, listH); ctx.clip();
@@ -28207,7 +28261,7 @@ function v1413DrawDisassemblePage() {
   if (st.kinds > 0) { ctx.fillStyle = 'rgba(190,245,255,0.34)'; ctx.fillRect(sx + 8, sy + 1.2, sw - 16, 0.9); }
   if (st.kinds === 0) {
     txt('선택된 오브가 없어요', sx + 16, sy + 16, 12.4, 'rgba(230,240,255,0.86)', { kfont: true, df: true });
-    txt('위 목록에서 잉여 오브를 탭하거나 등급 버튼으로 한 번에 선택하세요', sx + 16, sy + 39, 7.8, 'rgba(190,210,240,0.64)', { kfont: true });
+    txt('오브 카드를 탭해 체크(다중 선택)하거나 전체 선택 · 등급 버튼을 눌러 보세요', sx + 16, sy + 39, 7.8, 'rgba(190,210,240,0.64)', { kfont: true });
     txt('같은 오브 2개 이상부터 1개를 남기고 잉여를 분해할 수 있어요', sx + 16, sy + 57, 7.4, 'rgba(190,210,240,0.50)', { kfont: true });
   } else if (st.multi) {
     v1413DrawCrystalIcon(sx + 34, sy + 32, 15, { glow: true });
@@ -28217,13 +28271,8 @@ function v1413DrawDisassemblePage() {
       let n = 0; for (const e of st.entries) if (e.rarity === gr) n += e.qty;
       if (n > 0) parts.push((ORB_RARITY[gr] ? ORB_RARITY[gr].label : gr) + ' ' + n + '개');
     }
-    v1398FitTxt(parts.join(' · '), sx + 62, sy + 30, 8.2, 6.4, sw - 62 - 64, 'rgba(184,240,255,0.92)', { kfont: true });
-    v1398FitTxt('분해하기를 누르면 선택한 잉여 오브만 한 번에 분해돼요', sx + 62, sy + 48, 7.4, 5.8, sw - 62 - 16, 'rgba(195,220,250,0.68)', { kfont: true });
-    roundRect(sx + sw - 56, sy + 8, 46, 22, 7);
-    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
-    ctx.strokeStyle = 'rgba(150,220,255,0.5)'; ctx.lineWidth = 1.1; ctx.stroke();
-    txt('초기화', sx + sw - 33, sy + 12.8, 8.4, '#d8f4ff', { align: 'center', kfont: true, df: true });
-    uiRect('dis_clear', sx + sw - 56, sy + 8, 46, 22);
+    v1398FitTxt(parts.join(' · '), sx + 62, sy + 30, 8.2, 6.4, sw - 62 - 14, 'rgba(184,240,255,0.92)', { kfont: true });
+    v1398FitTxt('체크된 오브의 잉여 전부를 선택 분해로 한 번에 분해 · 수량 조절은 1종만 체크했을 때', sx + 62, sy + 48, 7.4, 5.8, sw - 62 - 14, 'rgba(195,220,250,0.68)', { kfont: true });
   } else if (st.focusEntry) {
     const fe = st.focusEntry, def = fe.def, R = ORB_RARITY[def.rarity] || ORB_RARITY.common;
     drawOrbMini(sx + 34, sy + 29, 19.5, def, 1);
@@ -28245,8 +28294,9 @@ function v1413DrawDisassemblePage() {
     txt('잉여 ' + sur + '개 중 ' + qty + '개 선택', sx + sw - 12, qy + 9.2, 8.0, 'rgba(200,226,252,0.82)', { align: 'right', kfont: true, kb: true });
   }
 
-  /* 분해 예상: +N 결정 */
+  /* v14.3.7 — 하단 고정 합계 바: 선택 N종 (M개) · +X 결정 */
   const py = L.prevY, ph = L.prevH, px = padX, pw = W - padX * 2;
+  const sumTxt = '선택 ' + st.kinds + '종 (' + st.totalQty + '개) · +' + orbFmtK(st.total) + ' ' + V1413_CRYSTAL_DISP;
   roundRect(px, py, pw, ph, 12);
   const pg = ctx.createLinearGradient(px, py, px + pw, py + ph);
   if (st.total > 0) { pg.addColorStop(0, 'rgba(22,68,92,0.94)'); pg.addColorStop(0.55, 'rgba(22,34,80,0.94)'); pg.addColorStop(1, 'rgba(50,28,104,0.94)'); }
@@ -28254,12 +28304,12 @@ function v1413DrawDisassemblePage() {
   ctx.fillStyle = pg; ctx.fill();
   ctx.strokeStyle = st.total > 0 ? 'rgba(159,240,255,0.78)' : 'rgba(150,190,235,0.24)'; ctx.lineWidth = st.total > 0 ? 1.5 : 1.0; ctx.stroke();
   if (st.total > 0) { ctx.fillStyle = 'rgba(200,248,255,0.28)'; ctx.fillRect(px + 9, py + 1.2, pw - 18, 0.9); }
-  v1413DrawCrystalIcon(px + 28, py + ph / 2, 12.5, { glow: st.total > 0 });
-  txt('분해 예상:', px + 48, py + 7, 8.5, st.total > 0 ? 'rgba(196,242,255,0.90)' : 'rgba(180,200,230,0.55)', { kfont: true });
-  txt('+' + orbFmtK(st.total) + ' ' + V1413_CRYSTAL_DISP, px + 48, py + 20.5, 21.5, st.total > 0 ? '#e4fcff' : 'rgba(190,210,235,0.50)', { kfont: true, df: true });
-  txt(st.kinds > 0 ? (st.kinds + '종 · 잉여 ' + st.totalQty + '개') : '선택 없음', px + pw - 12, py + 32, 8.6, st.kinds > 0 ? 'rgba(214,238,255,0.82)' : 'rgba(170,190,220,0.45)', { align: 'right', kfont: true, kb: true });
+  v1413DrawCrystalIcon(px + 27, py + ph / 2, 12.0, { glow: st.total > 0 });
+  v1398FitTxt(sumTxt, px + 46, py + 8.5, 14.0, 9.6, pw - 46 - 12, st.total > 0 ? '#e4fcff' : 'rgba(190,210,235,0.55)', { kfont: true, df: true });
+  txt(st.kinds > 0 ? ('보유 1개는 보존 · 잉여만 분해 (체크 ' + st.kinds + '종)') : '카드를 탭해 체크하거나 전체 선택을 눌러 보세요', px + 46, py + 32, 7.6, st.kinds > 0 ? 'rgba(196,232,255,0.72)' : 'rgba(170,190,220,0.5)', { kfont: true, kb: true });
+  uiRect('dis_sum', px, py, pw, ph);
 
-  /* 분해하기 */
+  /* 선택 분해 */
   const ay = L.actY, ah = L.actH, ax = padX, aw = W - padX * 2;
   const canGo = st.total > 0;
   roundRect(ax, ay, aw, ah, 14);
@@ -28273,15 +28323,15 @@ function v1413DrawDisassemblePage() {
     ctx.fillStyle = ag; ctx.fill();
     ctx.strokeStyle = 'rgba(244,253,255,' + (0.76 + 0.24 * pul).toFixed(2) + ')'; ctx.lineWidth = 1.5 + 0.4 * pul; ctx.stroke();
     ctx.restore();
-    txt('분해하기', ax + aw / 2, ay + 7.4, 15.2, '#0b1830', { align: 'center', kfont: true, df: true });
-    txt('잉여 ' + st.totalQty + '개 분해  →  결정 +' + orbFmtK(st.total), ax + aw / 2, ay + 30.5, 8.4, 'rgba(12,28,54,0.86)', { align: 'center', kfont: true, kb: true });
+    txt('선택 분해', ax + aw / 2, ay + 7.4, 15.2, '#0b1830', { align: 'center', kfont: true, df: true });
+    txt('선택 ' + st.kinds + '종 (' + st.totalQty + '개) 분해  →  결정 +' + orbFmtK(st.total), ax + aw / 2, ay + 30.5, 8.4, 'rgba(12,28,54,0.86)', { align: 'center', kfont: true, kb: true });
   } else {
     const dg = ctx.createLinearGradient(ax, ay, ax, ay + ah);
     dg.addColorStop(0, 'rgba(34,42,66,0.66)'); dg.addColorStop(1, 'rgba(12,16,30,0.76)');
     ctx.fillStyle = dg; ctx.fill();
     ctx.strokeStyle = 'rgba(150,190,235,0.22)'; ctx.lineWidth = 1.1; ctx.stroke();
-    txt('분해하기', ax + aw / 2, ay + 7.4, 15.2, 'rgba(195,212,238,0.44)', { align: 'center', kfont: true, df: true });
-    txt('분해할 잉여 오브를 선택하세요', ax + aw / 2, ay + 30.5, 8.2, 'rgba(185,205,235,0.46)', { align: 'center', kfont: true, kb: true });
+    txt('선택 분해', ax + aw / 2, ay + 7.4, 15.2, 'rgba(195,212,238,0.44)', { align: 'center', kfont: true, df: true });
+    txt('분해할 잉여 오브를 체크하세요 (0종 선택 — 비활성)', ax + aw / 2, ay + 30.5, 8.2, 'rgba(185,205,235,0.46)', { align: 'center', kfont: true, kb: true });
   }
   uiRect('dis_go', ax, ay, aw, ah);
 
@@ -28291,9 +28341,9 @@ function v1413DrawDisassemblePage() {
   ctx.fillStyle = 'rgba(14,20,38,0.74)'; ctx.fill();
   ctx.strokeStyle = 'rgba(150,200,255,0.22)'; ctx.lineWidth = 1.0; ctx.stroke();
   const lines = [
-    ['• 보유 1개는 절대 보존 — 잉여(보유 − 1)만 분해할 수 있어요', 'rgba(196,224,250,0.78)'],
+    ['• 오브 카드를 탭해 체크(다중 선택) → 선택 분해로 한 번에 분해 · 보유 1개는 항상 보존', 'rgba(196,224,250,0.82)'],
     ['• 분해 결정 — 커먼 ' + V1398_PTS.common + ' · 레어 ' + V1398_PTS.rare + ' · 에픽 ' + V1398_PTS.epic + ' · 레전더리 ' + V1398_PTS.legendary + ' · HIDDEN ' + V1398_PTS.hidden, 'rgba(196,242,255,0.86)'],
-    ['• 등급 버튼으로 커먼 / 레어 / 에픽 잉여 오브를 한 번에 선택', 'rgba(196,224,250,0.70)'],
+    ['• 전체 선택 / 선택 해제 · 등급 버튼(커먼 / 레어 / 에픽 전부)으로 한 번에 체크 · 1종만 체크하면 수량 조절', 'rgba(196,224,250,0.70)'],
     ['• ULTRA 「제네시스 에너지」는 영구 보호 — 분해 불가', 'rgba(255,196,214,0.78)'],
     ['• 분해한 중복은 승급 재료(shards)에서도 함께 차감 — 이중 사용 불가', 'rgba(196,224,250,0.66)']
   ];
@@ -28321,6 +28371,11 @@ function v1413DisTap(id) {
     else G.v1413Sel[st.focus] = Math.max(1, sur);
     G.exchSel = st.focus; G.exchQty = G.v1413Sel[st.focus];
     sfx('select');
+    return true;
+  }
+  if (id === 'dis_all') {
+    const r = v1413DisSelectAll();
+    if (!r.ok) { orbToast(r.err || '선택할 잉여 오브가 없어요'); sfx('cancel'); }
     return true;
   }
   if (id === 'dis_clear') {
@@ -28362,6 +28417,9 @@ const V1413_DEBUG = {
     };
   },
   pick(id) { return v1413DisPick(id); },
+  toggle(id) { return v1413DisToggle(id); },
+  selectAll() { return v1413DisSelectAll(); },
+  sumText() { const st = v1413DisState(false); return '선택 ' + st.kinds + '종 (' + st.totalQty + '개) · +' + orbFmtK(st.total) + ' ' + V1413_CRYSTAL_DISP; },
   selectGrade(g) { return v1413DisSelectGrade(g); },
   setQty(q) { return v1413DisSetQty(q); },
   clear() { v1413DisClear(); return true; },
@@ -35423,7 +35481,10 @@ const V1421PN_HTML =
     '<li><b>💎 손그림 모티프 그대로 — 하이엔드 3D 메달리온 8종</b> — ◀◀ 되감기 화살표 · A/B 분할 동전 · 겹쳐진 경고 삼각형 3개 · 동심원 육망성 마법진 · 십자 갑옷 · 낡은 갑옷 · 굵은 십자가 · 조준경 레시클을 보석 굴절 + 양각 금속 글리프로 구현. <span class="pn-hi">외곽 메탈 베젤 림은 등급 표준 강제</span>(레전더리 골드 / 에픽 로즈 / 레어 블루·실버) · 리본은 v14.3.2 원본 그대로.</li>' +
     '<li><b>🎬 신규 오브 전용 시네마틱 VFX 8종</b> — v14.3.5 파이프라인(가산 블렌딩 · 오프스크린 스프라이트 · shadowBlur 0)으로 리플레이어 되감기 아크 · 야바위 카드 플립 · 에러 RGB 글리치 · 육망성 마법진 · 성기사 갑옷 강림 · 낡은 방어구 · 황금 십자가 · 스나이퍼 록온/파쇄 연출.</li>' +
     '<li><b>📚 도감 156 → 164종 · 기존 100% 보존</b> — 8종 모두 제작(뽑기)·도감·승급·분해 목록과 등급 확률표에 자연스럽게 편입(등급별 확률 4등급 그대로). 기존 156종 ID·ut_* 세이브 100% 보존, <span class="pn-hi">12g-v1173-legend-stars.js SHA-256 불변</span> · OVERDRIVE: BREACH 로고·부제 유지.</li>' +
-  '</ul>' +
+    '<li><b>☑ 상점 → ① 오브 분해 「선택 분해」(체크박스 다중 선택)</b> — 분해 카드마다 체크박스 토글, <span class="pn-hi">전체 선택 / 선택 해제</span> · 등급별 일괄 버튼 연동, 하단 고정 합계 바 <span class="pn-hi">선택 N종 (M개) · +X 결정</span> + <span class="pn-hi">선택 분해</span> 버튼(0종 선택 시 비활성). 보유 1개 원본 보존 · ULTRA 제네시스 에너지 제외 규칙 그대로, 클릭 즉시 결정 지급.</li>' +
+    '<li><b>💎 결정 상점 — 레전더리 확정 선택 140 → 65 결정 인하</b> — 레전더리 분해 60 결정 기준 순환 이득률 60/65 = 0.9231 < 1 로 <span class="pn-hi">무한 복사 차단 유지</span> (다른 상품 가격은 그대로).</li>' +
+    '<li><b>🛡️ 방어막 육각형 → 원형 디자인 개선</b> — 해킹의 오브 0101 방어막·일반 SHIELD 방어막을 매끈한 원형 네온 링 + 글로우 돔으로 통일. 원형 돔 안에 <span class="pn-hi">촘촘한 에메랄드 0/1 매트릭스 디지털 레인</span>(선두 글자 화이트-연두 글로우 · 꼬리 페이드) · 반투명 처리 + 활성화 플래시 축소로 <span class="pn-hi">보스 공격이 그대로 보임</span> (전투당 5회 · 3초 · 1회 방어 시 깨짐 규칙 유지).</li>' +
+    '</ul>' +
 
   '<div class="pn-ver old"><span class="pn-ver-num">v14.3.6</span><span class="pn-ver-date">2026-12-30</span></div>' +
   '<div class="pn-lead">⚔️ PvAI 1v1 <b>배틀 아레나 전면 개편</b> (랜덤 장애물 6종 · 오토에임 제거 드래그 조준 · 칼/총 실시간 스위칭 · 벽력일섬/쉘리 궁극기) + 🧹 <b>타이틀 & PvAI 미니멀 UI</b> + 🔊 <b>버튼 목탁·지지직 사운드 수정</b> + 💎 <b>등급 표준 림 통일</b></div>' +
@@ -39648,10 +39709,10 @@ function v1432UseHackShield(src) {
   const dur = v1432HackDur();
   O.hackShieldT = dur; O.hackShieldMax = dur; O.hackShieldCd = V1432_HACK_CD;
   O.hackShieldFlash = 1; O.hackShieldFxCd = 0; O.hackShieldCracks = 0;
-  /* v14.3.4 — 0101 헥사 실드 고유 VFX (연출 전용 · 방어 규칙은 그대로) */
-  if (typeof orbPushVfx === 'function') orbPushVfx({ style: 'shield', c1: '#00ff88', c2: '#45f5ff', dur: 1.35, title: '0101 방어막!', sub: '3초 지속 · 1회 방어 시 깨짐', orbId: 'hid_hack', silent: true, x: G.soul.x, y: G.soul.y });
-  addFx('0101 방어막 전개!', G.soul.x, G.soul.y - 48, '#7dffd0', 1.12);
-  if (typeof spawnParts === 'function') spawnParts(G.soul.x, G.soul.y, 14, '#00ff88');
+  /* v14.3.7 — 활성화 순간의 전체 화면급 VFX 제거: 영혼 주변 작은 원형 펄스만 짧게 (보스 공격이 안 가려지게)
+     · 기존 큰 'shield' VFX·배너·파편 14개 없음 · 방어 규칙(5회/3초/1회 깨짐)은 그대로 */
+  if (typeof orbPushVfx === 'function') orbPushVfx({ style: 'shieldblock', c1: '#00ff88', c2: '#45f5ff', dur: 0.42, silent: true, x: G.soul.x, y: G.soul.y });
+  addFx('0101 방어막!', G.soul.x, G.soul.y - 46, '#7dffd0', 0.95);
   v1432HackSfx('hack_shield');
   return { ok: true, left: b.left, max: b.max, dur: dur, active: true };
 }
@@ -39719,8 +39780,7 @@ function v1432DrawHackUI() {
 
   /* 파괴 버스트 (BLOCKED 직후 0.75초) */
   if (O.hackShieldBreakT > 0) v1432DrawHackBreak(O);
-  /* 활성 중 0101 방어막 */
-  if (O.hackShieldT > 0 && !O.sealed && G.phase === 'enemy') v1432DrawHackShield(O, t);
+  /* v14.3.7 — 활성 중 0101 원형 방어막은 drawBoxContent() 의 탄환·영혼 뒤 레이어에서 그린다 (v1432DrawHackShield) */
 
   /* 버튼: 적 턴(보스 공격 회피 중)에만 표시 — 내 턴에는 숨김 */
   const b = v1432HackBtn();
@@ -39781,79 +39841,91 @@ function v1432DrawHackShield(O, t) {
   const T = O.hackShieldT, Tmax = Math.max(0.01, O.hackShieldMax || V1432_HACK_DUR);
   const R = 34 + Math.sin(t * 14) * 1.2;
   const flash = clamp(O.hackShieldFlash || 0, 0, 1);
+  const ringPulse = 0.7 + 0.3 * Math.sin(t * 8);
+  const hsh = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   ctx.save();
 
-  /* 바깥 에메랄드 후광 (반투명 다층 그라데이션) */
-  const ag = ctx.createRadialGradient(s.x, s.y, R * 0.3, s.x, s.y, R * 1.55);
-  ag.addColorStop(0, 'rgba(0,255,136,' + (0.10 + 0.12 * flash).toFixed(3) + ')');
-  ag.addColorStop(0.62, 'rgba(0,255,136,' + (0.20 + 0.16 * flash).toFixed(3) + ')');
-  ag.addColorStop(0.82, 'rgba(69,245,255,0.12)');
+  /* 1) 바깥 에메랄드 후광 (옅은 반투명 — v14.3.7 가시성 최우선) */
+  const ag = ctx.createRadialGradient(s.x, s.y, R * 0.3, s.x, s.y, R * 1.5);
+  ag.addColorStop(0, 'rgba(0,255,136,' + (0.04 + 0.05 * flash).toFixed(3) + ')');
+  ag.addColorStop(0.62, 'rgba(0,255,136,' + (0.08 + 0.07 * flash).toFixed(3) + ')');
+  ag.addColorStop(0.82, 'rgba(69,245,255,0.05)');
   ag.addColorStop(1, 'rgba(69,245,255,0)');
-  ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(s.x, s.y, R * 1.55, 0, TAU); ctx.fill();
+  ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(s.x, s.y, R * 1.5, 0, TAU); ctx.fill();
 
-  const hexAt = (rad, rot) => {
-    ctx.beginPath();
-    for (let i = 0; i <= 6; i++) { const a = i * TAU / 6 - Math.PI / 2 + (rot || 0); const px = s.x + Math.cos(a) * rad, py = s.y + Math.sin(a) * rad; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
-    ctx.closePath();
-  };
-  /* 실드 내부 반투명 에메랄드 판 */
-  hexAt(R, 0); ctx.fillStyle = 'rgba(4,34,24,0.46)'; ctx.fill();
-
-  /* 내부 0/1 코드 폭포 (위→아래) — 실드 원 안 클립 */
+  /* 2) v14.3.7 — 매끈한 원형 에너지 돔 (어두운 반투명 그린 틴트 alpha 0.10~0.18 · 육각형 → 원형) */
   ctx.save();
-  ctx.beginPath(); ctx.arc(s.x, s.y, R - 3, 0, TAU); ctx.clip();
+  ctx.beginPath(); ctx.arc(s.x, s.y, R, 0, TAU);
+  const dg = ctx.createRadialGradient(s.x - R * 0.25, s.y - R * 0.32, R * 0.08, s.x, s.y, R);
+  dg.addColorStop(0, 'rgba(8,44,28,0.10)');
+  dg.addColorStop(0.60, 'rgba(2,24,14,0.14)');
+  dg.addColorStop(0.90, 'rgba(0,40,24,0.16)');
+  dg.addColorStop(1, 'rgba(0,104,62,0.18)');
+  ctx.fillStyle = dg; ctx.fill();
+  ctx.restore();
+
+  /* 3) 내부: 촘촘한 수직 에메랄드 0/1 매트릭스 디지털 레인 (원형 클리핑 · 위→아래 낙하) */
+  ctx.save();
+  ctx.beginPath(); ctx.arc(s.x, s.y, R - 2.2, 0, TAU); ctx.clip();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = '7px "Press Start 2P", monospace';
-  const colStep = 8.4;
-  for (let c = -3; c <= 3; c++) {
-    const gx = s.x + c * colStep;
-    const yy0 = R - 4, span = yy0 * 2;
-    const speed = 50 + ((c + 3) % 2) * 16;
-    const off = ((t * speed + (c * 37 + 11) * 13) % 1000) / 1000;
-    for (let k = 0; k < 5; k++) {
-      const u = ((off + k * 0.21) % 1 + 1) % 1;
-      const gy = s.y - yy0 + u * span;
-      const ch = ((c + k + Math.floor(t * 6)) % 2) ? '0' : '1';
-      const al = k === 0 ? 1.0 : Math.max(0.14, 0.86 - k * 0.17);
-      ctx.fillStyle = k === 0 ? 'rgba(240,255,246,' + al.toFixed(2) + ')' : 'rgba(0,255,136,' + al.toFixed(2) + ')';
-      ctx.fillText(ch, gx, gy);
+  ctx.font = '700 6.1px "Press Start 2P", monospace';
+  const colStep = 5.8, rowStep = 6.0, trailLen = 9;
+  const cols = Math.floor((R - 4) / colStep) * 2 + 1;
+  for (let ci = 0; ci < cols; ci++) {
+    const gx = s.x + (ci - (cols - 1) / 2) * colStep;
+    const h1 = hsh(ci * 3.17 + 1.3), h2 = hsh(ci * 5.71 + 2.9);
+    const speed = 24 + h1 * 34;                                   /* px/s — 기둥마다 다른 낙하 속도 */
+    const span = R * 2 + trailLen * rowStep + 8;
+    const head = s.y - R - trailLen * rowStep - 4 + ((t * speed + h2 * span * 9) % span);
+    const tick = Math.floor(t * 9 + ci * 0.37);
+    for (let k = 0; k < trailLen; k++) {
+      const gy = head - k * rowStep;
+      if (gy < s.y - R - 2 || gy > s.y + R + 2) continue;
+      const ch = (Math.floor(tick * 0.5 + k * 1.7 + ci * 0.9) % 2) ? '1' : '0';
+      if (k === 0) {
+        /* 선두 글자: 밝은 연두/화이트 글로우 (가산 블룸) */
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const gl = ctx.createRadialGradient(gx, gy, 0, gx, gy, 8);
+        gl.addColorStop(0, 'rgba(200,255,224,' + (0.30 + 0.12 * flash).toFixed(2) + ')');
+        gl.addColorStop(0.45, 'rgba(80,255,165,0.14)');
+        gl.addColorStop(1, 'rgba(80,255,165,0)');
+        ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(gx, gy, 8, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(170,255,205,0.42)'; ctx.fillText(ch, gx, gy);
+        ctx.restore();
+        ctx.fillStyle = 'rgba(236,255,244,0.95)'; ctx.fillText(ch, gx, gy);
+      } else {
+        /* 꼬리: 밝은 에메랄드 → 딥 에메랄드 → 투명 페이드 */
+        const f = 1 - k / trailLen;
+        const al = Math.pow(f, 1.55) * 0.52;
+        const rr = Math.round(14 + 66 * f * f), gg = Math.round(110 + 146 * f), bb = Math.round(66 + 110 * f * f);
+        ctx.fillStyle = 'rgba(' + rr + ',' + gg + ',' + bb + ',' + al.toFixed(3) + ')';
+        ctx.fillText(ch, gx, gy);
+      }
     }
   }
   ctx.restore();
 
-  /* 표면 0/1 낙하 스트림 — 실드 좌우 바깥으로 계속 흐름 */
-  ctx.save();
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = '7px "Press Start 2P", monospace';
-  for (let c = 0; c < 4; c++) {
-    const gx = s.x + (c < 2 ? -1 : 1) * (R + 7) + ((c % 2) ? 4 : -4);
-    const off = ((t * (62 + c * 9) + c * 173) % 1000) / 1000;
-    for (let k = 0; k < 3; k++) {
-      const u = ((off + k * 0.33) % 1 + 1) % 1;
-      const gy = s.y - (R + 16) + u * (R * 2 + 32);
-      const al = k === 0 ? 0.95 : Math.max(0.16, 0.7 - k * 0.22);
-      ctx.fillStyle = k === 0 ? 'rgba(216,255,236,' + al.toFixed(2) + ')' : 'rgba(0,255,136,' + al.toFixed(2) + ')';
-      ctx.fillText(((c + k + Math.floor(t * 7)) % 2) ? '0' : '1', gx, gy);
-    }
-  }
-  ctx.restore();
-
-  /* 헥사 실드 링 — 다층 반투명 스트로크 3겹 */
+  /* 4) 원형 외곽 림 — 얇은 에메랄드 네온 링 다중 3겹 */
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const ringPulse = 0.7 + 0.3 * Math.sin(t * 8);
-  hexAt(R, 0); ctx.strokeStyle = 'rgba(0,255,136,' + (0.22 + 0.18 * flash).toFixed(2) + ')'; ctx.lineWidth = 6.5; ctx.lineJoin = 'round'; ctx.stroke();
-  hexAt(R, 0); ctx.strokeStyle = 'rgba(0,255,136,' + Math.min(1, 0.72 * ringPulse + 0.3 * flash).toFixed(2) + ')'; ctx.lineWidth = 2.8; ctx.stroke();
-  hexAt(R - 3.5, 0); ctx.strokeStyle = 'rgba(216,255,236,' + Math.min(1, 0.82 + 0.18 * flash).toFixed(2) + ')'; ctx.lineWidth = 1.2; ctx.stroke();
-  /* 꼭짓점 6개 스파크 */
-  for (let i = 0; i < 6; i++) {
-    const a = i * TAU / 6 - Math.PI / 2;
-    ctx.fillStyle = 'rgba(216,255,236,' + (0.6 + 0.4 * ringPulse).toFixed(2) + ')';
-    ctx.beginPath(); ctx.arc(s.x + Math.cos(a) * R, s.y + Math.sin(a) * R, 1.8, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(s.x, s.y, R, 0, TAU);
+  ctx.strokeStyle = 'rgba(0,255,136,' + (0.16 + 0.12 * flash).toFixed(2) + ')'; ctx.lineWidth = 5.0; ctx.stroke();
+  ctx.beginPath(); ctx.arc(s.x, s.y, R, 0, TAU);
+  ctx.strokeStyle = 'rgba(0,255,136,' + Math.min(1, 0.66 * ringPulse + 0.25 * flash).toFixed(2) + ')'; ctx.lineWidth = 2.2; ctx.stroke();
+  ctx.beginPath(); ctx.arc(s.x, s.y, R - 2.6, 0, TAU);
+  ctx.strokeStyle = 'rgba(216,255,236,' + Math.min(1, 0.74 + 0.2 * flash).toFixed(2) + ')'; ctx.lineWidth = 1.1; ctx.stroke();
+  /* 유리 돔 광택 아크 (좌상단) */
+  ctx.beginPath(); ctx.arc(s.x, s.y, R - 6.0, Math.PI * 1.08, Math.PI * 1.42);
+  ctx.strokeStyle = 'rgba(232,255,244,0.42)'; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.stroke();
+  /* 링 위를 도는 궤도 스파크 2개 */
+  for (let i = 0; i < 2; i++) {
+    const an = t * (i ? -1.7 : 2.2) + i * Math.PI;
+    ctx.fillStyle = 'rgba(216,255,236,' + (0.55 + 0.45 * ringPulse).toFixed(2) + ')';
+    ctx.beginPath(); ctx.arc(s.x + Math.cos(an) * R, s.y + Math.sin(an) * R, 1.7, 0, TAU); ctx.fill();
   }
   ctx.restore();
 
-  /* 남은 시간 게이지 아크 (3.0s → 0.0s) */
+  /* 5) 남은 시간 게이지 아크 (3.0s → 0.0s) */
   const arcR = R + 7;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -39878,20 +39950,18 @@ function v1432DrawHackBreak(O) {
   const a = 1 - k;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  /* 부서지는 헥사 링 2겹 (확산 + 회전) */
+  /* v14.3.7 — 부서지는 방어막: 매끈한 원형 링 2겹 + 회전하는 링 조각 (육각형 → 원형) */
   for (let ring = 0; ring < 2; ring++) {
     const kk = clamp(k * 1.25 - ring * 0.18, 0, 1);
     if (kk <= 0 || kk >= 1) continue;
     ctx.strokeStyle = ring ? 'rgba(69,245,255,' + (a * 0.8).toFixed(2) + ')' : 'rgba(125,255,208,' + (a * 0.9).toFixed(2) + ')';
     ctx.lineWidth = 4.0 * (1 - kk) + 1;
-    ctx.beginPath();
-    for (let i = 0; i <= 6; i++) {
-      const an = i * TAU / 6 + kk * 0.5;
-      const rr = 34 + kk * 46 + ring * 8;
-      const px = bx + Math.cos(an) * rr, py = by + Math.sin(an) * rr;
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    ctx.beginPath(); ctx.arc(bx, by, 34 + kk * 46 + ring * 8, 0, TAU); ctx.stroke();
+    ctx.lineWidth = 2.0 * (1 - kk) + 0.8;
+    for (let q = 0; q < 3; q++) {
+      const a0 = q * TAU / 3 + kk * (ring ? -1.6 : 1.6) + ring * 0.6;
+      ctx.beginPath(); ctx.arc(bx, by, 34 + kk * 46 + ring * 8, a0, a0 + 0.62); ctx.stroke();
     }
-    ctx.closePath(); ctx.stroke();
   }
   /* 0/1 디지털 실드 파편이 사방으로 흩어짐 */
   ctx.font = '8px "Press Start 2P", monospace';
@@ -41339,33 +41409,40 @@ function v1433VfxShield(c, k, a, geo) {
   const base = big ? 30 : 14;
   c.save(); c.translate(sx, sy);
   c.globalCompositeOperation = 'lighter';
-  /* 헥사·크리스탈 배리어 — 6개 육각이 링으로 전개 */
   const dir = geo.seedDir || 1;
-  const hn = 6, hr = base + (big ? 12 : 4) * Math.min(1, k * 3);
-  for (let i = 0; i < hn; i++) {
-    const an = i * TAU / hn + k * 0.6 * dir - Math.PI / 2;
-    const px = Math.cos(an) * hr, py = Math.sin(an) * hr;
-    const grow = 0.55 + 0.45 * Math.min(1, k * 4);
-    const s = (big ? 11.5 : 6.5) * grow;
-    c.save(); c.translate(px, py); c.rotate(an + Math.PI / 6);
-    c.globalAlpha = a * (0.9 - k * 0.35);
-    c.strokeStyle = i % 2 ? '#7fe8ff' : '#ffe58a'; c.lineWidth = big ? 2.4 : 1.6;
-    c.beginPath();
-    for (let j = 0; j < 6; j++) { const ha = j * Math.PI / 3; if (j === 0) c.moveTo(Math.cos(ha) * s, Math.sin(ha) * s); else c.lineTo(Math.cos(ha) * s, Math.sin(ha) * s); }
-    c.closePath(); c.stroke();
-    c.globalAlpha = a * (0.28 - k * 0.12); c.fillStyle = i % 2 ? '#7fe8ff' : '#ffe58a'; c.fill();
-    c.restore();
+  /* v14.3.7 — 매끈한 원형 에너지 돔 배리어 (육각형 → 원형 · 다중 네온 링 + 글로우 돔) */
+  const grow = Math.min(1, k * 3.2);
+  const domeR = base + (big ? 18 : 7) * grow;
+  const dg = c.createRadialGradient(0, 0, domeR * 0.22, 0, 0, domeR * 1.25);
+  dg.addColorStop(0, 'rgba(255,232,150,' + (0.20 * a).toFixed(3) + ')');
+  dg.addColorStop(0.45, 'rgba(127,232,255,' + (0.14 * a).toFixed(3) + ')');
+  dg.addColorStop(0.78, 'rgba(127,232,255,' + (0.28 * a).toFixed(3) + ')');
+  dg.addColorStop(1, 'rgba(127,232,255,0)');
+  c.fillStyle = dg; c.beginPath(); c.arc(0, 0, domeR * 1.25, 0, TAU); c.fill();
+  /* 네온 링 2겹 (회전하는 대시 아크) */
+  for (let ring = 0; ring < 2; ring++) {
+    const rr = domeR + ring * 5 + 1.5;
+    c.globalAlpha = a * (0.85 - ring * 0.3) * (1 - k * 0.25);
+    c.strokeStyle = ring ? '#7fe8ff' : '#ffe58a'; c.lineWidth = big ? (ring ? 2.0 : 3.0) : 1.5; c.lineCap = 'round';
+    const segs = 8, rot = k * 1.6 * dir * (ring ? -1 : 1);
+    for (let i = 0; i < segs; i++) {
+      const a0 = i * TAU / segs + rot;
+      c.beginPath(); c.arc(0, 0, rr, a0, a0 + TAU / segs * 0.72); c.stroke();
+    }
   }
+  /* 돔 표면 하이라이트 아크 */
+  c.globalAlpha = a * 0.75 * (1 - k * 0.4); c.strokeStyle = '#ffffff'; c.lineWidth = 1.6; c.lineCap = 'round';
+  c.beginPath(); c.arc(0, 0, domeR - 2.5, Math.PI * 1.08, Math.PI * 1.40); c.stroke();
   if (big) {
-    /* 대형 방어막 헥사 아크 (펼쳐지는 베리어 2겹) */
+    /* 대형 방어막 원형 네온 아크 (펼쳐지는 베리어 2겹 — 매끈한 원) */
     const br = base + 26 + 46 * Math.min(1, k * 1.6);
     for (let ring = 0; ring < 2; ring++) {
       c.globalAlpha = a * (1 - k) * (ring ? 0.55 : 0.85);
-      c.strokeStyle = ring ? '#7fe8ff' : '#ffe58a'; c.lineWidth = ring ? 2.2 : 3.4;
-      for (let i = 0; i < 6; i++) {
-        const a1 = i * TAU / 6 - Math.PI / 2 + ring * 0.52;
-        c.beginPath(); c.arc(0, 0, br - ring * 8, a1, a1 + TAU / 6 * 0.78); c.stroke();
-      }
+      c.strokeStyle = ring ? '#7fe8ff' : '#ffe58a'; c.lineWidth = ring ? 2.2 : 3.4; c.lineCap = 'round';
+      c.beginPath(); c.arc(0, 0, br - ring * 8, 0, TAU); c.stroke();
+      /* 회전하는 밝은 링 조각 3개 */
+      c.lineWidth = ring ? 1.4 : 2.0;
+      for (let q = 0; q < 3; q++) { const a0 = q * TAU / 3 + k * 2.2 * dir * (ring ? -1 : 1) + ring * 0.5; c.beginPath(); c.arc(0, 0, br - ring * 8, a0, a0 + 0.6); c.stroke(); }
     }
     /* 크리스탈 방패 엠블럼 (중앙 위) */
     const sc = 0.72 + 0.10 * Math.sin(k * Math.PI);
@@ -41395,10 +41472,13 @@ function v1433VfxShield(c, k, a, geo) {
     }
   } else {
     /* shieldblock — 짧고 강한 로컬 플래시 */
-    c.globalAlpha = a * (1 - k) * 0.95; c.strokeStyle = '#ffffff'; c.lineWidth = 3.4;
-    c.beginPath(); c.arc(0, 0, 12 + k * 34, 0, TAU); c.stroke();
+    /* v14.3.7 — 영혼 주변 반경 36px 안의 작은 원형 펄스로 축소 (보스 공격 시인성 최우선) */
+    c.globalAlpha = a * (1 - k) * 0.9; c.strokeStyle = '#ffffff'; c.lineWidth = 2.4;
+    c.beginPath(); c.arc(0, 0, 6 + k * 26, 0, TAU); c.stroke();
+    c.globalAlpha = a * (1 - k) * 0.6; c.strokeStyle = '#7fe8ff'; c.lineWidth = 1.4;
+    c.beginPath(); c.arc(0, 0, 4 + k * 18, 0, TAU); c.stroke();
     c.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 8; i++) { const an = i * TAU / 8 + 0.4; c.strokeStyle = i % 2 ? '#7fe8ff' : '#ffe58a'; c.lineWidth = 2; c.beginPath(); c.moveTo(Math.cos(an) * (14 + k * 16), Math.sin(an) * (14 + k * 16)); c.lineTo(Math.cos(an) * (22 + k * 34), Math.sin(an) * (22 + k * 34)); c.stroke(); }
+    for (let i = 0; i < 8; i++) { const an = i * TAU / 8 + 0.4; c.globalAlpha = a * (1 - k) * 0.75; c.strokeStyle = i % 2 ? '#7fe8ff' : '#ffe58a'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(Math.cos(an) * (10 + k * 8), Math.sin(an) * (10 + k * 8)); c.lineTo(Math.cos(an) * (14 + k * 20), Math.sin(an) * (14 + k * 20)); c.stroke(); }
   }
   c.restore();
 }
@@ -73135,6 +73215,8 @@ function drawBoxContent() {
   ctx.rect(b.x + 5, b.y + 5, b.w - 10, b.h - 10);
   ctx.clip();
   if (G.phase === 'enemy') {
+    /* v14.3.7 — 해킹 0101 원형 방어막은 탄환·패턴·영혼 뒤 레이어에서 그림 (투사체 가시성 최우선) */
+    if (typeof v1432DrawHackShield === 'function' && G.orb && G.orb.hackShieldT > 0 && !G.orb.sealed) v1432DrawHackShield(G.orb, G.t || 0);
     if (G.pattern && G.pattern.draw) G.pattern.draw();
     if (G.bossId === 'abyss' && typeof drawAbGuideOverlay === 'function') drawAbGuideOverlay();   // v13.1 — 〈심연〉 시작 가이드라인·위험 구역 하이라이트
     if (G.soul.mode === 'purple') drawWebLines();
