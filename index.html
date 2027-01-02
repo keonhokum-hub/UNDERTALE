@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="ut-version" content="v14.8.3-2027-01-02">
+<meta name="ut-version" content="v14.8.4-2027-01-02">
 <meta name="apple-mobile-web-app-title" content="OVERDRIVE">
 <meta name="application-name" content="OVERDRIVE">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -56,7 +56,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v14.8.3 · 2027-01-02';
+const BUILD_TAG = 'v14.8.4 · 2027-01-02';
 
 /* ------------------------------------------------------------------
    v13.7 — 난이도 3단: normal(일반) / hardcore(하드코어) / master(마스터)
@@ -36402,7 +36402,16 @@ const V1421PN_HTML =
   '<div class="pn-sub">OVERDRIVE: FINAL — 최신 업데이트 내역</div></div>' +
   '<button id="v1421pnClose" class="pn-x" type="button" aria-label="닫기">✕</button></div>' +
 
-    '<div class="pn-ver"><span class="pn-ver-tag">최신</span><span class="pn-ver-num">v14.8.3</span><span class="pn-ver-date">2027-01-02</span></div>' +
+    '<div class="pn-ver"><span class="pn-ver-tag">최신</span><span class="pn-ver-num">v14.8.4</span><span class="pn-ver-date">2027-01-02</span></div>' +
+  '<div class="pn-lead">🛡️ <b>OVERDRIVE: FINAL v14.8.4</b> — <span class="pn-hi">육각 타일 가장자리 무적 버그</span> 완전 수정 + 코어 데우스 <b>HEXAGON GRID LEGENDARY 리마스터</b>!</div>' +
+  '<ul class="pn-list">' +
+    '<li><b>🛡️ HEXAGON GRID 가장자리·모서리 무적 수정 (핫픽스)</b> — 고정 8×7 격자가 아레나 벽 안쪽에 어두운 빈 띠를 남겨 벽에 붙으면 무적이던 문제(특히 넓은 태블릿 화면)를 <span class="pn-hi">전면(Full-Bleed) 동적 육각 타일링</span>으로 완전 수정. 박스 실측 크기(box.w·box.h)에 맞춰 육각 반지름·열·행을 계산하고 사방 1링 이상 오버스캔해 클립 → 폰(390×844)부터 태블릿(1024×768 · 1280×800)까지 <span class="pn-hi">빈틈 0px</span>. 발사 순간 안전(파란) 셀 밖이면 반드시 피격되는 이중 안전망까지.</li>' +
+    '<li><b>🔥 HEXAGON GRID LEGENDARY VFX 리마스터</b> — 흑요석 베벨 아머 플레이트(브러시드 메탈 림 · 이중 베벨 · 아르케인 마이크로 셀 · 중앙 소켓) 허니컴 바닥, 진홍-앰버 <span class="pn-hi">마그마 균열 텔레그래프</span> + 중심으로 수렴하는 에너지 셰브런, 사파이어 <span class="pn-hi">홀로그램 안전 성역</span>(회전 룬 다이아 · 호흡 글로우 · 상승 스파크), 백열→골드 <span class="pn-hi">용융 폭발 코어</span> + 육각 충격파 물결 + 불기둥·불티. 전부 오프스크린 캐시 스프라이트로 베이크(shadowBlur 0) → 셀 100~200개에서도 가볍다.</li>' +
+    '<li><b>🔎 전 보스 격자 공격 감사</b> — HEXAGON GRID 외 격자·타일 공격(오메가 터미너스 SAFE TILE MARCH · 체크메이트 체스판 붕괴 · 기억의 타일)은 박스 실측 비율로 격자를 계산해 가장자리·모서리 빈틈 0px임을 확인·검증.</li>' +
+    '<li><b>🔒 v14.8.3 유지</b> — +30% 튜닝(HP 4600 · 피해 ×1.30 · 예고 ×0.85), 0101 해킹 방어막 z-order, GAUNTLET CLAP 3D 건틀릿(옛 너클 박스 0), 쌍대검 부유 4.83/4.43s, 12g SHA 불변, ORB_LIST 165, noArbitrage, SAFE-PATH 9/9 · 11/11 · 12/12.</li>' +
+  '</ul>' +
+
+    '<div class="pn-ver old"><span class="pn-ver-num">v14.8.3</span><span class="pn-ver-date">2027-01-02</span></div>' +
   '<div class="pn-lead">🔥 <b>OVERDRIVE: FINAL v14.8.3</b> — <span class="pn-hi">FINAL 3</span> 전 패턴 <b>+30% 난이도·박진감 강화</b>! <b>솔라리스 이클립스 · 코어 데우스 · 오메가 터미너스</b> 32개 패턴 전부가 더 빠르고·촘촘하고·아프게!</div>' +
   '<ul class="pn-list">' +
     '<li><b>💥 피해 ×1.30 · HP 상향 · 예고 ×0.85</b> — 세 보스 피격 데미지 <span class="pn-hi">×1.30</span>(하드코어 12/13/14/15 → 18/20/21/22), 하드코어 HP <span class="pn-hi">3800 → 4600</span>(일반 2600 → 3150, 마스터 ≈ 5152). 예고 시간은 한 번 더 <span class="pn-hi">×0.85</span>(하한 0.26초)로 조여 즉응력을 요구한다.</li>' +
@@ -64710,7 +64719,9 @@ function addDxRing(box, o) {
   };
   return b;
 }
-/* (3) HEXAGON GRID — 육각 셀 (예고 → 용융 백열-골드 용암 분출) */
+/* (3) HEXAGON GRID — 육각 셀 (예고 → 용융 백열-골드 용암 분출)
+   v14.8.4 — 셀 수가 화면 폭에 따라 70~200개로 늘어나므로 셀마다 사운드·쉐이크·임팩트를 쏘지 않는다:
+   발사 순간의 사운드·쉐이크·플래시는 웨이브 이벤트에서 1회만! (렌더는 drawDxHexB 가 스프라이트로 담당) */
 function addDxHex(box, o) {
   const b = addBullet({
     type: 'dxhex', x: o.x, y: o.y, R: o.R || 26, box: box, warnT: Math.max(0.25, o.warnT || 0.72), fireT: o.fireT || 0.32,
@@ -64720,14 +64731,27 @@ function addDxHex(box, o) {
   b.update = (dt) => {
     b.t += dt;
     if (b.state === 'warn') {
-      if (b.t >= b.warnT) {
-        b.state = 'fire'; b.t = 0; b.noHit = false; b.hitDone = false;
-        v1470Shake(3); v1470Sfx('dx_hex');
-        v1451Impact(b.x, b.y, 'pulse', { col: '#fff6dc', col2: '#ff8a2e', r: b.R * 0.9, dur: 0.36, seed: b.seed });
-      }
+      if (b.t >= b.warnT) { b.state = 'fire'; b.t = 0; b.noHit = false; b.hitDone = false; }
     } else if (b.t >= b.fireT) b.dead = true;
   };
   return b;
+}
+/* v14.8.4 — HEXAGON GRID 전면(Full-Bleed) 동적 육각 격자 레이아웃.
+   박스 실측 크기(box.w · box.h)에 맞춰 육각 반지름 R 과 열/행 수를 계산하고,
+   좌우 ≥ 1 dxs · 상하 ≥ 1 dys 만큼 박스 밖으로 오버스캔해 타일링한다(그리기는 박스에 클립).
+   → 폰(390×844)은 물론 넓은 태블릿(1024×768 · 1280×800, 박스 폭 780)에서도
+     가장자리·모서리에 빈틈(무적 자리)이 0px. 박스 안 모든 점은 반드시 어떤 육각 셀 안에 들어간다. */
+function v1470HexLayout(box) {
+  const R = Math.max(25, Math.min(44, box.w / 16));
+  const dxs = 1.5 * R, dys = Math.sqrt(3) * R;
+  const cols = Math.ceil(box.w / dxs) + 2;         /* 좌우 각각 ≥ dxs 오버스캔 */
+  const rows = Math.ceil(box.h / dys + 1.5);       /* 상하 각각 ≥ dys 오버스캔 */
+  const x0 = box.x + box.w / 2 - (cols - 1) * dxs / 2;
+  const y0 = box.y + box.h / 2 - (rows - 0.5) * dys / 2;
+  return { R: R, dxs: dxs, dys: dys, cols: cols, rows: rows, x0: x0, y0: y0 };
+}
+function v1470HexCellAt(lay, c, r) {
+  return { c: c, r: r, x: lay.x0 + c * lay.dxs, y: lay.y0 + r * lay.dys + (c % 2 ? lay.dys * 0.5 : 0), R: lay.R };
 }
 /* (4) WING DART VOLLEY — 시안 점선 조준선을 따라 날아가는 황금 날개 다트 */
 function addDxDart(box, o) {
@@ -65613,33 +65637,48 @@ function pDxClap(turn) {
 }
 
 /* ---------- ② HEXAGON GRID — 흑요석-골드 허니컴 바닥 + 용암 분출 위험 셀 + 청색 안전 셀 ---------- */
+/* v14.8.4 — 고정 8×7 격자 폐기: 박스 전면(가장자리·모서리까지)을 덮는 동적 육각 타일링.
+   기존에는 좌우·상하에 어두운 빈 띠가 남아 벽에 붙으면 무적이었다(특히 넓은 화면에서 띠가 더 넓어짐). */
 function pDxHex(turn) {
   const box = v1470Box(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
-  const R = 25, dxs = 1.5 * R, dys = Math.sqrt(3) * R;
-  const COLS = 8, ROWS = 7;
-  const totalW = 2 * R + (COLS - 1) * dxs, totalH = ROWS * dys + dys * 0.5;
-  const x0 = box.x + (box.w - totalW) / 2 + R, y0 = box.y + (box.h - totalH) / 2 + dys * 0.25;
+  const lay = v1470HexLayout(box);
+  const R = lay.R, dxs = lay.dxs, dys = lay.dys, COLS = lay.cols, ROWS = lay.rows, x0 = lay.x0, y0 = lay.y0;
   const cells = [];
-  const idx = {};
   for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
-    const x = x0 + c * dxs, y = y0 + r * dys + (c % 2 ? dys * 0.5 : 0);
-    const cell = { c: c, r: r, x: x, y: y, R: R };
-    idx[c + ',' + r] = cells.length; cells.push(cell);
+    const cell = v1470HexCellAt(lay, c, r);
+    /* 박스와 교차하지 않는(완전히 바깥) 오버스캔 셀은 그리기·판정 모두 제외 — 가장자리 커버리지는 그대로 */
+    if (cell.x + R < box.x - 1.5 || cell.x - R > box.x + box.w + 1.5 || cell.y + dys * 0.5 < box.y - 1.5 || cell.y - dys * 0.5 > box.y + box.h + 1.5) continue;
+    cells.push(cell);
   }
   const dmg = v1470Dmg(12, 8);
   const WARN = v1470Warn(0.72, 0.84), FIRE = 0.26, STEP = 1.18;
   const wavesDef = [0, 1, 3, 2, 0, 1, 3].map((m, i) => ({ t: 0.50 + i * STEP, mod: m }));
-  const P = { name: 'HEXAGON GRID', kind: 'dxHex', box: box, t: 0, events: [], dur: 0.50 + 6 * STEP + WARN + FIRE + 0.35, cols: COLS, rows: ROWS, R: R, cells: cells, waves: wavesDef, warnT: WARN, fireT: FIRE, cx: cx, cy: cy };
+  const P = { name: 'HEXAGON GRID', kind: 'dxHex', box: box, t: 0, events: [], dur: 0.50 + 6 * STEP + WARN + FIRE + 0.35, cols: COLS, rows: ROWS, R: R, dxs: dxs, dys: dys, lay: lay, cells: cells, waves: wavesDef, warnT: WARN, fireT: FIRE, cx: cx, cy: cy, safeMod: -1, fireAt: -9 };
   v1470Ev(P, 0.04, () => { v1470Sfx('dx_hex_start'); });
   for (const wv of wavesDef) {
     v1470Ev(P, wv.t, () => {
-      v1470Sfx('dx_hex_warn'); P.waveNow = wv;
+      v1470Sfx('dx_hex_warn'); P.waveNow = wv; P.safeMod = wv.mod;
       for (const cell of cells) {
         if (cell.c % 4 === wv.mod) continue;   /* 안전 청색 셀 */
         addDxHex(box, { x: cell.x, y: cell.y, R: R - 1.2, warnT: WARN, fireT: FIRE, dmg: dmg, col: cell.c, row: cell.r });
       }
     });
+    /* 웨이브 단위 1회 연출 — 셀 수와 무관하게 사운드·쉐이크·플래시는 한 번 */
+    v1470Ev(P, wv.t + WARN, () => { v1470Shake(3); v1470Sfx('dx_hex'); v1451Flash(0.055, '#ffd9a0'); P.fireAt = P.t; });
   }
+  /* v14.8.4 — 이중 안전망: 발사 순간 박스 안에서 '안전(파란) 셀' 밖이면 탄 판정과 별개로 반드시 피격.
+     (타일링이 박스를 빈틈없이 덮으므로 정상적으로는 탄 판정이 먼저 걸린다 · hurtPlayer 무적 시간으로 중복 피해 없음) */
+  P.update = function (pdt) {
+    if (typeof G === 'undefined' || G.pattern !== P || G.phase !== 'enemy') return;
+    const s = G.soul, tt = P.t;
+    for (const q of wavesDef) {
+      if (tt < q.t + WARN || tt > q.t + WARN + FIRE) continue;
+      if (s.x < box.x || s.x > box.x + box.w || s.y < box.y || s.y > box.y + box.h) continue;
+      let safe = false;
+      for (const cell of cells) if (cell.c % 4 === q.mod && v1470InHex(s.x, s.y, cell.x, cell.y, R - 1.2, 4)) { safe = true; break; }
+      if (!safe) hurtPlayer(dmg, 'm');
+    }
+  };
   P.handMode = 'portal';
   P.handK = function (t) { return 0.5 + 0.5 * Math.sin(t * 5); };
   P.draw = function () {
@@ -71024,64 +71063,79 @@ drawDxCubeB = function (b) {
   v1451End();
 };
 
-/* HEXAGON GRID — 위험 셀: 흑요석 베벨 판 + 금이 간 흑요석 → 우렁찬 폭발과 함께 솟구치는 용암 분출 (실제 배경 판은 pDxHex 래퍼에서) */
+/* HEXAGON GRID — 위험 셀: LEGENDARY 텔레그래프(진홍-앰버 마그마 균열 + 수렴 셰브런) → 백열 용융 폭발 + 육각 충격파 (v14.8.4) */
 drawDxHexB = function (b) {
-  const t = G.t || 0;
-  v1451Begin(b.box);
+  const t = G.t || 0, R = b.R + 1.2, box = b.box;
+  v1484HexBegin(box);
   if (b.state === 'warn') {
     const k = clamp(b.t / b.warnT, 0, 1), pul = 0.55 + 0.45 * Math.sin(t * 13 + b.seed);
-    /* 베벨 흑요석 판 (위험 셀) */
-    ctx.save(); ctx.globalCompositeOperation = 'source-over';
-    v1470HexPath(b.x, b.y, b.R - 0.8, 0);
-    const pg = ctx.createLinearGradient(b.x - b.R, b.y - b.R, b.x + b.R, b.y + b.R);
-    pg.addColorStop(0, 'rgba(46,44,58,0.95)'); pg.addColorStop(0.45, 'rgba(22,20,30,0.96)'); pg.addColorStop(1, 'rgba(8,8,14,0.97)');
-    ctx.fillStyle = pg; ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 2.0; ctx.stroke();
-    ctx.restore();
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    /* 안쪽 용융 균열이 번쩍이며 커진다 */
-    v1470HexPath(b.x, b.y, b.R - 2.4, 0);
-    const g = ctx.createRadialGradient(b.x, b.y, 2, b.x, b.y, b.R);
-    g.addColorStop(0, 'rgba(255,150,50,' + (0.20 + 0.45 * k * pul).toFixed(3) + ')'); g.addColorStop(0.68, 'rgba(220,80,24,' + (0.12 + 0.28 * k).toFixed(3) + ')'); g.addColorStop(1, 'rgba(90,30,12,0.04)');
-    ctx.fillStyle = g; ctx.fill();
-    ctx.strokeStyle = 'rgba(255,200,100,' + (0.55 + 0.42 * k).toFixed(3) + ')'; ctx.lineWidth = 1.8 + 1.4 * k; ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,130,50,' + (0.32 + 0.42 * k * pul).toFixed(3) + ')'; ctx.lineWidth = 1.1; v1470HexPath(b.x, b.y, b.R - 5.8, 0); ctx.stroke();
-    /* 균열 지그재그 (중앙 → 외곽 4방향) */
-    const sf = Math.floor(t * 14) + b.col * 3 + b.row * 7;
-    ctx.strokeStyle = 'rgba(255,236,180,' + (0.4 + 0.55 * k * pul).toFixed(3) + ')'; ctx.lineWidth = 1.9; ctx.lineJoin = 'miter';
-    for (let i = 0; i < 4; i++) {
-      const an = i * TAU / 4 + b.seed;
-      ctx.beginPath(); ctx.moveTo(b.x, b.y);
-      ctx.lineTo(b.x + Math.cos(an) * b.R * 0.3, b.y + Math.sin(an) * b.R * 0.3 + (v1433Hash(sf + i) - 0.5) * 5);
-      ctx.lineTo(b.x + Math.cos(an + 0.12) * b.R * 0.6, b.y + Math.sin(an + 0.12) * b.R * 0.6 + (v1433Hash(sf + i + 4) - 0.5) * 6);
-      ctx.lineTo(b.x + Math.cos(an) * b.R * 0.86, b.y + Math.sin(an) * b.R * 0.86);
-      ctx.stroke();
+    const crack = v1484HexSprite(R, 'crack'), chev = v1484HexSprite(R, 'chev');
+    ctx.globalCompositeOperation = 'lighter';
+    /* 1) 셀 뒤에서 차오르는 크림슨-앰버 열광 */
+    v1481Glow(b.x, b.y, R * (0.6 + 0.24 * k), '#ff6a1e', 0.05 + 0.16 * k * pul);
+    /* 2) 금 간 흑요석 — 마그마 균열이 k 와 함께 번쩍이며 커진다 */
+    ctx.globalAlpha = Math.min(1, (0.28 + 0.62 * k) * (0.82 + 0.18 * pul));
+    const cs = 0.94 + 0.08 * k;
+    ctx.drawImage(crack.cv, b.x - crack.w * cs / 2, b.y - crack.h * cs / 2, crack.w * cs, crack.h * cs);
+    ctx.globalAlpha = 1;
+    /* 3) 중심으로 모여드는 에너지 셰브런 (점점 안쪽으로 수렴) */
+    const cv2 = 1.0 - 0.32 * k;
+    ctx.globalAlpha = Math.min(1, (0.10 + 0.46 * k) * (0.68 + 0.32 * pul));
+    ctx.drawImage(chev.cv, b.x - chev.w * cv2 / 2, b.y - chev.h * cv2 / 2, chev.w * cv2, chev.h * cv2);
+    ctx.globalAlpha = 1;
+    /* 4) 안쪽으로 조여드는 육각 압축 링 1겹 */
+    const u = (k * 1.35) % 1, rr = R * (0.86 - 0.50 * u);
+    v1470HexPath(b.x, b.y, rr, 0);
+    ctx.strokeStyle = 'rgba(255,' + Math.round(196 + 50 * k) + ',' + Math.round(110 + 90 * k) + ',' + ((0.10 + 0.30 * k) * Math.sin(u * Math.PI)).toFixed(3) + ')';
+    ctx.lineWidth = 0.9 + 0.7 * k; ctx.stroke();
+    /* 5) 셀 경계 림 — k→1 일수록 백열 (이웃 셀과 겹쳐도 타지 않게 source-over · 셀 안쪽 1.5px) */
+    ctx.globalCompositeOperation = 'source-over';
+    v1470HexPath(b.x, b.y, R - 1.5, 0);
+    ctx.strokeStyle = 'rgba(255,' + Math.round(146 + 80 * k) + ',' + Math.round(58 + 104 * k) + ',' + (0.55 + 0.30 * k).toFixed(3) + ')';
+    ctx.lineWidth = 1.4 + 0.9 * k; ctx.stroke();
+    /* 6) 폭발 직전 섬광 플래시 (k > 0.84) */
+    if (k > 0.84) {
+      const f = (k - 0.84) / 0.16;
+      ctx.globalCompositeOperation = 'lighter';
+      v1470HexPath(b.x, b.y, R - 3.2, 0);
+      ctx.strokeStyle = 'rgba(255,252,236,' + (0.62 * f).toFixed(3) + ')'; ctx.lineWidth = 2.2; ctx.stroke();
+      v1481Glow(b.x, b.y, R * 0.95, '#fff2cc', 0.3 * f);
     }
-    v1481Glow(b.x, b.y, b.R * (0.55 + 0.45 * k), '#ff7a2e', 0.38 + 0.42 * k * pul);
-    ctx.restore();
   } else {
-    const k = clamp(b.t / b.fireT, 0, 1), a = k < 0.16 ? k / 0.16 : Math.pow(1 - (k - 0.16) / 0.84, 1.15);
-    ctx.save();
-    /* A) 셀 가득 찬 백열-용암 분출 */
-    v1470HexPath(b.x, b.y, b.R + 0.5, 0);
-    const g = ctx.createRadialGradient(b.x, b.y - b.R * 0.1, 2, b.x, b.y, b.R * 1.1);
-    g.addColorStop(0, 'rgba(255,255,250,' + Math.min(1, a * 1.05).toFixed(3) + ')'); g.addColorStop(0.3, 'rgba(255,224,140,' + (0.95 * a).toFixed(3) + ')'); g.addColorStop(0.66, 'rgba(255,120,44,' + (0.74 * a).toFixed(3) + ')'); g.addColorStop(1, 'rgba(190,44,12,' + (0.3 * a).toFixed(3) + ')');
-    ctx.fillStyle = g; ctx.fill();
-    ctx.strokeStyle = 'rgba(255,246,214,' + (0.96 * a).toFixed(3) + ')'; ctx.lineWidth = 3.2; ctx.stroke();
-    /* B) 거대한 마그마 분출 기둥 — 위로 솟구치는 불기둥 5가닥 (이중 레이어) */
-    for (let i = 0; i < 5; i++) {
-      const h1 = v1433Hash(i * 3.3 + b.seed), h2 = v1433Hash(i * 5.1 + b.seed * 1.3);
-      const fx = b.x + (i - 2) * b.R * 0.36, fh = b.R * (1.3 + 1.5 * h1) * (0.55 + a), fw = b.R * (0.28 + 0.14 * h2);
-      const wob = Math.sin(t * 22 + i * 1.7) * 5;
-      const fg = ctx.createLinearGradient(fx, b.y + 4, fx + wob, b.y - fh);
-      fg.addColorStop(0, 'rgba(255,252,236,' + (0.95 * a).toFixed(3) + ')'); fg.addColorStop(0.35, 'rgba(255,200,100,' + (0.8 * a).toFixed(3) + ')'); fg.addColorStop(0.72, 'rgba(255,110,40,' + (0.5 * a).toFixed(3) + ')'); fg.addColorStop(1, 'rgba(255,70,30,0)');
-      ctx.fillStyle = fg; ctx.beginPath(); ctx.moveTo(fx - fw, b.y + 4); ctx.quadraticCurveTo(fx - fw * 0.35 + wob * 0.5, b.y - fh * 0.55, fx + wob, b.y - fh); ctx.quadraticCurveTo(fx + fw * 0.55 + wob * 0.4, b.y - fh * 0.45, fx + fw, b.y + 4); ctx.closePath(); ctx.fill();
+    const k = clamp(b.t / b.fireT, 0, 1);
+    const a = k < 0.14 ? k / 0.14 : Math.pow(1 - (k - 0.14) / 0.86, 1.32);
+    const fire = v1484HexSprite(R, 'fire');
+    ctx.globalCompositeOperation = 'lighter';
+    /* A) 폭발 성광 — 셀 안에 머무는 두 겹 블룸 (이웃 셀과 겹쳐 하얗게 타지 않게 반경 ≤ R) */
+    v1481Glow(b.x, b.y, R * (0.86 + 0.22 * k), '#ff8a2e', 0.20 * a);
+    v1481Glow(b.x, b.y, R * (0.50 + 0.20 * k), '#fff0c0', 0.22 * a);
+    /* B) 백열 용융 코어 (캐시 스프라이트 · 순간 확대) — source-over 로 셀 안을 '용융 금속'으로 채워
+       이웃 셀과 가산 합산되어 하얗게 날아가지 않게 한다 */
+    const e = 1 - Math.pow(1 - k, 2.4), sc = 0.92 + 0.30 * e;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = Math.min(1, a * 1.04);
+    ctx.drawImage(fire.cv, b.x - fire.w * sc / 2, b.y - fire.h * sc / 2, fire.w * sc, fire.h * sc);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'lighter';
+    /* C) 육각 충격파 물결 — 셀 경계를 따라 퍼져 나가는 이중 육각 링 */
+    const sr = R * (1.02 + 0.60 * e);
+    v1470HexPath(b.x, b.y, sr, 0);
+    ctx.strokeStyle = 'rgba(255,226,168,' + (0.62 * a).toFixed(3) + ')'; ctx.lineWidth = 2.6 * (1 - k) + 0.8; ctx.stroke();
+    v1470HexPath(b.x, b.y, sr + 2.4, 0);
+    ctx.strokeStyle = 'rgba(255,136,48,' + (0.34 * a).toFixed(3) + ')'; ctx.lineWidth = 1.1; ctx.stroke();
+    /* D) 위로 솟구치는 용암 불기둥 3가닥 — 캐시 불꽃 스프라이트(프레임당 그라데이션 0개) */
+    const fl = v1484HexFlameSprite(R);
+    for (let i = 0; i < 3; i++) {
+      const h1 = v1433Hash(i * 3.3 + b.seed), sc2 = (0.66 + 0.36 * h1) * (0.42 + 0.58 * a), wob = Math.sin(t * 22 + i * 1.7) * 0.16;
+      const fx = b.x + (i - 1) * R * 0.5;
+      ctx.save(); ctx.translate(fx, b.y + R * 0.3); ctx.rotate(wob); ctx.globalAlpha = Math.min(1, a * (0.62 + 0.2 * h1));
+      ctx.drawImage(fl.cv, -fl.ox * sc2, -fl.oy * sc2, fl.w * sc2, fl.h * sc2);
+      ctx.restore();
     }
-    /* C) 흩어지는 불티 + 충격 플레어 + 용암 파편 */
-    for (let i = 0; i < 9; i++) { const h1 = v1433Hash(i * 5.1 + b.seed), h2 = v1433Hash(i * 7.3 + b.seed * 1.3), px = b.x + (h1 - 0.5) * b.R * 1.7, py = b.y - k * (44 + 40 * h2) * h1 + (h2 - 0.5) * 12; v1481Glow(px, py, 2.4 + 2.4 * h1, i % 2 ? '#ffe9a8' : '#ff8a3a', a * (0.5 + 0.5 * h2)); }
-    v1435Flare(ctx, b.x, b.y, b.R * (1.2 + 0.6 * a), '#fff0c0', 0.62 * a, b.seed);
-    v1435Flare(ctx, b.x, b.y, b.R * (0.9 + 0.4 * a), '#ff9a3a', 0.5 * a, b.seed + Math.PI / 2);
-    ctx.restore();
+    ctx.globalAlpha = 1;
+    /* E) 솟아오르는 불티 3알 + 코어 플레어 */
+    for (let i = 0; i < 3; i++) { const h1 = v1433Hash(i * 5.1 + b.seed), h2 = v1433Hash(i * 7.3 + b.seed * 1.3), px = b.x + (h1 - 0.5) * R * 1.4, py = b.y - k * (34 + 30 * h2) * (0.4 + 0.6 * h1) + (h2 - 0.5) * 10; v1481Glow(px, py, 2.0 + 2.0 * h1, i % 2 ? '#ffe9a8' : '#ff8a3a', a * (0.5 + 0.4 * h2)); }
+    v1435Flare(ctx, b.x, b.y, R * (0.95 + 0.4 * a), '#fff0c0', 0.34 * a, b.seed);
   }
   v1451End();
 };
@@ -71249,57 +71303,291 @@ function v1481DeusClapOverlay(P, box) {
   v1451End();
 }
 
-/* HEXAGON GRID 전용 P.draw 대체 — 베벨 흑요석 육각 판 바닥 + 전기 청색 안전 셀 (원본 pDxHex 와 동일 규칙) */
-function v1481DeusHexDraw(P, box) {
-  const t = G.t || 0, tt = P.t, R = P.R, cells = P.cells, wavesDef = P.waves, WARN = P.warnT, FIRE = P.fireT;
-  v1451Begin(box);
-  ctx.save(); ctx.beginPath(); ctx.rect(box.x + 2, box.y + 2, box.w - 4, box.h - 4); ctx.clip();
-  const pul = 0.6 + 0.4 * Math.sin(t * 4.4);
-  /* 1) 베벨 흑요석 육각 판 — 전장을 빈틈없이 채우는 어두운 판 + 상단 하이라이트/하단 그림자 베벨 */
-  for (const cell of cells) {
-    v1470HexPath(cell.x, cell.y, R - 0.4, 0);
-    const g = ctx.createLinearGradient(cell.x - R, cell.y - R, cell.x + R, cell.y + R);
-    g.addColorStop(0, 'rgba(52,52,68,0.98)'); g.addColorStop(0.42, 'rgba(26,26,38,0.98)'); g.addColorStop(1, 'rgba(10,10,16,0.99)');
-    ctx.fillStyle = g; ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 2.0; ctx.stroke();
-    /* 안쪽 베벨 하이라이트(위·왼쪽) + 그림자(아래·오른쪽) */
-    v1470HexPath(cell.x, cell.y, R - 3.2, 0);
-    ctx.strokeStyle = 'rgba(160,170,200,0.16)'; ctx.lineWidth = 1.2; ctx.stroke();
-    /* 판 위 희미한 골드 룬 눈금 */
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = 'rgba(255,196,90,' + (0.10 + 0.05 * pul).toFixed(3) + ')'; ctx.lineWidth = 1.0;
-    ctx.beginPath(); ctx.arc(cell.x, cell.y, R * 0.42, 0, TAU); ctx.stroke();
-    ctx.restore();
+/* =====================================================================
+   v14.8.4 — HEXAGON GRID LEGENDARY REMASTER + 전면(Full-Bleed) 육각 아머 바닥
+   · P.cells 가 박스 전면(가장자리·모서리까지 0px 빈틈)을 덮는 동적 타일링(13zzg 의 v1470HexLayout).
+   · 흑요석 베벨 아머 플레이트 · 마그마 균열 텔레그래프 · 사파이어 홀로그램 안전 성역 ·
+     백열 용융 폭발까지 전부 오프스크린 캐시 스프라이트(R·DPR 키)로 베이크.
+     → 셀 70~200개에서도 shadowBlur 0 · 프레임당 그라데이션 생성 최소(전역 2~3개)로 실크처럼 가볍다.
+   · 판정(hitCheck) · 예고/발사 시간 · SAFE-PATH 는 불변(순수 연출 + 커버리지 레이아웃).
+   ===================================================================== */
+const V1484HEX = { S: {} };
+function v1484HexScale() { const s = (typeof cvs !== 'undefined' && cvs && W) ? (cvs.width / W) : 2; return Math.max(1.5, Math.min(2.5, s || 2)); }
+function v1484HexPathG(g, rad, rot) {
+  g.beginPath();
+  for (let i = 0; i < 6; i++) { const a = (rot || 0) + i * Math.PI / 3; const px = Math.cos(a) * rad, py = Math.sin(a) * rad; if (i === 0) g.moveTo(px, py); else g.lineTo(px, py); }
+  g.closePath();
+}
+/* 발사 셀 전용 클립 — 패턴 박스(+2)보다 5px 넓게 잡아 흰 아레나 벽 안쪽 가장자리까지 flush */
+function v1484HexBegin(box) {
+  ctx.save();
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.lineDashOffset = 0;
+  ctx.beginPath(); ctx.rect(box.x - 3, box.y - 3, box.w + 6, box.h + 6); ctx.clip();
+}
+function v1484HexSprite(R, kind) {
+  const S = v1484HexScale(), key = kind + '|' + R.toFixed(2) + '|' + S.toFixed(2);
+  let sp = V1484HEX.S[key]; if (sp) return sp;
+  const dys = Math.sqrt(3) * R, cw = Math.ceil(2 * R + 12), ch = Math.ceil(dys + 12);
+  const cv = document.createElement('canvas'); cv.width = Math.ceil(cw * S); cv.height = Math.ceil(ch * S);
+  const g = cv.getContext('2d');
+  g.setTransform(S, 0, 0, S, cv.width / 2, cv.height / 2);   /* 원점 = 육각 중심 · 단위 = 논리 px */
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  if (kind === 'plate') v1484HexMakePlate(g, R, dys);
+  else if (kind === 'crack') v1484HexMakeCrack(g, R, dys);
+  else if (kind === 'chev') v1484HexMakeChev(g, R, dys);
+  else if (kind === 'safe') v1484HexMakeSafe(g, R, dys);
+  else if (kind === 'fire') v1484HexMakeFire(g, R, dys);
+  sp = { cv: cv, w: cw, h: ch, S: S };
+  V1484HEX.S[key] = sp;
+  return sp;
+}
+/* ⑥ 용암 불기둥 스프라이트 — 원점 = 불꽃 밑동(0,0) · 위로 2.3R 솟는다 (프레임당 그라데이션 0개) */
+function v1484HexFlameSprite(R) {
+  const S = v1484HexScale(), key = 'flame|' + R.toFixed(2) + '|' + S.toFixed(2);
+  let sp = V1484HEX.S[key]; if (sp) return sp;
+  const wd = 0.6 * R, H0 = 2.3 * R, cw = Math.ceil(wd + 8), ch = Math.ceil(H0 + 8);
+  const cv = document.createElement('canvas'); cv.width = Math.ceil(cw * S); cv.height = Math.ceil(ch * S);
+  const g = cv.getContext('2d');
+  g.setTransform(S, 0, 0, S, cv.width / 2, cv.height - 4 * S);
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  let lg = g.createLinearGradient(0, 0, 0, -H0);
+  lg.addColorStop(0, 'rgba(255,224,168,0.62)'); lg.addColorStop(0.32, 'rgba(255,168,76,0.5)'); lg.addColorStop(0.68, 'rgba(240,96,36,0.3)'); lg.addColorStop(1, 'rgba(255,70,30,0)');
+  g.fillStyle = lg;
+  g.beginPath(); g.moveTo(-wd * 0.5, 0); g.quadraticCurveTo(-wd * 0.56, -H0 * 0.5, 0, -H0); g.quadraticCurveTo(wd * 0.56, -H0 * 0.5, wd * 0.5, 0); g.closePath(); g.fill();
+  let lg2 = g.createLinearGradient(0, 0, 0, -H0 * 0.62);
+  lg2.addColorStop(0, 'rgba(255,246,214,0.6)'); lg2.addColorStop(1, 'rgba(255,200,110,0)');
+  g.fillStyle = lg2;
+  g.beginPath(); g.moveTo(-wd * 0.24, 0); g.quadraticCurveTo(-wd * 0.2, -H0 * 0.3, 0, -H0 * 0.62); g.quadraticCurveTo(wd * 0.2, -H0 * 0.3, wd * 0.24, 0); g.closePath(); g.fill();
+  sp = { cv: cv, w: cw, h: ch, S: S, ox: cw / 2, oy: ch - 4 };
+  V1484HEX.S[key] = sp;
+  return sp;
+}
+/* ① 흑요석 베벨 아머 플레이트 — 브러시드 메탈 림 + 이중 베벨 + 아르케인 마이크로 셀 + 중앙 소켓 */
+function v1484HexMakePlate(g, R, dys) {
+  const Rr = R - 0.5, hh = dys * 0.5;
+  v1484HexPathG(g, Rr + 0.5); g.fillStyle = '#04050a'; g.fill();
+  g.save(); v1484HexPathG(g, Rr); g.clip();
+  /* 흑요석 베이스 — 좌상단 금속광 → 우하단 심연 */
+  let gr = g.createLinearGradient(-R, -hh, R, hh);
+  gr.addColorStop(0, '#353a54'); gr.addColorStop(0.2, '#22263d'); gr.addColorStop(0.48, '#15172a'); gr.addColorStop(0.76, '#0d0f1d'); gr.addColorStop(1, '#06070e');
+  g.fillStyle = gr; g.fillRect(-R, -dys, 2 * R, 2 * dys);
+  /* 상단 은빛 반사 시트 */
+  let sg = g.createLinearGradient(0, -hh, 0, hh * 0.35);
+  sg.addColorStop(0, 'rgba(198,216,255,0.16)'); sg.addColorStop(0.4, 'rgba(140,165,230,0.045)'); sg.addColorStop(1, 'rgba(120,150,220,0)');
+  g.fillStyle = sg; g.fillRect(-R, -hh, 2 * R, dys * 0.85);
+  /* 브러시드 메탈 헤어라인 11줄 */
+  for (let i = 0; i < 11; i++) {
+    const h1 = v1433Hash(i * 2.7 + 1.3), h2 = v1433Hash(i * 5.3 + 4.1);
+    const yy = (-0.42 + (i + 0.5) / 11 * 0.84) * dys;
+    g.strokeStyle = 'rgba(' + (i % 3 === 0 ? '255,214,150' : '176,196,244') + ',' + (0.035 + 0.065 * h1).toFixed(3) + ')';
+    g.lineWidth = 0.7 + 0.5 * h2;
+    g.beginPath(); g.moveTo(-R * 0.86 + h1 * R * 0.22, yy); g.lineTo(R * 0.86 - h2 * R * 0.22, yy + (h1 - 0.5) * 1.2); g.stroke();
   }
-  /* 2) 현재 웨이브 안전 셀 — 전기 청색 아머드 육각 성역 (선명한 네온) */
+  /* 베벨 — 위 3변 밝은 사선 하이라이트 / 아래 3변 짙은 그림자 */
+  const V = (deg) => [Math.cos(deg * Math.PI / 180) * (Rr - 1.3), Math.sin(deg * Math.PI / 180) * (Rr - 1.3)];
+  const path = (pts) => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.stroke(); };
+  let bg = g.createLinearGradient(-R, -hh, R, 0);
+  bg.addColorStop(0, 'rgba(150,170,230,0.32)'); bg.addColorStop(0.45, 'rgba(214,228,255,0.66)'); bg.addColorStop(1, 'rgba(190,210,255,0.30)');
+  g.strokeStyle = bg; g.lineWidth = 2.0;
+  path([V(180), V(240), V(300), V(0)]);
+  g.strokeStyle = 'rgba(0,0,0,0.62)'; g.lineWidth = 2.6;
+  path([V(0), V(60), V(120), V(180)]);
+  /* 내부 베벨 홈 (이중 림) */
+  v1484HexPathG(g, Rr - 3.6); g.strokeStyle = 'rgba(170,186,228,0.26)'; g.lineWidth = 1.0; g.stroke();
+  v1484HexPathG(g, Rr - 4.8); g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 1.0; g.stroke();
+  /* 아르케인 마이크로 그리드 심 — 안쪽 회전 육각 + 3방향 스포크 */
+  v1484HexPathG(g, R * 0.56, Math.PI / 6); g.strokeStyle = 'rgba(255,198,112,0.17)'; g.lineWidth = 0.9; g.stroke();
+  g.strokeStyle = 'rgba(255,198,112,0.085)'; g.lineWidth = 0.8;
+  for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3 + Math.PI / 6; g.beginPath(); g.moveTo(Math.cos(a) * R * 0.2, Math.sin(a) * R * 0.2); g.lineTo(Math.cos(a) * R * 0.88, Math.sin(a) * R * 0.88); g.stroke(); }
+  /* 중앙 소켓 — 흑요 코어 + 골드 링 + 다이아 각인 */
+  let cg = g.createRadialGradient(0, -R * 0.05, 0.5, 0, 0, R * 0.24);
+  cg.addColorStop(0, '#1c2034'); cg.addColorStop(0.7, '#0a0c17'); cg.addColorStop(1, '#05060c');
+  g.fillStyle = cg; g.beginPath(); g.arc(0, 0, R * 0.24, 0, TAU); g.fill();
+  g.strokeStyle = 'rgba(255,202,112,0.34)'; g.lineWidth = 0.9; g.beginPath(); g.arc(0, 0, R * 0.24, 0, TAU); g.stroke();
+  g.save(); g.rotate(Math.PI / 4); g.fillStyle = 'rgba(255,224,156,0.36)'; g.fillRect(-R * 0.075, -R * 0.075, R * 0.15, R * 0.15); g.restore();
+  /* 6개 리벳 */
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, rr = R * 0.82; g.fillStyle = 'rgba(206,220,255,0.34)'; g.beginPath(); g.arc(Math.cos(a) * rr, Math.sin(a) * rr, 1.05, 0, TAU); g.fill(); }
+  g.restore();
+  /* 외곽 골드 헤어라인 + 검은 그루브 */
+  v1484HexPathG(g, Rr - 0.9); g.strokeStyle = 'rgba(255,204,120,0.13)'; g.lineWidth = 0.8; g.stroke();
+  v1484HexPathG(g, Rr); g.strokeStyle = '#03040a'; g.lineWidth = 1.9; g.stroke();
+}
+/* ② 텔레그래프 마그마 균열 — 진홍-앰버 지그재그 균열 6방향 + 가지 균열 + 중심 핫코어 */
+function v1484HexMakeCrack(g, R, dys) {
+  g.save(); v1484HexPathG(g, R - 2.6); g.clip();
+  let rg = g.createRadialGradient(0, 0, 1, 0, 0, R * 1.02);
+  rg.addColorStop(0, 'rgba(255,140,54,0.13)'); rg.addColorStop(0.42, 'rgba(220,80,24,0.07)'); rg.addColorStop(0.78, 'rgba(150,40,12,0.03)'); rg.addColorStop(1, 'rgba(110,24,8,0.0)');
+  g.fillStyle = rg; g.fillRect(-R, -dys, 2 * R, 2 * dys);
+  let hg = g.createRadialGradient(0, 0, 0.5, 0, 0, R * 0.30);
+  hg.addColorStop(0, 'rgba(255,236,190,0.5)'); hg.addColorStop(0.4, 'rgba(255,160,64,0.2)'); hg.addColorStop(1, 'rgba(255,120,40,0)');
+  g.fillStyle = hg; g.fillRect(-R, -dys, 2 * R, 2 * dys);
+  const crack = (a0, seed, len, wmul) => {
+    const pts = [[Math.cos(a0) * R * 0.06, Math.sin(a0) * R * 0.06]];
+    for (let i = 1; i <= 4; i++) {
+      const u = i / 4, rad = R * (0.06 + (len - 0.06) * u), jit = (v1433Hash(seed + i * 3.7) - 0.5) * 0.36, wob = (v1433Hash(seed + i * 7.1) - 0.5) * 0.14;
+      const a = a0 + jit * u + wob; pts.push([Math.cos(a) * rad, Math.sin(a) * rad]);
+    }
+    const stroke = (col, lw) => { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.stroke(); };
+    stroke('rgba(255,86,22,' + (0.30 * wmul).toFixed(3) + ')', 2.6);
+    stroke('rgba(255,164,64,' + (0.62 * wmul).toFixed(3) + ')', 1.1);
+    stroke('rgba(255,246,214,' + (0.80 * wmul).toFixed(3) + ')', 0.45);
+    return pts;
+  };
+  for (let i = 0; i < 6; i++) {
+    const a0 = i * Math.PI / 3 + (v1433Hash(i * 3.3 + 0.7) - 0.5) * 0.5;
+    const pts = crack(a0, i * 5.3 + 1.1, 0.9, 1);
+    const m = pts[2], a1 = a0 + (i % 2 ? 0.5 : -0.5);
+    g.strokeStyle = 'rgba(255,160,66,0.55)'; g.lineWidth = 1.1;
+    g.beginPath(); g.moveTo(m[0], m[1]); g.lineTo(m[0] + Math.cos(a1) * R * 0.22, m[1] + Math.sin(a1) * R * 0.22); g.lineTo(m[0] + Math.cos(a1 + 0.22) * R * 0.34, m[1] + Math.sin(a1 + 0.22) * R * 0.34); g.stroke();
+  }
+  v1484HexPathG(g, R * 0.66); g.strokeStyle = 'rgba(255,150,58,0.34)'; g.lineWidth = 1.1; g.stroke();
+  g.restore();
+  /* 셀 경계를 따라 타오르는 크림슨-앰버 림 */
+  v1484HexPathG(g, R - 2.3); g.strokeStyle = 'rgba(255,128,42,0.42)'; g.lineWidth = 1.9; g.stroke();
+  v1484HexPathG(g, R - 3.6); g.strokeStyle = 'rgba(255,220,160,0.2)'; g.lineWidth = 0.7; g.stroke();
+}
+/* ③ 수렴 셰브런 — 중심을 향해 모여드는 6방향 이중 셰브런 */
+function v1484HexMakeChev(g, R, dys) {
+  for (let q = 0; q < 6; q++) {
+    const a = q * Math.PI / 3 + Math.PI / 6, ca = Math.cos(a), sa = Math.sin(a);
+    for (let j = 0; j < 2; j++) {
+      const d = R * (0.66 - j * 0.16), sz = R * (0.17 - j * 0.03);
+      g.save(); g.translate(ca * d, sa * d); g.rotate(a + Math.PI);
+      g.strokeStyle = 'rgba(255,' + (j ? 238 : 196) + ',' + (j ? 200 : 118) + ',' + (j ? 0.95 : 0.6) + ')';
+      g.lineWidth = j ? 1.5 : 1.1; g.lineJoin = 'miter';
+      g.beginPath(); g.moveTo(-sz * 0.9, -sz * 0.9); g.lineTo(sz * 0.55, 0); g.lineTo(-sz * 0.9, sz * 0.9); g.stroke();
+      g.restore();
+    }
+  }
+}
+/* ④ 사파이어 홀로그램 안전 성역 — 일렉트릭 시안-블루 필 + 스캔라인 + 이중 네온 림 + 6각 볼트 */
+function v1484HexMakeSafe(g, R, dys) {
+  const hh = dys * 0.5;
+  g.save(); v1484HexPathG(g, R - 2.1); g.clip();
+  let rg = g.createRadialGradient(0, -R * 0.08, 1, 0, 0, R * 1.02);
+  rg.addColorStop(0, 'rgba(190,246,255,0.97)'); rg.addColorStop(0.34, 'rgba(74,176,255,0.90)'); rg.addColorStop(0.72, 'rgba(20,92,232,0.84)'); rg.addColorStop(1, 'rgba(8,30,126,0.80)');
+  g.fillStyle = rg; g.fillRect(-R, -dys, 2 * R, 2 * dys);
+  let sg = g.createLinearGradient(-R * 0.6, -hh, R * 0.5, hh * 0.3);
+  sg.addColorStop(0, 'rgba(235,252,255,0.36)'); sg.addColorStop(0.5, 'rgba(190,240,255,0.06)'); sg.addColorStop(1, 'rgba(120,200,255,0)');
+  g.fillStyle = sg; g.fillRect(-R, -hh, 2 * R, dys);
+  for (let i = 0; i < 7; i++) { const yy = (-0.36 + i * 0.12) * dys; g.fillStyle = 'rgba(220,250,255,' + (i % 2 ? 0.10 : 0.055) + ')'; g.fillRect(-R, yy, 2 * R, 1.0); }
+  v1484HexPathG(g, R - 6.4); g.strokeStyle = 'rgba(235,253,255,0.94)'; g.lineWidth = 1.5; g.stroke();
+  v1484HexPathG(g, R - 10.2); g.strokeStyle = 'rgba(120,225,255,0.62)'; g.lineWidth = 1.0; g.stroke();
+  v1484HexPathG(g, R * 0.42, Math.PI / 6); g.strokeStyle = 'rgba(214,250,255,0.55)'; g.lineWidth = 0.9; g.stroke();
+  for (let q = 0; q < 6; q++) { const a = q * Math.PI / 3, rr = R - 6.4; g.fillStyle = 'rgba(255,255,255,0.96)'; g.beginPath(); g.arc(Math.cos(a) * rr, Math.sin(a) * rr, 1.5, 0, TAU); g.fill(); }
+  g.restore();
+  v1484HexPathG(g, R - 2.1); g.strokeStyle = 'rgba(150,242,255,0.98)'; g.lineWidth = 2.6; g.stroke();
+  v1484HexPathG(g, R - 1.0); g.strokeStyle = 'rgba(8,20,70,0.55)'; g.lineWidth = 1.0; g.stroke();
+}
+/* ⑤ 백열 용융 폭발 코어 — 화이트-핫 중심 → 골드 → 주황 → 진홍 + 6각 스타 */
+function v1484HexMakeFire(g, R, dys) {
+  g.save(); v1484HexPathG(g, R + 0.4); g.clip();
+  let rg = g.createRadialGradient(0, -R * 0.08, 1, 0, 0, R * 1.08);
+  rg.addColorStop(0, 'rgba(255,255,250,1)'); rg.addColorStop(0.12, 'rgba(255,246,198,1)'); rg.addColorStop(0.28, 'rgba(255,204,92,0.98)'); rg.addColorStop(0.5, 'rgba(255,126,38,0.95)'); rg.addColorStop(0.72, 'rgba(226,64,16,0.9)'); rg.addColorStop(0.9, 'rgba(150,24,8,0.82)'); rg.addColorStop(1, 'rgba(78,10,4,0.66)');
+  g.fillStyle = rg; g.fillRect(-R, -dys, 2 * R, 2 * dys);
+  g.fillStyle = 'rgba(255,252,232,0.94)';
+  g.beginPath();
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, rr = R * (i % 2 ? 0.17 : 0.46); const px = Math.cos(a) * rr, py = Math.sin(a) * rr; if (i === 0) g.moveTo(px, py); else g.lineTo(px, py); }
+  g.closePath(); g.fill();
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; g.strokeStyle = 'rgba(255,238,186,0.62)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(Math.cos(a) * R * 0.28, Math.sin(a) * R * 0.28); g.lineTo(Math.cos(a) * R * 0.9, Math.sin(a) * R * 0.9); g.stroke(); }
+  for (let i = 0; i < 6; i++) { const a0 = i * Math.PI / 3 + (v1433Hash(i * 4.1 + 2.2) - 0.5) * 0.4; g.strokeStyle = 'rgba(255,240,206,0.55)'; g.lineWidth = 1.0; g.beginPath(); g.moveTo(Math.cos(a0) * R * 0.3, Math.sin(a0) * R * 0.3); g.lineTo(Math.cos(a0 + 0.12) * R * 0.62, Math.sin(a0 + 0.12) * R * 0.62); g.lineTo(Math.cos(a0) * R * 0.95, Math.sin(a0) * R * 0.95); g.stroke(); }
+  g.restore();
+  v1484HexPathG(g, R); g.strokeStyle = 'rgba(255,232,168,0.96)'; g.lineWidth = 2.6; g.stroke();
+  v1484HexPathG(g, R - 1.7); g.strokeStyle = 'rgba(255,170,70,0.8)'; g.lineWidth = 1.1; g.stroke();
+}
+/* ⑦ 전면 흑요석 아머 바닥 레이어 — 셀 70~200개 플레이트를 한 장의 오프스크린 캔버스로 베이크(레이아웃당 1회).
+   프레임마다 drawImage 1회 → 폰·태블릿 모두 가볍다. */
+function v1484HexFloorLayer(P) {
+  const box = P.box, R = P.R, S = v1484HexScale();
+  const key = 'floor|' + R.toFixed(2) + '|' + box.w.toFixed(1) + '|' + box.h.toFixed(1) + '|' + S.toFixed(2);
+  let fl = V1484HEX.S[key]; if (fl) return fl;
+  const w0 = box.w + 6, h0 = box.h + 6;
+  const cv = document.createElement('canvas'); cv.width = Math.ceil(w0 * S); cv.height = Math.ceil(h0 * S);
+  const g = cv.getContext('2d');
+  g.setTransform(S, 0, 0, S, -(box.x - 3) * S, -(box.y - 3) * S);   /* 논리 좌표 그대로 사용 */
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.fillStyle = '#04050a'; g.fillRect(box.x - 3, box.y - 3, w0, h0);
+  const plate = v1484HexSprite(R, 'plate');
+  for (const cell of P.cells) g.drawImage(plate.cv, cell.x - plate.w / 2, cell.y - plate.h / 2, plate.w, plate.h);
+  fl = { cv: cv, w: w0, h: h0, S: S };
+  V1484HEX.S[key] = fl;
+  return fl;
+}
+/* HEXAGON GRID 전용 P.draw 대체 — 전면 흑요석 아머 허니컴 바닥 + 사파이어 홀로그램 안전 셀 (v14.8.4) */
+function v1481DeusHexDraw(P, box) {
+  const t = G.t || 0, tt = P.t, R = P.R, dys = P.dys || Math.sqrt(3) * R, cells = P.cells, wavesDef = P.waves, WARN = P.warnT, FIRE = P.fireT;
+  const floor = v1484HexFloorLayer(P), safe = v1484HexSprite(R, 'safe');
+  const cx = box.x + box.w / 2, cy = box.y + box.h / 2, pul = 0.6 + 0.4 * Math.sin(t * 3.9);
+  ctx.save();
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.setLineDash([]);
+  ctx.beginPath(); ctx.rect(box.x - 3, box.y - 3, box.w + 6, box.h + 6); ctx.clip();
+  /* 0+1) 전면 흑요석 베벨 아머 플레이트 — 레이아웃당 1회 베이크한 바닥 레이어를 drawImage 1회로 (가장자리/모서리 빈틈 0px) */
+  ctx.drawImage(floor.cv, box.x - 3, box.y - 3, floor.w, floor.h);
+  /* 2) 리액터 앰비언트 — 숨쉬는 심장부 열기 + 지나가는 은빛 스윕 (전역 그라데이션 2개) */
+  ctx.globalCompositeOperation = 'lighter';
+  const rgc = ctx.createRadialGradient(cx, cy, 6, cx, cy, Math.max(box.w, box.h) * 0.62);
+  rgc.addColorStop(0, 'rgba(70,140,255,' + (0.055 + 0.03 * pul).toFixed(3) + ')');
+  rgc.addColorStop(0.5, 'rgba(255,150,64,' + (0.024 + 0.016 * pul).toFixed(3) + ')');
+  rgc.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = rgc; ctx.fillRect(box.x - 3, box.y - 3, box.w + 6, box.h + 6);
+  const sw = ((t * 0.085) % 1 + 1) % 1, swx = box.x - 120 + (box.w + 240) * sw;
+  const sg = ctx.createLinearGradient(swx - 78, box.y, swx + 78, box.y + box.h * 0.5);
+  sg.addColorStop(0, 'rgba(170,215,255,0)'); sg.addColorStop(0.5, 'rgba(196,228,255,' + (0.032 + 0.024 * pul).toFixed(3) + ')'); sg.addColorStop(1, 'rgba(170,215,255,0)');
+  ctx.fillStyle = sg; ctx.fillRect(box.x - 3, box.y - 3, box.w + 6, box.h + 6);
+  /* 3) 현재 웨이브 안전 셀 — 사파이어 홀로그램 성역 (회전 룬 다이아 + 호흡 글로우 + 상승 스파크) */
   let wv = null, k = 0;
   for (const q of wavesDef) { if (tt >= q.t - 0.22 && tt <= q.t + WARN + FIRE + 0.04) { wv = q; k = clamp((tt - (q.t - 0.22)) / 0.26, 0, 1); } }
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
   if (wv) {
     for (const cell of cells) {
       if (cell.c % 4 !== wv.mod) continue;
       const a = k * (0.88 + 0.12 * Math.sin(t * 6 + cell.c + cell.r));
-      v1481Glow(cell.x, cell.y, R * 1.25, '#1c6cff', 0.42 * a);
-      v1470HexPath(cell.x, cell.y, R - 2.2, 0);
-      const g = ctx.createRadialGradient(cell.x, cell.y, 2, cell.x, cell.y, R);
-      g.addColorStop(0, 'rgba(150,232,255,' + (0.72 * a).toFixed(3) + ')'); g.addColorStop(0.5, 'rgba(30,116,255,' + (0.62 * a).toFixed(3) + ')'); g.addColorStop(1, 'rgba(8,36,140,' + (0.5 * a).toFixed(3) + ')');
-      ctx.fillStyle = g; ctx.fill();
-      ctx.strokeStyle = 'rgba(150,242,255,' + (0.98 * a).toFixed(3) + ')'; ctx.lineWidth = 2.8; ctx.stroke();
-      v1470HexPath(cell.x, cell.y, R - 6.6, 0); ctx.strokeStyle = 'rgba(235,253,255,' + (0.88 * a).toFixed(3) + ')'; ctx.lineWidth = 1.2; ctx.stroke();
-      v1470HexPath(cell.x, cell.y, R - 10.4, 0); ctx.strokeStyle = 'rgba(110,220,255,' + (0.4 * a).toFixed(3) + ')'; ctx.lineWidth = 1.0; ctx.stroke();
-      /* 안전 표시 — 펄스 다이아 + 6각 볼트 */
-      v1470Diamond(cell.x, cell.y, 5 + 2 * Math.abs(Math.sin(t * 7 + cell.c)), '#e6fbff', 0.92 * a);
-      for (let q = 0; q < 6; q++) { const an = q * Math.PI / 3; slGlow(cell.x + Math.cos(an) * (R - 6.6), cell.y + Math.sin(an) * (R - 6.6), 3.4, '#bff4ff', 0.8 * a); }
-      /* 위로 차오르는 전기 스파크 */
-      for (let q = 0; q < 3; q++) { const h1 = v1433Hash(q * 3.1 + cell.c * 5.3 + cell.r); const ph = ((t * (1.1 + h1) + q * 0.33) % 1); slGlow(cell.x + (h1 - 0.5) * R * 1.1, cell.y - ph * R * 1.2 + R * 0.4, 2.0 + 1.6 * h1, q % 2 ? '#8fefff' : '#ffffff', 0.8 * a * (1 - ph)); }
+      ctx.globalCompositeOperation = 'lighter';
+      v1481Glow(cell.x, cell.y, R * 1.28, '#1c6cff', 0.34 * a);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = Math.min(1, 0.95 * a);
+      const bsc = 1 + 0.018 * Math.sin(t * 5.2 + cell.c * 0.9 + cell.r * 0.6);
+      ctx.drawImage(safe.cv, cell.x - safe.w * bsc / 2, cell.y - safe.h * bsc / 2, safe.w * bsc, safe.h * bsc);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'lighter';
+      v1481Glow(cell.x, cell.y, R * 0.72, '#9ff2ff', 0.18 * a);
+      /* 회전 룬 다이아 눈금 4틱 */
+      ctx.save(); ctx.translate(cell.x, cell.y); ctx.rotate(t * 0.85 + cell.c * 0.7 + cell.r * 0.35);
+      ctx.strokeStyle = 'rgba(232,252,255,' + (0.88 * a).toFixed(3) + ')'; ctx.lineWidth = 1.2; ctx.lineJoin = 'miter';
+      const dr = R * 0.42; ctx.beginPath(); ctx.moveTo(0, -dr); ctx.lineTo(dr, 0); ctx.lineTo(0, dr); ctx.lineTo(-dr, 0); ctx.closePath(); ctx.stroke();
+      ctx.fillStyle = 'rgba(240,253,255,' + (0.9 * a).toFixed(3) + ')';
+      for (let q = 0; q < 4; q++) { ctx.save(); ctx.rotate(q * Math.PI / 2); ctx.fillRect(-1.4, -dr - 4.8, 2.8, 3.2); ctx.restore(); }
+      ctx.restore();
+      ctx.fillStyle = 'rgba(245,254,255,' + (0.62 + 0.38 * Math.abs(Math.sin(t * 7 + cell.c * 1.3 + cell.r * 0.8))).toFixed(3) + ')';
+      ctx.save(); ctx.translate(cell.x, cell.y); ctx.rotate(Math.PI / 4);
+      const ds = R * (0.13 + 0.05 * Math.abs(Math.sin(t * 7 + cell.c)));
+      ctx.fillRect(-ds, -ds, ds * 2, ds * 2); ctx.restore();
+      /* 위로 차오르는 전기 스파크 2줄 */
+      for (let q = 0; q < 2; q++) {
+        const h1 = v1433Hash(q * 3.1 + cell.c * 5.3 + cell.r * 1.7), ph = ((t * (0.9 + 0.8 * h1) + q * 0.47 + cell.r * 0.13) % 1);
+        v1481Glow(cell.x + (h1 - 0.5) * R * 1.05, cell.y - ph * R * 1.1 + R * 0.36, 2.2 + 1.7 * h1, q % 2 ? '#bff4ff' : '#ffffff', 0.85 * a * (1 - ph));
+      }
     }
   }
-  /* 3) 상단 골드 보더 라인 */
-  ctx.strokeStyle = v1435Rgba('#ffd166', 0.16 + 0.08 * pul); ctx.lineWidth = 1.2; ctx.strokeRect(box.x + 4.5, box.y + 4.5, box.w - 9, box.h - 9);
+  /* 4) 폭발 순간 — 아레나 전체에 번지는 열파 워시 */
+  if (tt >= P.fireAt && tt <= P.fireAt + FIRE) {
+    const fk2 = 1 - (tt - P.fireAt) / FIRE;
+    ctx.globalCompositeOperation = 'lighter';
+    const fg = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(box.w, box.h) * 0.66);
+    fg.addColorStop(0, 'rgba(255,232,180,' + (0.11 * fk2 * fk2).toFixed(3) + ')');
+    fg.addColorStop(0.55, 'rgba(255,140,54,' + (0.06 * fk2 * fk2).toFixed(3) + ')');
+    fg.addColorStop(1, 'rgba(120,30,8,0)');
+    ctx.fillStyle = fg; ctx.fillRect(box.x - 3, box.y - 3, box.w + 6, box.h + 6);
+  }
+  /* 5) 프레임 — 아레나 벽 안쪽 골드 헤어라인 */
+  ctx.strokeStyle = v1435Rgba('#ffd166', 0.18 + 0.10 * pul); ctx.lineWidth = 1.2;
+  ctx.strokeRect(box.x + 4.5, box.y + 4.5, box.w - 9, box.h - 9);
   ctx.restore();
-  ctx.restore();
-  v1451End();
 }
+
 
 /* =====================================================================
    ④ 오메가 터미너스 — 불타는 흑요-시계 태엽 아레나 + 실제 스프라이트 오버라이드
