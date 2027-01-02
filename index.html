@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="ut-version" content="v14.8.1-2027-01-02">
+<meta name="ut-version" content="v14.8.2-2027-01-02">
 <meta name="apple-mobile-web-app-title" content="OVERDRIVE">
 <meta name="application-name" content="OVERDRIVE">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -56,7 +56,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v14.8.1 · 2027-01-02';
+const BUILD_TAG = 'v14.8.2 · 2027-01-02';
 
 /* ------------------------------------------------------------------
    v13.7 — 난이도 3단: normal(일반) / hardcore(하드코어) / master(마스터)
@@ -36402,7 +36402,15 @@ const V1421PN_HTML =
   '<div class="pn-sub">OVERDRIVE: FINAL — 최신 업데이트 내역</div></div>' +
   '<button id="v1421pnClose" class="pn-x" type="button" aria-label="닫기">✕</button></div>' +
 
-    '<div class="pn-ver"><span class="pn-ver-tag">최신</span><span class="pn-ver-num">v14.8.1</span><span class="pn-ver-date">2027-01-02</span></div>' +
+    '<div class="pn-ver"><span class="pn-ver-tag">최신</span><span class="pn-ver-num">v14.8.2</span><span class="pn-ver-date">2027-01-02</span></div>' +
+  '<div class="pn-lead">🛡️ <b>OVERDRIVE: FINAL v14.8.2</b> — 긴급 HOTFIX: <span class="pn-hi">해킹 방어막(0101) 증발 버그</span> 완전 수정 + 코어 데우스 <b>GAUNTLET CLAP</b> 옛 평면 너클 박스 제거!</div>' +
+  '<ul class="pn-list">' +
+    '<li><b>🛡️ 0101 해킹 방어막 증발 수정 (FINAL 3)</b> — v14.8.1 에서 FINAL 3 아레나 배경(개기일식·옵시디언 성소·태엽 아레나)이 박스를 불투명하게 덮어, 그 아래에 그려지던 에메랄드 <span class="pn-hi">0101 매트릭스 원형 방어막</span>이 보이지 않던 문제를 수정. 방어막을 <span class="pn-hi">아레나·패턴 배경 위, 탄환·하트 아래</span> 레이어로 옮겨 솔라리스 이클립스 · 코어 데우스 · 오메가 터미너스 전 패턴에서 선명하게 보이며, 1회 피격 무효(BLOCKED!)·5회·3초 규칙은 그대로다.</li>' +
+    '<li><b>👑 코어 데우스 GAUNTLET CLAP 청소</b> — 실제 3D 흑요-골드 기계 건틀릿 스프라이트 앞에 남아 있던 옛 평면 노란 테두리 사각 너클 박스(□)를 완전히 제거. 이제 스컬프티드 건틀릿 + 번개 균열·충격파 VFX만 깔끔하게 나온다.</li>' +
+    '<li><b>🔒 기존 보호</b> — 12g-v1173-legend-stars.js SHA-256 불변 · ORB_LIST 165 · economyProof().noArbitrage === true · manifest OVERDRIVE · SAFE-PATH 9/9 · 11/11 · 12/12 유지.</li>' +
+  '</ul>' +
+
+    '<div class="pn-ver old"><span class="pn-ver-num">v14.8.1</span><span class="pn-ver-date">2027-01-02</span></div>' +
   '<div class="pn-lead">🔥 <b>OVERDRIVE: FINAL v14.8.1</b> — <span class="pn-hi">FINAL 3</span> AAA 리얼 스프라이트 &amp; VFX 대수술 + 공정 난이도 상향! <b>솔라리스 이클립스 · 코어 데우스 · 오메가 터미너스</b> 삼인방 전격 리메이크</div>' +
   '<ul class="pn-list">' +
     '<li><b>🌑 솔라리스 이클립스 — 9패턴 VFX 전면 리메이크</b> — 순검정 빈 박스 대신 <span class="pn-hi">살아 숨 쉬는 개기일식 아레나</span>(옵시디언 스타필드 + 떠오르는 용융 금빛 티끌 + 맥동 코로나 헤이즈 + 회전하는 황금 아스트롤라베 룬 플로어 2겹 + 동심 룬 링)를 모든 패턴 아래에 깔고, ① SOLAR FLARE CROSS는 다층 용융 플라즈마 기둥 + 크림슨·앰버 나선 리본 + 코로나 번개 아크 + 중심 일식 링 성광, ② RUNE SPEAR FAN은 실제 누끼 <span class="pn-hi">흑요-골드 룬 창 스프라이트</span> + 불꽃 꼬리 + 프리즘 팁, ③ CORONA RING PULSE는 크림슨→앰버→용융 골드→화이트 다중 스톱 충격파 + 플라즈마 혀 + 굴절 링 + 초정밀 시안 탈출 아치, ④ ECLIPSE SHADOW SWEEP는 소용돌이 칠흑 암브라 + 용융 골드 홍염 벽 + 종결자 번개 + 프리즘 시안 초승달 성역, ⑤ PRISM EYE LASER는 실제 <span class="pn-hi">멀티 패싯 크리스탈 프리즘 스프라이트</span> + 무지개 스타버스트 + 시안·골드 브레이드 굴절 광선, ⑥ RING SHARD ORBIT는 아스트롤라베 룬 스트림 + 불꽃 꼬리 궤도, ⑦ DIAMOND RING NOVA / CORE NOVA / COLLAPSE는 진짜 <span class="pn-hi">다이아몬드 링 사진 효과</span>(링 암전 → 보석 스타버스트 → 색수차 렌즈 플레어 → 캐스케이딩 충격파), ⑧ TRIPLE HALO CONVERGE는 흑요-골드 각인 천체 룬 후광 + 시안 포탈 탈출 창, ⑨ SOLARIS FINALE는 외곽 코로나 스톰 + 회전 프리즘 눈 + 쏟아지는 스파크로 박스 전체를 채우며 하단 시안 안전 회랑은 더 밝고 깨끗하게.</li>' +
@@ -71580,7 +71588,9 @@ function v1481DeusFinaleExtra(P, box) {
         if (kind === 'dxHex') {
           P.draw = function () { v1481DeusArena(P.box, {}); v1481DeusHexDraw(P, P.box); };
         } else if (kind === 'dxClap') {
-          P.draw = function () { v1481DeusArena(P.box, {}); if (od) od(); v1481DeusClapOverlay(P, P.box); };
+          /* v14.8.2 — 원본 P.draw(od)는 옛 평면 기하 도형 건틀릿(노란 테두리 사각 너클 박스)을 그리므로 호출하지 않는다:
+             새 아레나 배경 + 스컬프티드 3D 기계 건틀릿 스프라이트/번개/충격파 오버레이만 남긴다 */
+          P.draw = function () { v1481DeusArena(P.box, {}); v1481DeusClapOverlay(P, P.box); };
         } else if (kind === 'dxFinale') {
           P.draw = function () { v1481DeusArena(P.box, { heavy: 1 }); if (od) od(); v1481DeusFinaleExtra(P, P.box); };
         } else {
@@ -94214,11 +94224,12 @@ function drawBoxContent() {
   ctx.rect(b.x + 5, b.y + 5, b.w - 10, b.h - 10);
   ctx.clip();
   if (G.phase === 'enemy') {
-    /* v14.3.7 — 해킹 0101 원형 방어막은 탄환·패턴·영혼 뒤 레이어에서 그림 (투사체 가시성 최우선) */
-    if (typeof v1432DrawHackShield === 'function' && G.orb && G.orb.hackShieldT > 0 && !G.orb.sealed) v1432DrawHackShield(G.orb, G.t || 0);
     if (G.pattern && G.pattern.draw) G.pattern.draw();
     if (G.bossId === 'abyss' && typeof drawAbGuideOverlay === 'function') drawAbGuideOverlay();   // v13.1 — 〈심연〉 시작 가이드라인·위험 구역 하이라이트
     if (G.soul.mode === 'purple') drawWebLines();
+    /* v14.8.2 — 해킹 0101 원형 방어막: 패턴·아레나 배경(예: FINAL 3 의 개기일식/옵시디언 아레나) 위, 탄환·영혼 아래 레이어에서 그림
+       (v14.3.7 에서 맨 처음으로 옮겼다가 v14.8.1 FINAL 3 아레나 P.draw 가 박스를 불투명하게 덮어 방어막이 증발하던 버그 수정 — 투사체 가시성은 그대로 유지) */
+    if (typeof v1432DrawHackShield === 'function' && G.orb && G.orb.hackShieldT > 0 && !G.orb.sealed) v1432DrawHackShield(G.orb, G.t || 0);
     drawBullets(false);
     if (G.bossId === 'ragnaros' && typeof drawRagBoxFx === 'function') drawRagBoxFx();
     if (G.bossId === 'timekeeper' && typeof drawTkBoxFx === 'function') drawTkBoxFx();
