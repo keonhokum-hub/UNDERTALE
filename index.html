@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="ut-version" content="v14.8.2-2027-01-02">
+<meta name="ut-version" content="v14.8.3-2027-01-02">
 <meta name="apple-mobile-web-app-title" content="OVERDRIVE">
 <meta name="application-name" content="OVERDRIVE">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -56,7 +56,7 @@ const cvs = document.getElementById('game');
 const ctx = cvs.getContext('2d', { alpha: false });
 
 /* 빌드 태그 — 휴대폰에 새 버전이 떴는지 한눈에 확인용 */
-const BUILD_TAG = 'v14.8.2 · 2027-01-02';
+const BUILD_TAG = 'v14.8.3 · 2027-01-02';
 
 /* ------------------------------------------------------------------
    v13.7 — 난이도 3단: normal(일반) / hardcore(하드코어) / master(마스터)
@@ -36402,7 +36402,18 @@ const V1421PN_HTML =
   '<div class="pn-sub">OVERDRIVE: FINAL — 최신 업데이트 내역</div></div>' +
   '<button id="v1421pnClose" class="pn-x" type="button" aria-label="닫기">✕</button></div>' +
 
-    '<div class="pn-ver"><span class="pn-ver-tag">최신</span><span class="pn-ver-num">v14.8.2</span><span class="pn-ver-date">2027-01-02</span></div>' +
+    '<div class="pn-ver"><span class="pn-ver-tag">최신</span><span class="pn-ver-num">v14.8.3</span><span class="pn-ver-date">2027-01-02</span></div>' +
+  '<div class="pn-lead">🔥 <b>OVERDRIVE: FINAL v14.8.3</b> — <span class="pn-hi">FINAL 3</span> 전 패턴 <b>+30% 난이도·박진감 강화</b>! <b>솔라리스 이클립스 · 코어 데우스 · 오메가 터미너스</b> 32개 패턴 전부가 더 빠르고·촘촘하고·아프게!</div>' +
+  '<ul class="pn-list">' +
+    '<li><b>💥 피해 ×1.30 · HP 상향 · 예고 ×0.85</b> — 세 보스 피격 데미지 <span class="pn-hi">×1.30</span>(하드코어 12/13/14/15 → 18/20/21/22), 하드코어 HP <span class="pn-hi">3800 → 4600</span>(일반 2600 → 3150, 마스터 ≈ 5152). 예고 시간은 한 번 더 <span class="pn-hi">×0.85</span>(하한 0.26초)로 조여 즉응력을 요구한다.</li>' +
+    '<li><b>🌑 솔라리스 이클립스 9패턴</b> — SOLAR FLARE CROSS 6→8연속 교차(간격 1.40→1.15초), RUNE SPEAR FAN 창 5→7발·11연사(+21% 탄속), CORONA RING PULSE 7→9링(+19% 팽창), ECLIPSE SHADOW SWEEP Ω +15%·구간 8.4초, PRISM EYE LASER 회전 +16%·3연속, RING SHARD ORBIT 파편 +4개·수축 +15%·6겹, DIAMOND RING NOVA 8→10버스트, TRIPLE HALO CONVERGE 6게이트 가속, SOLARIS FINALE 8링·창 7발·스윙 가속(하단 시안 회랑 안전 유지).</li>' +
+    '<li><b>👑 코어 데우스 11패턴</b> — GAUNTLET CLAP 5→6박수(간격 1.8→1.55초), HEXAGON GRID 5→7웨이브(스텝 1.56→1.18초), WING DART VOLLEY 7→10볼리(+26% 속도), MISSILE BARRAGE 미사일 +2·연쇄 가속, RAIL SWEEP 3→4패스(+18% 이동), PORTAL CUBE DROP 10→11드롭(+27% 낙하), TRI-BEAM LIGHTHOUSE 2→3스테이지, PORTAL ESCAPE WALL 벽 +28%·3스윕 압축, HAND SLAM WAVE 4→5강타, PORTAL ROOM SWITCH 6→7비트·차지 창 1.06→0.78초(포탈 탑승 충분), PORTAL DEUS FINALE 샤드 5→7발·10볼리(하단 시안 회랑 명확).</li>' +
+    '<li><b>⚔️ 오메가 터미너스 12패턴</b> — TWIN GREATSWORD CROSS 4→5교차, XII CLOCKFALL 8→11타(박자 1.12→0.92초), CORE PILLAR ERUPTION 5→7웨이브, SAFE TILE MARCH 12→14스텝(박자 1.14→0.92초), TEMPORAL RIFT SLASH 5연 압축, CHRONO PRISON LOCK 주기 +16%, STOPPED TIME: JUDGEMENT 시간정지 창 0.45→0.36초·6웨이브 압축, DOMINO BLADE CHASE 12→14연(+17%), PENDULUM OVERDRIVE 주기 +15%, CHRONO COMET SPIRAL 나선 +16%·발사 0.42→0.34초, X-WINDMILL RAILS 회전 +15%·3스테이지 압축(안전 통로 표시 정합), OMEGA FINALE 전 타임라인 ×0.88.</li>' +
+    '<li><b>⚡ +30% 체감 비주얼</b> — FINAL 3 한정 임팩트 폭발 반경 ×1.10 · 화면 플래시 ×1.10(상한 0.22)로 빨라진 탄막이 더 일렉트릭하게. TIME STOP 유리 균열 VFX도 0.36초 창에 맞춰 정합.</li>' +
+    '<li><b>🔒 공정성·보호 검증</b> — 하드코어 속도 오라클 <span class="pn-hi">SAFE-PATH 9/9 · 11/11 · 12/12 = 32/32</span> 전부 통과(음성 sanity 포함) · 블랙홀 흡입 0 · 심장박동 기습 0 · 0101 해킹 방어막 1회 피격 무효 유지 · 3D 건틀릿/쌍대검 완만 부유 유지 · 12g-v1173-legend-stars.js SHA-256 불변 · ORB_LIST 165 · economyProof().noArbitrage === true · manifest OVERDRIVE.</li>' +
+  '</ul>' +
+
+    '<div class="pn-ver old"><span class="pn-ver-num">v14.8.2</span><span class="pn-ver-date">2027-01-02</span></div>' +
   '<div class="pn-lead">🛡️ <b>OVERDRIVE: FINAL v14.8.2</b> — 긴급 HOTFIX: <span class="pn-hi">해킹 방어막(0101) 증발 버그</span> 완전 수정 + 코어 데우스 <b>GAUNTLET CLAP</b> 옛 평면 너클 박스 제거!</div>' +
   '<ul class="pn-list">' +
     '<li><b>🛡️ 0101 해킹 방어막 증발 수정 (FINAL 3)</b> — v14.8.1 에서 FINAL 3 아레나 배경(개기일식·옵시디언 성소·태엽 아레나)이 박스를 불투명하게 덮어, 그 아래에 그려지던 에메랄드 <span class="pn-hi">0101 매트릭스 원형 방어막</span>이 보이지 않던 문제를 수정. 방어막을 <span class="pn-hi">아레나·패턴 배경 위, 탄환·하트 아래</span> 레이어로 옮겨 솔라리스 이클립스 · 코어 데우스 · 오메가 터미너스 전 패턴에서 선명하게 보이며, 1회 피격 무효(BLOCKED!)·5회·3초 규칙은 그대로다.</li>' +
@@ -61528,8 +61539,9 @@ const V1460_BOSS_ART_META = {
 const V1460 = { S: {} };
 const V1460_COL = { crimson: '#ff2a36', gold: '#ffd166', molten: '#ff8a2e', white: '#fff4d8', cyan: '#6fe6ff' };
 function v1460Box() { return boxIn(8, 8, 8); }
-function v1460Dmg(hard, normal) { return (isNormal() ? normal : hard) + 2; }
-function v1460Warn(hard, normal) { return Math.max(0.30, (isNormal() ? normal : hard) * 0.90); }
+/* v14.8.3 — FINAL 3 전 패턴 +30% 강화: 피해 ×1.30 · 예고 ×0.85(하한 0.26s) */
+function v1460Dmg(hard, normal) { return Math.round(((isNormal() ? normal : hard) + 2) * 1.30); }
+function v1460Warn(hard, normal) { return Math.max(0.26, (isNormal() ? normal : hard) * 0.90 * 0.85); }
 function v1460Sfx(name) { try { if (G.sound && typeof AU !== 'undefined' && AU.sfx) AU.sfx(name); } catch (e) { } }
 function v1460Shake(n) { if (typeof G !== 'undefined' && G) G.shake = Math.max(G.shake || 0, n); }
 function v1460Ev(P, t, fn) { P.events.push({ t: t, fn: fn }); }
@@ -61778,7 +61790,7 @@ function addOmSword(box, o) {
 /* (2) 시계 바늘 레이저 — 중심을 지나는 지름선. spin!=0 이면 발사 후 회전(연속 레이저) */
 function addOmHand(box, o) {
   const b = addBullet({
-    type: 'omhand', cx: o.cx, cy: o.cy, x: o.cx, y: o.cy, ang: o.ang || 0, spin: (o.spin || 0) * 1.15, w: o.w || 20,
+    type: 'omhand', cx: o.cx, cy: o.cy, x: o.cx, y: o.cy, ang: o.ang || 0, spin: (o.spin || 0) * 1.30, w: o.w || 20,
     warnT: Math.max(0.35, o.warnT || 0.8), fireT: o.fireT || 0.26, dmg: o.dmg || v1460Dmg(13, 9),
     state: 'warn', t: 0, noHit: true, keep: true, hitDone: false, pal: o.pal || 'gold', seed: rnd(0, 9), box: box, big: !!o.big
   });
@@ -61896,7 +61908,7 @@ function addOmArc(box, o) {
 function addOmPrison(box, o) {
   const b = addBullet({
     type: 'omprison', cx: o.cx, cy: o.cy, x: o.cx, y: o.cy, R0: o.R0 || 255, R1: o.R1 || 24, w: o.w || 24,
-    dur: (o.dur || 2.0) / 1.12, delay: o.delay || 0.75, gaps: o.gaps || [], dmg: o.dmg || v1460Dmg(13, 9), box: box, t: 0,
+    dur: (o.dur || 2.0) / 1.26, delay: o.delay || 0.75, gaps: o.gaps || [], dmg: o.dmg || v1460Dmg(13, 9), box: box, t: 0,
     hitType: 'custom', keep: true, hitDone: false, seed: rnd(0, 9), pulsed: false
   });
   b.ringR = () => b.R0 + (b.R1 - b.R0) * clamp((b.t - b.delay) / b.dur, 0, 1);
@@ -61923,7 +61935,7 @@ function addOmPrison(box, o) {
 function addOmPulse(box, o) {
   const b = addBullet({
     type: 'ompulse', cx: o.cx, cy: o.cy, x: o.cx, y: o.cy, R0: o.R0 != null ? o.R0 : 26, R1: o.R1 != null ? o.R1 : 130, w: o.w || 20,
-    dur: (o.dur || 0.6) / 1.12, dmg: o.dmg || v1460Dmg(12, 8), gaps: o.gaps || [[o.gapA || 0, o.gapHalf || 0.9]], box: box, t: 0,
+    dur: (o.dur || 0.6) / 1.24, dmg: o.dmg || v1460Dmg(12, 8), gaps: o.gaps || [[o.gapA || 0, o.gapHalf || 0.9]], box: box, t: 0,
     hitType: 'custom', keep: true, hitDone: false, seed: rnd(0, 9), delay: o.delay || 0, fired: false
   });
   b.pulseR = () => b.R0 + (b.R1 - b.R0) * clamp((b.t - b.delay) / b.dur, 0, 1);
@@ -61971,7 +61983,7 @@ function addOmSpear(box, o) {
 function addOmPend(box, o) {
   const b = addBullet({
     type: 'ompend', px: o.px, py: o.py, x: o.px, y: o.py, L: o.L || 420, mid: o.mid != null ? o.mid : Math.PI / 2, amp: o.amp != null ? o.amp : 1.02,
-    period: (o.period || 2.3) / 1.12, ph0: o.ph0 || 0, w: o.w || 22, box: box, delay: o.delay || 0.9, active: o.active || 3.2,
+    period: (o.period || 2.3) / 1.30, ph0: o.ph0 || 0, w: o.w || 22, box: box, delay: o.delay || 0.9, active: o.active || 3.2,
     dmg: o.dmg || v1460Dmg(13, 9), state: 'warn', t: 0, noHit: true, keep: true, hitDone: false, seed: rnd(0, 9), pal: o.pal || 'gold', sgn: o.sgn || 1
   });
   b.pendAng = (tt) => b.mid + b.sgn * b.amp * Math.sin(TAU * (tt - b.delay) / b.period + b.ph0);
@@ -62475,7 +62487,7 @@ function addOmBlade(box, o) {
   const ex = o.px + ca0 * reach, ey = o.py + sa0 * reach;
   const b = addBullet({
     type: 'omblade', px: o.px, py: o.py, ex: ex, ey: ey, x: (o.px + ex) / 2, y: (o.py + ey) / 2, ang: o.ang || 0, w: o.w || 30,
-    len: reach, box: box, warnT: Math.max(0.35, o.warnT || 0.62), fireT: (o.fireT || 0.20) * 0.86, dmg: o.dmg || v1460Dmg(14, 9),
+    len: reach, box: box, warnT: Math.max(0.35, o.warnT || 0.62), fireT: (o.fireT || 0.20) * 0.80, dmg: o.dmg || v1460Dmg(14, 9),
     state: 'warn', t: 0, noHit: true, keep: true, hitDone: false, seed: rnd(0, 9), pal: o.pal || 'crimson', heavy: !!o.heavy, hitDone2: false
   });
   b.hitCheck = (sb, s) => {
@@ -62512,7 +62524,7 @@ function addOmBlade(box, o) {
 function addOmComet(box, o) {
   const b = addBullet({
     type: 'omcomet', cx: o.cx, cy: o.cy, x: o.cx + Math.cos(o.ang) * (o.r0 || 16), y: o.cy + Math.sin(o.ang) * (o.r0 || 16),
-    vx: Math.cos(o.ang) * (o.spd || 100) * 1.12, vy: Math.sin(o.ang) * (o.spd || 100) * 1.12, ang: o.ang, r: o.r || 7.2, box: box, t: 0,
+    vx: Math.cos(o.ang) * (o.spd || 100) * 1.28, vy: Math.sin(o.ang) * (o.spd || 100) * 1.28, ang: o.ang, r: o.r || 7.2, box: box, t: 0,
     life: o.life || 3.4, dmg: o.dmg || v1460Dmg(12, 8), hitType: 'custom', keep: true, hitDone: false, seed: rnd(0, 9), warm: o.warm != null ? o.warm : 1
   });
   b.hitCheck = (sb, s) => Math.hypot(s.x - b.x, s.y - b.y) < b.r + 5;
@@ -62525,7 +62537,7 @@ function addOmComet(box, o) {
 /* (13) X 윈드밀 레일 — 중심을 지나는 회전 지름선 레이저 (x1 페어 = 90° 교차 4날) */
 function addOmWind(box, o) {
   const b = addBullet({
-    type: 'omwind', cx: o.cx, cy: o.cy, x: o.cx, y: o.cy, ang0: o.ang0 || 0, spin: (o.spin || 0) * 1.15, w: o.w || 18,
+    type: 'omwind', cx: o.cx, cy: o.cy, x: o.cx, y: o.cy, ang0: o.ang0 || 0, spin: (o.spin || 0) * 1.28, w: o.w || 18,
     warnT: Math.max(0.3, o.warnT || 0.85), fireT: o.fireT || 5.6, dmg: o.dmg || v1460Dmg(13, 9), box: box,
     state: 'warn', t: 0, noHit: true, keep: true, hitDone: false, seed: rnd(0, 9), quad: !!o.quad
   });
@@ -62840,7 +62852,7 @@ function drawOmTileB(b) {
 function pOmCross(turn) {
   const box = v1460Box(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const dmg = v1460Dmg(14, 9);
-  const P = { name: 'TWIN GREATSWORD CROSS', kind: 'omCross', box: box, t: 0, events: [], dur: 9.9, cx: cx, cy: cy, swordAtk: true };
+  const P = { name: 'TWIN GREATSWORD CROSS', kind: 'omCross', box: box, t: 0, events: [], dur: 9.5, cx: cx, cy: cy, swordAtk: true };
   const cross = (ts, a1, a2, w, warn, fire, burstR, heavy, tag) => {
     v1460Ev(P, ts, () => {
       v1460Sfx('om_sword_warn'); P.igniteT = ts;
@@ -62858,9 +62870,10 @@ function pOmCross(turn) {
     });
   };
   /* 1) X 교차 */ cross(0.25, Math.PI / 4, 3 * Math.PI / 4, 24, v1460Warn(0.88, 1.0), 0.28, 0, false, 'A');
-  /* 2) + 교차 + 중앙 지연 폭발 */ cross(2.55, 0, Math.PI / 2, 24, v1460Warn(0.84, 0.96), 0.28, 50, false, 'B');
-  /* 3) 22.5° 회전 X */ cross(4.85, 0.3927, 2.7489, 26, v1460Warn(0.82, 0.94), 0.28, 0, false, 'C');
-  /* 4) 대형 X 피니셔 + 대형 폭발 */ cross(7.05, Math.PI / 4, 3 * Math.PI / 4, 30, v1460Warn(0.86, 0.98), 0.30, 62, true, 'D');
+  /* 2) + 교차 + 중앙 지연 폭발 */ cross(2.05, 0, Math.PI / 2, 24, v1460Warn(0.84, 0.96), 0.28, 50, false, 'B');
+  /* 3) 22.5° 회전 X */ cross(3.85, 0.3927, 2.7489, 26, v1460Warn(0.82, 0.94), 0.28, 0, false, 'C');
+  /* 4) 22.5° 회전 + 교차 */ cross(5.65, 0.3927, 1.9635, 24, v1460Warn(0.84, 0.96), 0.28, 0, false, 'E');
+  /* 5) 대형 X 피니셔 + 대형 폭발 */ cross(7.35, Math.PI / 4, 3 * Math.PI / 4, 30, v1460Warn(0.86, 0.98), 0.30, 62, true, 'D');
   P.draw = function () {
     const t = G.t || 0;
     v1451Begin(box);
@@ -62881,17 +62894,17 @@ function pOmCross(turn) {
 function pOmClock(turn) {
   const box = v1460Box(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const dmg = v1460Dmg(13, 9);
-  const P = { name: 'XII CLOCKFALL', kind: 'omClock', box: box, t: 0, events: [], dur: 10.9, cx: cx, cy: cy, tollT: 0 };
-  const BEAT = 1.12, N = 8, W = 20;
+  const P = { name: 'XII CLOCKFALL', kind: 'omClock', box: box, t: 0, events: [], dur: 10.6, cx: cx, cy: cy, tollT: 0 };
+  const BEAT = 0.92, N = 11, W = 20;
   for (let k = 0; k < N; k++) {
     const ts = 0.22 + k * BEAT, a0 = 0.20 + k * (Math.PI / 8);
     v1460Ev(P, ts, () => {
       v1460Sfx('om_clock_warn');
-      addOmHand(box, { cx: cx, cy: cy, ang: a0, w: W, warnT: v1460Warn(0.74, 0.86), fireT: 0.24, dmg: dmg, pal: 'gold' });
-      addOmHand(box, { cx: cx, cy: cy, ang: a0 + Math.PI / 4, w: W, warnT: v1460Warn(0.74, 0.86), fireT: 0.24, dmg: dmg, pal: 'crimson' });
+      addOmHand(box, { cx: cx, cy: cy, ang: a0, w: W, warnT: v1460Warn(0.74, 0.86), fireT: 0.22, dmg: dmg, pal: 'gold' });
+      addOmHand(box, { cx: cx, cy: cy, ang: a0 + Math.PI / 4, w: W, warnT: v1460Warn(0.74, 0.86), fireT: 0.22, dmg: dmg, pal: 'crimson' });
       /* 넓은 쐐기 중앙 — 방사 눈금 빔 (안쪽 r30 → 바깥 r200) */
       for (const off of [Math.PI / 2 + Math.PI / 8, 3 * Math.PI / 2 + Math.PI / 8]) {
-        addOmTickBeam(box, { cx: cx, cy: cy, ang: a0 + off, r0: 30, r1: 200, w: 20, warnT: v1460Warn(0.70, 0.82), fireT: 0.22, dmg: dmg });
+        addOmTickBeam(box, { cx: cx, cy: cy, ang: a0 + off, r0: 30, r1: 200, w: 20, warnT: v1460Warn(0.70, 0.82), fireT: 0.20, dmg: dmg });
       }
       P.beatAt = ts;
     });
@@ -62929,15 +62942,17 @@ function pOmCorePillar(turn) {
   const COLS = 7, laneW = box.w / COLS, centers = [];
   for (let i = 0; i < COLS; i++) centers.push(box.x + laneW * (i + 0.5));
   const dmg = v1460Dmg(13, 9);
-  const warn = v1460Warn(0.74, 0.86), fire = 0.42;
-  const P = { name: 'CORE PILLAR ERUPTION', kind: 'omCorePillar', box: box, t: 0, events: [], dur: 11.3, laneW: laneW, centers: centers, waves: [] };
+  const warn = v1460Warn(0.74, 0.86), fire = 0.36;
+  const P = { name: 'CORE PILLAR ERUPTION', kind: 'omCorePillar', box: box, t: 0, events: [], dur: 10.9, laneW: laneW, centers: centers, waves: [] };
   v1460Ev(P, 0.06, () => { v1460Sfx('om_core_charge'); });
   const waves = [
-    { t: 0.95, unsafe: [0, 1, 3, 4, 6] },   /* safe 2, 5 */
-    { t: 2.80, unsafe: [1, 2, 4, 5, 6] },   /* safe 0, 3 */
-    { t: 4.70, unsafe: [0, 2, 3, 5, 6] },   /* safe 1, 4 */
-    { t: 6.60, unsafe: [0, 1, 2, 4, 5] },   /* safe 3, 6 */
-    { t: 8.50, unsafe: [0, 2, 3, 4, 6] }    /* safe 1, 5 */
+    { t: 0.85, unsafe: [0, 1, 3, 4, 6] },   /* safe 2, 5 */
+    { t: 2.30, unsafe: [1, 2, 4, 5, 6] },   /* safe 0, 3 */
+    { t: 3.75, unsafe: [0, 2, 3, 5, 6] },   /* safe 1, 4 */
+    { t: 5.20, unsafe: [0, 1, 2, 4, 5] },   /* safe 3, 6 */
+    { t: 6.65, unsafe: [0, 2, 3, 4, 6] },   /* safe 1, 5 */
+    { t: 8.10, unsafe: [1, 2, 4, 5, 6] },   /* safe 0, 3 */
+    { t: 9.55, unsafe: [0, 1, 3, 4, 5] }    /* safe 2, 6 */
   ];
   for (const wv of waves) {
     const safe = []; for (let i = 0; i < COLS; i++) if (wv.unsafe.indexOf(i) < 0) safe.push(i);
@@ -63011,8 +63026,8 @@ function pOmSafeTile(turn) {
   const COLS = 6, ROWS = 6, cw = box.w / COLS, ch = box.h / ROWS;
   const cell = (c, r) => ({ x: box.x + cw * (c + 0.5), y: box.y + ch * (r + 0.5) });
   /* 왼쪽 아래 → 위 → 가운데 → 위 → 오른쪽 → 아래 로 이어지는 지그재그 안전 스텝 경로 */
-  const path = [[2, 5], [3, 5], [3, 4], [3, 3], [2, 3], [2, 2], [2, 1], [3, 1], [4, 1], [4, 2], [4, 3], [4, 4]];
-  const BEAT = 1.14, WARN = 0.72, FIRE = 0.22, T0 = 0.42;
+  const path = [[2, 5], [3, 5], [3, 4], [3, 3], [2, 3], [2, 2], [2, 1], [3, 1], [4, 1], [4, 2], [4, 3], [4, 4], [4, 5], [3, 5]];
+  const BEAT = 0.92, WARN = 0.56, FIRE = 0.20, T0 = 0.38;
   const dmg = v1460Dmg(12, 8);
   const P = { name: 'SAFE TILE MARCH', kind: 'omSafeTile', box: box, t: 0, events: [], dur: T0 + path.length * BEAT + 0.25,
     cols: COLS, rows: ROWS, cw: cw, ch: ch, path: path, beatT: BEAT, warnT: WARN, fireT: FIRE, t0: T0, cx: cx, cy: cy };
@@ -63115,7 +63130,7 @@ function pOmDomino(turn) {
   const P = { name: 'DOMINO BLADE CHASE', kind: 'omDomino', box: box, t: 0, events: [], dur: 8.9, cx: cx, cy: cy, swordAtk: true, slams: [] };
   v1460Ev(P, 0.04, () => { v1460Sfx('om_domino'); });
   const L = box.x - 44, R = box.x + box.w + 44, T = box.y - 44, B = box.y + box.h + 44;
-  const STEP = 0.70, WARN = 0.50, FIRE = 0.18;
+  const STEP = 0.56, WARN = 0.42, FIRE = 0.15;
   const slam = (i, edge, pos, w, heavy) => {
     const ts = 0.30 + i * STEP;
     P.slams.push({ t: ts, edge: edge, pos: pos });
@@ -63142,6 +63157,8 @@ function pOmDomino(turn) {
   slam(9, 'R', cy - 104, 28);
   slam(10, 'T', cx - 110, 30, true);
   slam(11, 'B', cx + 6, 30, true);
+  slam(12, 'L', cy - 12, 28, true);
+  slam(13, 'R', cy + 112, 28, true);
   P.draw = function () {
     const t = G.t || 0;
     v1451Begin(box);
@@ -63182,12 +63199,12 @@ function pOmDomino(turn) {
 function pOmCometSpiral(turn) {
   const box = v1460Box(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const dmg = v1460Dmg(12, 8);
-  const OM = 0.62, R0 = 20, SPD = 104, RAD = 7.2, A0 = 0.35, E0 = 0.55, ES = 0.42, EEND = 10.6;
-  const P = { name: 'CHRONO COMET SPIRAL', kind: 'omCometSpiral', box: box, t: 0, events: [], dur: 13.5, cx: cx, cy: cy, om: OM, r0: R0, spd: SPD };
-  P.zone = (x, y, t) => (t > 0.25 && t < 12.9) ? (Math.hypot(x - cx, y - cy) < 36) : false;
+  const OM = 0.72, R0 = 20, SPD = 112, RAD = 7.2, A0 = 0.35, E0 = 0.55, ES = 0.34, EEND = 9.9;
+  const P = { name: 'CHRONO COMET SPIRAL', kind: 'omCometSpiral', box: box, t: 0, events: [], dur: 12.6, cx: cx, cy: cy, om: OM, r0: R0, spd: SPD };
+  P.zone = (x, y, t) => (t > 0.25 && t < 12.2) ? (Math.hypot(x - cx, y - cy) < 36) : false;
   P.update = function () {
     if (G.pattern !== P || G.phase !== 'enemy') return;
-    if (P.t > 0.25 && P.t < 12.9 && Math.hypot(G.soul.x - cx, G.soul.y - cy) < 36) hurtPlayer(dmg, 'm');
+    if (P.t > 0.25 && P.t < 12.2 && Math.hypot(G.soul.x - cx, G.soul.y - cy) < 36) hurtPlayer(dmg, 'm');
   };
   v1460Ev(P, 0.04, () => { v1460Sfx('om_comet'); });
   let k = 0;
@@ -63198,8 +63215,8 @@ function pOmCometSpiral(turn) {
       P.emitT = ts;
       for (let arm = 0; arm < 4; arm++) {
         const a = a0 + arm * Math.PI / 2;
-        addOmComet(box, { cx: cx, cy: cy, ang: a, r0: R0, spd: SPD, r: RAD, dmg: dmg, life: 3.8 });
-        addOmComet(box, { cx: cx, cy: cy, ang: a + 0.085, r0: R0, spd: SPD * 0.985, r: RAD * 0.84, dmg: dmg, life: 3.8 });
+        addOmComet(box, { cx: cx, cy: cy, ang: a, r0: R0, spd: SPD, r: RAD, dmg: dmg, life: 3.2 });
+        addOmComet(box, { cx: cx, cy: cy, ang: a + 0.085, r0: R0, spd: SPD * 0.985, r: RAD * 0.84, dmg: dmg, life: 3.2 });
       }
     });
   }
@@ -63261,11 +63278,11 @@ function pOmWindmill(turn) {
   const box = v1460Box(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const dmg = v1460Dmg(13, 9);
   const A0 = Math.PI / 4;
-  const W1 = v1460Warn(0.90, 1.02), F1 = 3.10, W2 = v1460Warn(0.70, 0.82), F2 = 3.00, W3 = v1460Warn(0.62, 0.74), F3 = 3.10;
-  const T1 = 0.22, T2 = 4.45, T3 = 8.30;
+  const W1 = v1460Warn(0.90, 1.02), F1 = 2.90, W2 = v1460Warn(0.70, 0.82), F2 = 2.80, W3 = v1460Warn(0.62, 0.74), F3 = 2.90;
+  const T1 = 0.22, T2 = 3.85, T3 = 7.25;
   const S1 = 0.42, S2 = 0.60, S3 = 0.80;
   const A1 = A0, A2 = A1 + S1 * F1, A3 = A2 + S2 * F2;
-  const P = { name: 'X-WINDMILL RAILS', kind: 'omWindmill', box: box, t: 0, events: [], dur: 12.4, cx: cx, cy: cy,
+  const P = { name: 'X-WINDMILL RAILS', kind: 'omWindmill', box: box, t: 0, events: [], dur: 11.4, cx: cx, cy: cy,
     stages: [{ t: T1, a0: A1, spin: S1, warn: W1, fire: F1 }, { t: T2, a0: A2, spin: S2, warn: W2, fire: F2 }, { t: T3, a0: A3, spin: S3, warn: W3, fire: F3 }], swordAtk: false };
   v1460Ev(P, 0.04, () => { v1460Sfx('om_windmill'); });
   for (const s of P.stages) {
@@ -63279,7 +63296,7 @@ function pOmWindmill(turn) {
     let s = null; for (const q of P.stages) if (P.t >= q.t) s = q;
     if (!s) return null;
     const inWarn = P.t < s.t + s.warn;
-    const a = s.a0 + s.spin * Math.max(0, P.t - s.t - s.warn);
+    const a = s.a0 + s.spin * 1.28 * Math.max(0, P.t - s.t - s.warn);
     return { a: a, spin: s.spin, warn: inWarn, s: s };
   };
   P.draw = function () {
@@ -63337,18 +63354,18 @@ function pOmFinale(turn) {
   const dmgH = v1460Dmg(14, 9), dmgP = v1460Dmg(13, 9), dmgB = v1460Dmg(15, 10);
   const py0 = cy - 26;
   const cor = { x0: cx - 38, x1: cx + 38, y0: cy + 50, y1: box.y + box.h };   /* 하단 청백 안전 통로 */
-  const P = { name: 'OMEGA FINALE', kind: 'omFinale', box: box, t: 0, events: [], dur: 13.8, cx: cx, cy: cy, tollT: 0, finale: true, swordAtk: true, cor: cor };
+  const P = { name: 'OMEGA FINALE', kind: 'omFinale', box: box, t: 0, events: [], dur: 12.6, cx: cx, cy: cy, tollT: 0, finale: true, swordAtk: true, cor: cor };
   v1460Ev(P, 0.04, () => { v1460Sfx('om_finale'); addFx('OMEGA FINALE', cx, box.y + 26, '#ff8a7a', 0.95); v1460Shake(10); });
   /* ACT A — 회전하는 황금 시계 바늘 레이저(지름선) + 좌우 기둥 2웨이브 */
   v1460Ev(P, 0.14, () => {
     v1460Sfx('om_toll'); P.tollT = 0.6;
-    addOmHand(box, { cx: cx, cy: cy, ang: 0.22, spin: 0.50, w: 20, warnT: v1460Warn(0.88, 1.0), fireT: 3.30, dmg: dmgH, pal: 'gold', big: true });
+    addOmHand(box, { cx: cx, cy: cy, ang: 0.22, spin: 0.56, w: 20, warnT: v1460Warn(0.88, 1.0), fireT: 3.05, dmg: dmgH, pal: 'gold', big: true });
   });
   const sideL = box.x + 28, sideR = box.x + box.w - 28;
   const pillarW = 42;
-  v1460Ev(P, 1.10, () => { v1460Sfx('om_pillar_warn'); addOmPillar(box, { x: sideL, w: pillarW, warnT: v1460Warn(0.78, 0.90), fireT: 0.42, dmg: dmgP }); addOmPillar(box, { x: sideR, w: pillarW, warnT: v1460Warn(0.78, 0.90), fireT: 0.42, dmg: dmgP }); });
-  v1460Ev(P, 2.90, () => { v1460Sfx('om_pillar_warn'); addOmPillar(box, { x: sideL, w: pillarW, warnT: v1460Warn(0.76, 0.88), fireT: 0.42, dmg: dmgP }); addOmPillar(box, { x: sideR, w: pillarW, warnT: v1460Warn(0.76, 0.88), fireT: 0.42, dmg: dmgP }); });
-  v1460Ev(P, 4.10, () => { v1460Sfx('om_toll'); P.tollT = 0.6; });
+  v1460Ev(P, 1.00, () => { v1460Sfx('om_pillar_warn'); addOmPillar(box, { x: sideL, w: pillarW, warnT: v1460Warn(0.78, 0.90), fireT: 0.38, dmg: dmgP }); addOmPillar(box, { x: sideR, w: pillarW, warnT: v1460Warn(0.78, 0.90), fireT: 0.38, dmg: dmgP }); });
+  v1460Ev(P, 2.65, () => { v1460Sfx('om_pillar_warn'); addOmPillar(box, { x: sideL, w: pillarW, warnT: v1460Warn(0.76, 0.88), fireT: 0.38, dmg: dmgP }); addOmPillar(box, { x: sideR, w: pillarW, warnT: v1460Warn(0.76, 0.88), fireT: 0.38, dmg: dmgP }); });
+  v1460Ev(P, 3.70, () => { v1460Sfx('om_toll'); P.tollT = 0.6; });
   /* ACT B — 중앙 쌍대검 교차 3연 + 좌우 기둥 */
   const crossAt = (ts, a1, a2, w, warn, fire, heavy, burstR, bx0, by0) => {
     v1460Ev(P, ts, () => {
@@ -63359,18 +63376,18 @@ function pOmFinale(turn) {
     v1460Ev(P, ts + warn, () => { v1460Sfx('om_cross'); v1460Shake(heavy ? 13 : 9); v1451Impact(bx0, by0, 'nova', { col: '#ffd166', col2: '#ff2a36', r: heavy ? 92 : 68, dur: 0.55, seed: 3.1 + ts }); v1451Flash(heavy ? 0.18 : 0.12, '#ffe9c8'); });
     if (burstR) v1460Ev(P, ts + warn + fire + 0.05, () => addOmBurst(box, { x: bx0, y: by0, R: burstR, warnT: 0.46, fireT: 0.22, dmg: dmgB }));
   };
-  crossAt(4.80, Math.PI / 4, 3 * Math.PI / 4, 26, v1460Warn(0.80, 0.92), 0.26, false, 50, cx, cy);
-  crossAt(6.35, 0, Math.PI / 2, 24, v1460Warn(0.76, 0.88), 0.26, false, 0, cx, cy);
-  crossAt(7.75, 0.3927, 2.7489, 28, v1460Warn(0.78, 0.90), 0.28, true, 56, cx, cy);
+  crossAt(4.25, Math.PI / 4, 3 * Math.PI / 4, 26, v1460Warn(0.80, 0.92), 0.26, false, 50, cx, cy);
+  crossAt(5.60, 0, Math.PI / 2, 24, v1460Warn(0.76, 0.88), 0.26, false, 0, cx, cy);
+  crossAt(6.85, 0.3927, 2.7489, 28, v1460Warn(0.78, 0.90), 0.28, true, 56, cx, cy);
   /* ACT C — 하단 청백 안전 통로 개방: 좌우 기둥(cx±86) 3웨이브 + 중앙 X 대검 3연 (통로를 비껴 지나간다) */
-  v1460Ev(P, 8.30, () => { v1460Sfx('om_toll'); P.tollT = 0.7; addFx('SAFE CORRIDOR', cx, cor.y0 - 12, '#bff4ff', 0.82); });
+  v1460Ev(P, 7.35, () => { v1460Sfx('om_toll'); P.tollT = 0.7; addFx('SAFE CORRIDOR', cx, cor.y0 - 12, '#bff4ff', 0.82); });
   const pL = cx - 86, pR = cx + 86, pW = 44;
-  for (const ts of [8.55, 10.05, 11.55]) {
-    v1460Ev(P, ts, () => { v1460Sfx('om_pillar_warn'); addOmPillar(box, { x: pL, w: pW, warnT: v1460Warn(0.78, 0.90), fireT: 0.42, dmg: dmgP }); addOmPillar(box, { x: pR, w: pW, warnT: v1460Warn(0.78, 0.90), fireT: 0.42, dmg: dmgP }); });
+  for (const ts of [7.55, 8.85, 10.15]) {
+    v1460Ev(P, ts, () => { v1460Sfx('om_pillar_warn'); addOmPillar(box, { x: pL, w: pW, warnT: v1460Warn(0.78, 0.90), fireT: 0.38, dmg: dmgP }); addOmPillar(box, { x: pR, w: pW, warnT: v1460Warn(0.78, 0.90), fireT: 0.38, dmg: dmgP }); });
   }
-  crossAt(8.85, Math.PI / 4, 3 * Math.PI / 4, 28, v1460Warn(0.84, 0.96), 0.28, false, 50, cx, py0);
-  crossAt(10.30, 0.3927, 2.7489, 24, v1460Warn(0.80, 0.92), 0.26, false, 0, cx, py0);
-  crossAt(11.80, Math.PI / 4, 3 * Math.PI / 4, 30, v1460Warn(0.84, 0.96), 0.30, true, 58, cx, py0);
+  crossAt(7.80, Math.PI / 4, 3 * Math.PI / 4, 28, v1460Warn(0.84, 0.96), 0.28, false, 50, cx, py0);
+  crossAt(9.10, 0.3927, 2.7489, 24, v1460Warn(0.80, 0.92), 0.26, false, 0, cx, py0);
+  crossAt(10.42, Math.PI / 4, 3 * Math.PI / 4, 30, v1460Warn(0.84, 0.96), 0.30, true, 58, cx, py0);
   P.update = function (dt) { if (P.tollT > 0) P.tollT = Math.max(0, P.tollT - dt); };
   P.draw = function () {
     const t = G.t || 0, tt = P.t;
@@ -63379,13 +63396,13 @@ function pOmFinale(turn) {
     /* 회전 시계판 후광 — 피날레 내내 천천히 도는 거대 로마 시계 고리 */
     const halo = v1460S('halo', v1460MakeClockHalo);
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * 0.45);
-    ctx.globalAlpha = 0.5 + 0.28 * Math.sin(tt * 2.2) * Math.sin(tt * 2.2) + (tt > 8.3 ? 0.12 : 0);
+    ctx.globalAlpha = 0.5 + 0.28 * Math.sin(tt * 2.2) * Math.sin(tt * 2.2) + (tt > 7.35 ? 0.12 : 0);
     const sz = 340;
     ctx.drawImage(halo, -sz / 2, -sz / 2, sz, sz);
     ctx.restore(); ctx.globalAlpha = 1;
     /* ACT C — 하단 청백 안전 통로 (흰-시안 글로우 + 흐르는 셰브런) */
-    if (tt >= 8.28) {
-      const k = clamp((tt - 8.28) / 0.5, 0, 1), pul = 0.8 + 0.2 * Math.sin(t * 6);
+    if (tt >= 7.33) {
+      const k = clamp((tt - 7.33) / 0.5, 0, 1), pul = 0.8 + 0.2 * Math.sin(t * 6);
       const h = cor.y1 - cor.y0 - 2, w = cor.x1 - cor.x0;
       const g = ctx.createLinearGradient(cor.x0, 0, cor.x1, 0);
       g.addColorStop(0, 'rgba(90,230,255,0)'); g.addColorStop(0.25, 'rgba(150,245,255,' + (0.26 * k * pul).toFixed(3) + ')'); g.addColorStop(0.5, 'rgba(240,254,255,' + (0.46 * k * pul).toFixed(3) + ')'); g.addColorStop(0.75, 'rgba(150,245,255,' + (0.26 * k * pul).toFixed(3) + ')'); g.addColorStop(1, 'rgba(90,230,255,0)');
@@ -63424,7 +63441,7 @@ function pOmFinale(turn) {
 function pOmRift(turn) {
   const box = v1460Box(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const dmg = v1460Dmg(13, 9), dmgB = v1460Dmg(14, 9);
-  const P = { name: 'TEMPORAL RIFT SLASH', kind: 'omRift', box: box, t: 0, events: [], dur: 10.6, cx: cx, cy: cy, swordAtk: true };
+  const P = { name: 'TEMPORAL RIFT SLASH', kind: 'omRift', box: box, t: 0, events: [], dur: 9.3, cx: cx, cy: cy, swordAtk: true };
   const slash = (ts, a1, a2, w, warn, fire, heavy) => v1460Ev(P, ts, () => {
     v1460Sfx('om_rift_warn');
     addOmSword(box, { px: cx, py: cy, ang: a1, w: w, warnT: warn, fireT: fire, dmg: dmg, pal: 'crimson', heavy: heavy });
@@ -63437,39 +63454,39 @@ function pOmRift(turn) {
   });
   /* R1 — X 균열 + 중앙 지연 폭발 */
   slash(0.25, Math.PI / 4, 3 * Math.PI / 4, 18, v1460Warn(0.76, 0.88), 0.22, false);
-  burst(1.60, cx, cy, 44, 0.60);
+  burst(1.40, cx, cy, 44, 0.51);
   /* R2 — 3방향 균열 (60°) + 위·아래 쐐기 번개 아크 */
-  slash(2.75, 0, 0.6, 20, v1460Warn(0.80, 0.92), 0.24, false);
-  v1460Ev(P, 2.75, () => addOmSword(box, { px: cx, py: cy, ang: 2.0944, w: 20, warnT: v1460Warn(0.80, 0.92), fireT: 0.24, dmg: dmg, pal: 'crimson' }));
-  arc(3.70, cx - 52, cy - 64, cx + 52, cy - 64, 16, v1460Warn(0.66, 0.78), 0.22);
-  arc(3.70, cx - 52, cy + 64, cx + 52, cy + 64, 16, v1460Warn(0.66, 0.78), 0.22);
+  slash(2.35, 0, 0.6, 20, v1460Warn(0.80, 0.92), 0.24, false);
+  v1460Ev(P, 2.35, () => addOmSword(box, { px: cx, py: cy, ang: 2.0944, w: 20, warnT: v1460Warn(0.80, 0.92), fireT: 0.24, dmg: dmg, pal: 'crimson' }));
+  arc(3.20, cx - 52, cy - 64, cx + 52, cy - 64, 16, v1460Warn(0.66, 0.78), 0.22);
+  arc(3.20, cx - 52, cy + 64, cx + 52, cy + 64, 16, v1460Warn(0.66, 0.78), 0.22);
   /* R3 — + 균열 + 좌우 지연 폭발 2 */
-  slash(5.05, 0, Math.PI / 2, 22, v1460Warn(0.80, 0.92), 0.24, false);
-  burst(5.05, cx - 86, cy, 46, 1.02); burst(5.05, cx + 86, cy, 46, 1.02);
+  slash(4.35, 0, Math.PI / 2, 22, v1460Warn(0.80, 0.92), 0.24, false);
+  burst(4.35, cx - 86, cy, 46, 0.87); burst(4.35, cx + 86, cy, 46, 0.87);
   /* R4 — 4방향 균열 (0/45/90/135°) + 중앙 폭발 */
-  v1460Ev(P, 7.05, () => {
+  v1460Ev(P, 6.05, () => {
     v1460Sfx('om_rift_warn');
     addOmSword(box, { px: cx, py: cy, ang: 0, w: 16, warnT: v1460Warn(0.86, 0.98), fireT: 0.22, dmg: dmg, pal: 'crimson' });
     addOmSword(box, { px: cx, py: cy, ang: Math.PI / 4, w: 16, warnT: v1460Warn(0.86, 0.98), fireT: 0.22, dmg: dmg, pal: 'gold' });
     addOmSword(box, { px: cx, py: cy, ang: Math.PI / 2, w: 16, warnT: v1460Warn(0.86, 0.98), fireT: 0.22, dmg: dmg, pal: 'crimson' });
     addOmSword(box, { px: cx, py: cy, ang: 3 * Math.PI / 4, w: 16, warnT: v1460Warn(0.86, 0.98), fireT: 0.22, dmg: dmg, pal: 'gold' });
   });
-  burst(8.15, cx, cy, 40, 0.55);
+  burst(7.05, cx, cy, 40, 0.47);
   /* R5 — 최후의 X 대균열 */
-  slash(9.05, Math.PI / 4, 3 * Math.PI / 4, 26, v1460Warn(0.84, 0.96), 0.26, true);
+  slash(7.85, Math.PI / 4, 3 * Math.PI / 4, 26, v1460Warn(0.84, 0.96), 0.26, true);
   return v1450SortEv(P);
 }
 
 function pOmPrison(turn) {
   const box = v1460Box(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const dmg = v1460Dmg(13, 9), dmgP = v1460Dmg(12, 8);
-  const P = { name: 'CHRONO PRISON LOCK', kind: 'omPrison', box: box, t: 0, events: [], dur: 12.0, cx: cx, cy: cy };
+  const P = { name: 'CHRONO PRISON LOCK', kind: 'omPrison', box: box, t: 0, events: [], dur: 11.6, cx: cx, cy: cy };
   const rings = [
-    { t: 0.20, gaps: [[0.40, 0.62]], dur: 2.10, delay: 0.80, w: 24, pg: 0.95 },
-    { t: 2.60, gaps: [[0.40 + Math.PI, 0.62]], dur: 2.00, delay: 0.75, w: 24, pg: 0.95 },
-    { t: 4.95, gaps: [[0.40 + Math.PI / 2, 0.58]], dur: 1.90, delay: 0.72, w: 26, pg: 0.92 },
-    { t: 7.15, gaps: [[0.40 + 3 * Math.PI / 2, 0.58]], dur: 1.90, delay: 0.72, w: 26, pg: 0.92 },
-    { t: 9.35, gaps: [[0.40, 0.52], [0.40 + Math.PI, 0.52]], dur: 1.80, delay: 0.70, w: 28, pg: 0.88 }
+    { t: 0.20, gaps: [[0.40, 0.58]], dur: 2.10, delay: 0.72, w: 24, pg: 0.95 },
+    { t: 2.22, gaps: [[0.40 + Math.PI, 0.58]], dur: 2.00, delay: 0.68, w: 24, pg: 0.95 },
+    { t: 4.22, gaps: [[0.40 + Math.PI / 2, 0.54]], dur: 1.90, delay: 0.64, w: 26, pg: 0.92 },
+    { t: 6.12, gaps: [[0.40 + 3 * Math.PI / 2, 0.54]], dur: 1.90, delay: 0.64, w: 26, pg: 0.92 },
+    { t: 8.05, gaps: [[0.40, 0.48], [0.40 + Math.PI, 0.48]], dur: 1.80, delay: 0.62, w: 28, pg: 0.88 }
   ];
   for (const r of rings) {
     v1460Ev(P, r.t, () => {
@@ -63502,39 +63519,39 @@ function pOmPrison(turn) {
 function pOmStop(turn) {
   const box = v1460Box(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const dmg = v1460Dmg(14, 9);
-  const P = { name: 'STOPPED TIME: JUDGEMENT', kind: 'omStop', box: box, t: 0, events: [], dur: 10.3, cx: cx, cy: cy, timeStop: 0.45 };
+  const P = { name: 'STOPPED TIME: JUDGEMENT', kind: 'omStop', box: box, t: 0, events: [], dur: 8.9, cx: cx, cy: cy, timeStop: 0.36 };
   v1460Ev(P, 0.02, () => { v1460Sfx('om_timestop'); v1460Shake(7); if (G.om) G.om.timeStopFlash = 1; addFx('TIME STOP', cx, box.y + 22, '#fff6e0', 0.9); });
-  v1460Ev(P, 0.45, () => { v1460Sfx('om_toll'); v1460Shake(8); v1451Flash(0.16, '#fff2dc'); v1451Impact(cx, cy, 'ring', { col: '#fff0c0', col2: '#ff3a2e', r: 60, dur: 0.5, seed: 2.2 }); });
+  v1460Ev(P, 0.36, () => { v1460Sfx('om_toll'); v1460Shake(8); v1451Flash(0.16, '#fff2dc'); v1451Impact(cx, cy, 'ring', { col: '#fff0c0', col2: '#ff3a2e', r: 60, dur: 0.5, seed: 2.2 }); });
   const spear = (ts, px, py, ang, w, warn, fire, heavy) => v1460Ev(P, ts, () => {
     v1460Sfx('om_spear_warn');
     addOmSpear(box, { px: px, py: py, ang: ang, w: w, warnT: warn, fireT: fire, dmg: dmg, heavy: heavy });
   });
   /* W1 — 수직 대검 창 4 (시차 발사) */
-  { const xs = [-96, -32, 32, 96]; xs.forEach((ox, i) => spear(0.52 + i * 0.14, cx + ox, box.y + 2, Math.PI / 2, 20, v1460Warn(0.86, 0.98), 0.20, false)); }
+  { const xs = [-96, -32, 32, 96]; xs.forEach((ox, i) => spear(0.44 + i * 0.12, cx + ox, box.y + 2, Math.PI / 2, 20, v1460Warn(0.86, 0.98), 0.20, false)); }
   /* W2 — 대각 45° 평행 창 4 */
   { const A = Math.PI / 4, nx = -Math.sin(A), ny = Math.cos(A), offs = [-96, -32, 32, 96];
-    offs.forEach((o, i) => { const px = cx + nx * o - Math.cos(A) * 320, py = cy + ny * o - Math.sin(A) * 320; spear(1.98 + i * 0.13, px, py, A, 20, v1460Warn(0.82, 0.94), 0.20, false); }); }
+    offs.forEach((o, i) => { const px = cx + nx * o - Math.cos(A) * 320, py = cy + ny * o - Math.sin(A) * 320; spear(1.62 + i * 0.11, px, py, A, 20, v1460Warn(0.82, 0.94), 0.20, false); }); }
   /* W3 — 수평 창 4 */
-  { const ys = [-96, -32, 32, 96]; ys.forEach((oy, i) => spear(3.44 + i * 0.14, box.x + 2, cy + oy, 0, 20, v1460Warn(0.80, 0.92), 0.20, false)); }
+  { const ys = [-96, -32, 32, 96]; ys.forEach((oy, i) => spear(2.82 + i * 0.12, box.x + 2, cy + oy, 0, 20, v1460Warn(0.80, 0.92), 0.20, false)); }
   /* W4 — X 대각 2 + 좌우 수직 2 */
-  spear(4.90, cx, cy, Math.PI / 4, 22, v1460Warn(0.80, 0.92), 0.22, true);
-  spear(4.90, cx, cy, 3 * Math.PI / 4, 22, v1460Warn(0.80, 0.92), 0.22, true);
-  spear(5.02, cx - 112, box.y + 2, Math.PI / 2, 18, v1460Warn(0.74, 0.86), 0.20, false);
-  spear(5.14, cx + 112, box.y + 2, Math.PI / 2, 18, v1460Warn(0.74, 0.86), 0.20, false);
+  spear(4.05, cx, cy, Math.PI / 4, 22, v1460Warn(0.80, 0.92), 0.22, true);
+  spear(4.05, cx, cy, 3 * Math.PI / 4, 22, v1460Warn(0.80, 0.92), 0.22, true);
+  spear(4.16, cx - 112, box.y + 2, Math.PI / 2, 18, v1460Warn(0.74, 0.86), 0.20, false);
+  spear(4.27, cx + 112, box.y + 2, Math.PI / 2, 18, v1460Warn(0.74, 0.86), 0.20, false);
   /* W5 — 135° 평행 창 5 */
   { const A = 3 * Math.PI / 4, nx = -Math.sin(A), ny = Math.cos(A), offs = [-120, -60, 0, 60, 120];
-    offs.forEach((o, i) => { const px = cx + nx * o - Math.cos(A) * 330, py = cy + ny * o - Math.sin(A) * 330; spear(6.36 + i * 0.11, px, py, A, 17, v1460Warn(0.84, 0.96), 0.20, false); }); }
+    offs.forEach((o, i) => { const px = cx + nx * o - Math.cos(A) * 330, py = cy + ny * o - Math.sin(A) * 330; spear(5.35 + i * 0.10, px, py, A, 17, v1460Warn(0.84, 0.96), 0.20, false); }); }
   /* W6 — 최후의 8쐐기 — 4방향 지름 창 (0/45/90/135°) */
-  spear(7.82, cx, cy, 0, 17, v1460Warn(0.92, 1.04), 0.22, true);
-  spear(7.90, cx, cy, Math.PI / 4, 17, v1460Warn(0.92, 1.04), 0.22, true);
-  spear(7.98, cx, cy, Math.PI / 2, 17, v1460Warn(0.92, 1.04), 0.22, true);
-  spear(8.06, cx, cy, 3 * Math.PI / 4, 17, v1460Warn(0.92, 1.04), 0.22, true);
+  spear(6.70, cx, cy, 0, 17, v1460Warn(0.92, 1.04), 0.22, true);
+  spear(6.77, cx, cy, Math.PI / 4, 17, v1460Warn(0.92, 1.04), 0.22, true);
+  spear(6.84, cx, cy, Math.PI / 2, 17, v1460Warn(0.92, 1.04), 0.22, true);
+  spear(6.91, cx, cy, 3 * Math.PI / 4, 17, v1460Warn(0.92, 1.04), 0.22, true);
   P.draw = function () {
     const t = G.t || 0, tt = P.t;
     v1451Begin(box);
-    if (tt < 0.45) {
+    if (tt < 0.36) {
       /* 시간 정지 — 동심 동결 파동 + 12시 눈금 + 멈춘 시계바늘 */
-      const k = clamp(tt / 0.45, 0, 1), pul = 0.7 + 0.3 * Math.sin(t * 30);
+      const k = clamp(tt / 0.36, 0, 1), pul = 0.7 + 0.3 * Math.sin(t * 30);
       v1460Glow(cx, cy, 60 + 120 * k, '#c8d0e0', 0.35 * (1 - k * 0.4));
       for (let i = 0; i < 3; i++) {
         const rr = 24 + ((k * 1.4 + i / 3) % 1) * 180;
@@ -63551,9 +63568,9 @@ function pOmStop(turn) {
       ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(70, 0); ctx.stroke();
       v1460Glow(0, 0, 16, '#fff6e0', 0.9);
       ctx.restore();
-    } else if (tt < 1.35) {
+    } else if (tt < 1.26) {
       /* 해동 — 깨진 시계판 잔광이 퍼져 나간다 */
-      const k = clamp((tt - 0.45) / 0.9, 0, 1), fade = (1 - k) * (1 - k);
+      const k = clamp((tt - 0.36) / 0.9, 0, 1), fade = (1 - k) * (1 - k);
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(k * 0.3);
       ctx.strokeStyle = 'rgba(255,236,200,' + (0.7 * fade).toFixed(3) + ')'; ctx.lineWidth = 2.0;
       for (let i = 0; i < 12; i++) { if (i % 2) continue; const a0 = i * TAU / 12, a1 = a0 + 0.24; ctx.beginPath(); ctx.arc(0, 0, 122 + k * 60, a0, a1); ctx.stroke(); }
@@ -63567,18 +63584,18 @@ function pOmStop(turn) {
 function pOmPendulum(turn) {
   const box = v1460Box(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const dmg = v1460Dmg(13, 9);
-  const P = { name: 'PENDULUM OVERDRIVE', kind: 'omPendulum', box: box, t: 0, events: [], dur: 10.9, cx: cx, cy: cy };
+  const P = { name: 'PENDULUM OVERDRIVE', kind: 'omPendulum', box: box, t: 0, events: [], dur: 10.2, cx: cx, cy: cy };
   v1460Ev(P, 0.05, () => { v1460Sfx('om_pend_warn'); addFx('PENDULUM OVERDRIVE — 진자가 반대로 치닫는다!', cx, box.y + 16, '#ffd166', 1.1); });
   const pair = (ts, active, period, amp, w) => v1460Ev(P, ts, () => {
     v1460Sfx('om_pend_warn');
     /* 위 피벗 — 아래로 늘어진 낫, + 방향 스윙 */
-    addOmPend(box, { px: cx, py: box.y - 26, L: box.h + 110, mid: Math.PI / 2, amp: amp, period: period, ph0: 0, sgn: 1, w: w, delay: 0.92, active: active, dmg: dmg, pal: 'gold' });
+    addOmPend(box, { px: cx, py: box.y - 26, L: box.h + 110, mid: Math.PI / 2, amp: amp, period: period, ph0: 0, sgn: 1, w: w, delay: 0.85, active: active, dmg: dmg, pal: 'gold' });
     /* 아래 피벗 — 위로 솟은 낫, 반대 스윙 */
-    addOmPend(box, { px: cx, py: box.y + box.h + 26, L: box.h + 110, mid: -Math.PI / 2, amp: amp, period: period, ph0: 0, sgn: -1, w: w, delay: 0.92, active: active, dmg: dmg, pal: 'crimson' });
+    addOmPend(box, { px: cx, py: box.y + box.h + 26, L: box.h + 110, mid: -Math.PI / 2, amp: amp, period: period, ph0: 0, sgn: -1, w: w, delay: 0.85, active: active, dmg: dmg, pal: 'crimson' });
   });
-  pair(0.02, 3.05, 2.30, 1.02, 22);   /* 1막 — 기본 주기 */
-  pair(3.32, 3.05, 1.95, 1.02, 22);   /* 2막 — 가속 */
-  pair(6.62, 3.05, 1.72, 1.04, 24);   /* 3막 — 폭주 */
+  pair(0.02, 2.95, 2.30, 1.02, 22);   /* 1막 — 기본 주기 */
+  pair(3.02, 2.95, 1.95, 1.02, 22);   /* 2막 — 가속 */
+  pair(6.02, 2.95, 1.72, 1.04, 24);   /* 3막 — 폭주 */
   P.draw = function () {
     const t = G.t || 0;
     v1451Begin(box);
@@ -64431,8 +64448,9 @@ const V1470_BOSS_ART_META = {
 const V1470 = { S: {} };
 const V1470_COL = { gold: '#ffd166', gold2: '#ffb347', white: '#fff6dc', cyan: '#6fe6ff', blue: '#4aa8ff', crimson: '#ff4a36', molten: '#ff8a2e', obs: '#14161f' };
 function v1470Box() { return boxIn(8, 8, 8); }
-function v1470Dmg(hard, normal) { return (isNormal() ? normal : hard) + 2; }
-function v1470Warn(hard, normal) { return Math.max(0.30, (isNormal() ? normal : hard) * 0.90); }
+/* v14.8.3 — FINAL 3 전 패턴 +30% 강화: 피해 ×1.30 · 예고 ×0.85(하한 0.26s) */
+function v1470Dmg(hard, normal) { return Math.round(((isNormal() ? normal : hard) + 2) * 1.30); }
+function v1470Warn(hard, normal) { return Math.max(0.26, (isNormal() ? normal : hard) * 0.90 * 0.85); }
 function v1470Sfx(name) { try { if (G.sound && typeof AU !== 'undefined' && AU.sfx) AU.sfx(name); } catch (e) { } }
 function v1470Shake(n) { if (typeof G !== 'undefined' && G) G.shake = Math.max(G.shake || 0, n); }
 function v1470Ev(P, t, fn) { P.events.push({ t: t, fn: fn }); }
@@ -64669,7 +64687,7 @@ function addDxClap(box, o) {
 function addDxRing(box, o) {
   const b = addBullet({
     type: 'dxring', cx: o.cx, cy: o.cy, x: o.cx, y: o.cy, R0: o.R0 != null ? o.R0 : 26, R1: o.R1 != null ? o.R1 : 150, w: o.w || 18,
-    dur: (o.dur || 0.66) / 1.12, gapA: o.gapA || 0, gapHalf: o.gapHalf != null ? o.gapHalf : 0.9, gaps: o.gaps || null, dmg: o.dmg || v1470Dmg(12, 8),
+    dur: (o.dur || 0.66) / 1.24, gapA: o.gapA || 0, gapHalf: o.gapHalf != null ? o.gapHalf : 0.9, gaps: o.gaps || null, dmg: o.dmg || v1470Dmg(12, 8),
     delay: o.delay || 0, box: box, t: 0, hitType: 'custom', keep: true, hitDone: false, seed: rnd(0, 9), fired: false, pal: o.pal || 'cyan', arc: o.arc || null
   });
   if (!b.gaps) b.gaps = [[b.gapA, b.gapHalf]];
@@ -64720,7 +64738,7 @@ function addDxDart(box, o) {
   const sx = sl.x1 - ca * startPad, sy = sl.y1 - sa * startPad;
   const ex = sl.x2 + ca * endPad, ey = sl.y2 + sa * endPad;
   const len = Math.hypot(ex - sx, ey - sy);
-  const spd = (o.spd || 300) * 1.14;
+  const spd = (o.spd || 300) * 1.32;
   const b = addBullet({
     type: 'dxdart', px: sl.x1, py: sl.y1, qx: sl.x2, qy: sl.y2, x: sl.x1, y: sl.y1, sx: sx, sy: sy, ex: ex, ey: ey,
     ang: o.ang || 0, r: o.r || 8, spd: spd, warnT: Math.max(0.35, o.warnT || 0.64), fireT: len / spd * 0.86, dmg: o.dmg || v1470Dmg(13, 9),
@@ -64794,7 +64812,7 @@ function addDxCube(box, o) {
   const topY = box.y - 6, botY = box.y + box.h + 6;
   const b = addBullet({
     type: 'dxcube', cols: cols, ci: 0, x: cols[0], y: topY, r: o.r || 17, box: box,
-    warnT: Math.max(0.3, o.warnT || 0.78), spd: (o.spd || 212) * 1.12, fireT: 99, dmg: o.dmg || v1470Dmg(14, 9),
+    warnT: Math.max(0.3, o.warnT || 0.78), spd: (o.spd || 212) * 1.28, fireT: 99, dmg: o.dmg || v1470Dmg(14, 9),
     state: 'warn', t: 0, noHit: true, keep: true, hitDone: false, seed: rnd(0, 9), topY: topY, botY: botY, drops: 0, trailY: topY
   });
   b.hitCheck = (sb, s) => b.state === 'fall' && Math.abs(s.x - b.x) < b.r + 4 && Math.abs(s.y - b.y) < b.r + 4;
@@ -64823,7 +64841,7 @@ function addDxCube(box, o) {
 /* (8) TRI-BEAM LIGHTHOUSE — 중심 육각 코어에서 3방향 회전 백열 스포크 */
 function addDxSpoke(box, o) {
   const b = addBullet({
-    type: 'dxspoke', cx: o.cx, cy: o.cy, x: o.cx, y: o.cy, ang0: o.ang0 || 0, spin: (o.spin || 0.66) * 1.15, w: o.w || 20, box: box,
+    type: 'dxspoke', cx: o.cx, cy: o.cy, x: o.cx, y: o.cy, ang0: o.ang0 || 0, spin: (o.spin || 0.66) * 1.30, w: o.w || 20, box: box,
     warnT: Math.max(0.35, o.warnT || 0.82), fireT: o.fireT || 3.3, dmg: o.dmg || v1470Dmg(14, 9),
     state: 'warn', t: 0, noHit: true, keep: true, hitDone: false, seed: rnd(0, 9)
   });
@@ -64854,7 +64872,7 @@ function addDxSpoke(box, o) {
 /* (9) PORTAL ESCAPE WALL — 아레나를 쓸어오는 거대 황금 플라즈마 벽 (수직 밴드) */
 function addDxWall(box, o) {
   const b = addBullet({
-    type: 'dxwall', x: o.x0, y: box.y + box.h / 2, x0: o.x0, v: (o.v || 110) * 1.12, halfW: o.halfW || 46, dur: o.dur || 4.4,
+    type: 'dxwall', x: o.x0, y: box.y + box.h / 2, x0: o.x0, v: (o.v || 110) * 1.28, halfW: o.halfW || 46, dur: o.dur || 4.4,
     box: box, t: 0, dmg: o.dmg || v1470Dmg(15, 10), noHit: true, keep: true, hitDone: false, seed: rnd(0, 9), hitType: 'custom'
   });
   b.hitCheck = (sb, s) => b.t >= 0 && b.t <= b.dur && Math.abs(s.x - b.x) < b.halfW + 5;
@@ -65526,7 +65544,7 @@ function v1470DrawPortalArc(a, b, t, col, a0) {
 function pDxClap(turn) {
   const box = v1470Box(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const dmg = v1470Dmg(14, 9), dmgR = v1470Dmg(12, 8);
-  const P = { name: 'GAUNTLET CLAP', kind: 'dxClap', box: box, t: 0, events: [], dur: 9.0, cx: cx, cy: cy, claps: [] };
+  const P = { name: 'GAUNTLET CLAP', kind: 'dxClap', box: box, t: 0, events: [], dur: 8.9, cx: cx, cy: cy, claps: [] };
   const clap = (ts, xs, w, warn, fire, heavy, ring) => {
     P.claps.push({ ts: ts, xs: xs, w: w, warn: warn, fire: fire, heavy: !!heavy });
     v1470Ev(P, ts, () => {
@@ -65536,10 +65554,11 @@ function pDxClap(turn) {
     });
   };
   clap(0.25, [cx], 46, v1470Warn(0.90, 1.02), 0.32, false, [[0, 0.62], [Math.PI, 0.62]]);
-  clap(2.05, [cx - 88, cx + 88], 40, v1470Warn(0.86, 0.98), 0.30, false, null);
-  clap(3.85, [cx], 52, v1470Warn(0.86, 0.98), 0.30, false, [[Math.PI / 2, 0.55], [3 * Math.PI / 2, 0.55]]);
-  clap(5.55, [cx - 118, cx, cx + 118], 38, v1470Warn(0.82, 0.94), 0.28, false, null);
-  clap(7.15, [cx], 56, v1470Warn(0.90, 1.02), 0.34, true, [[0, 0.62], [Math.PI, 0.62]]);
+  clap(1.67, [cx - 88, cx + 88], 40, v1470Warn(0.86, 0.98), 0.30, false, null);
+  clap(3.09, [cx], 52, v1470Warn(0.86, 0.98), 0.30, false, [[Math.PI / 2, 0.55], [3 * Math.PI / 2, 0.55]]);
+  clap(4.51, [cx - 118, cx, cx + 118], 38, v1470Warn(0.82, 0.94), 0.28, false, null);
+  clap(5.93, [cx], 56, v1470Warn(0.90, 1.02), 0.34, true, [[0, 0.62], [Math.PI, 0.62]]);
+  clap(7.35, [cx - 88, cx + 88], 42, v1470Warn(0.86, 0.98), 0.30, true, null);
   P.handMode = 'clap';
   P.handK = function (t) {
     for (const c of P.claps) {
@@ -65608,9 +65627,9 @@ function pDxHex(turn) {
     idx[c + ',' + r] = cells.length; cells.push(cell);
   }
   const dmg = v1470Dmg(12, 8);
-  const WARN = v1470Warn(0.72, 0.84), FIRE = 0.30, STEP = 1.56;
-  const wavesDef = [0, 1, 3, 2, 0].map((m, i) => ({ t: 0.55 + i * STEP, mod: m }));
-  const P = { name: 'HEXAGON GRID', kind: 'dxHex', box: box, t: 0, events: [], dur: 0.55 + 4 * STEP + WARN + FIRE + 0.4, cols: COLS, rows: ROWS, R: R, cells: cells, waves: wavesDef, warnT: WARN, fireT: FIRE, cx: cx, cy: cy };
+  const WARN = v1470Warn(0.72, 0.84), FIRE = 0.26, STEP = 1.18;
+  const wavesDef = [0, 1, 3, 2, 0, 1, 3].map((m, i) => ({ t: 0.50 + i * STEP, mod: m }));
+  const P = { name: 'HEXAGON GRID', kind: 'dxHex', box: box, t: 0, events: [], dur: 0.50 + 6 * STEP + WARN + FIRE + 0.35, cols: COLS, rows: ROWS, R: R, cells: cells, waves: wavesDef, warnT: WARN, fireT: FIRE, cx: cx, cy: cy };
   v1470Ev(P, 0.04, () => { v1470Sfx('dx_hex_start'); });
   for (const wv of wavesDef) {
     v1470Ev(P, wv.t, () => {
@@ -65665,15 +65684,19 @@ function pDxHex(turn) {
 function pDxDart(turn) {
   const box = v1470Box(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const dmg = v1470Dmg(13, 9);
-  const P = { name: 'WING DART VOLLEY', kind: 'dxDart', box: box, t: 0, events: [], dur: 9.1, cx: cx, cy: cy };
+  const P = { name: 'WING DART VOLLEY', kind: 'dxDart', box: box, t: 0, events: [], dur: 8.4, cx: cx, cy: cy };
+  const O5 = [-128, -64, 0, 64, 128], O5T = [-120, -56, 8, 72, 136], O6 = [-160, -96, -32, 32, 96, 160];
   const vols = [
-    { t: 0.30, ang: 0.64, offs: [-96, -32, 32, 96], spd: 304 },
-    { t: 1.20, ang: Math.PI - 0.64, offs: [-96, -32, 32, 96], spd: 304 },
-    { t: 2.10, ang: 0.44, offs: [-104, -36, 36, 104], spd: 316 },
-    { t: 3.00, ang: Math.PI - 0.44, offs: [-104, -36, 36, 104], spd: 316 },
-    { t: 3.90, ang: 0.80, offs: [-116, -58, 0, 58, 116], spd: 300 },
-    { t: 4.80, ang: Math.PI - 0.80, offs: [-116, -58, 0, 58, 116], spd: 300 },
-    { t: 5.70, ang: 0.60, offs: [-120, -60, 0, 60, 120], spd: 326 }
+    { t: 0.30, ang: 0.64, offs: O5, spd: 322 },
+    { t: 1.02, ang: Math.PI - 0.64, offs: O5, spd: 322 },
+    { t: 1.74, ang: 0.44, offs: O5, spd: 334 },
+    { t: 2.46, ang: Math.PI - 0.44, offs: O5, spd: 334 },
+    { t: 3.18, ang: 0.80, offs: O6, spd: 318 },
+    { t: 3.90, ang: Math.PI - 0.80, offs: O6, spd: 318 },
+    { t: 4.62, ang: 0.60, offs: O6, spd: 344 },
+    { t: 5.34, ang: Math.PI - 0.60, offs: O5T, spd: 332 },
+    { t: 6.06, ang: 0.52, offs: O5T, spd: 344 },
+    { t: 6.78, ang: Math.PI - 0.52, offs: O6, spd: 344 }
   ];
   P.vols = vols;
   for (const v of vols) {
@@ -65723,7 +65746,7 @@ function pDxDart(turn) {
 function pDxMissile(turn) {
   const box = v1470Box(), bx = box.x, by = box.y, bw = box.w, bh = box.h, cx = bx + bw / 2, cy = by + bh / 2;
   const dmg = v1470Dmg(14, 9);
-  const P = { name: 'MISSILE BARRAGE', kind: 'dxMissile', box: box, t: 0, events: [], dur: 10.9, cx: cx, cy: cy, groups: [] };
+  const P = { name: 'MISSILE BARRAGE', kind: 'dxMissile', box: box, t: 0, events: [], dur: 10.5, cx: cx, cy: cy, groups: [] };
   const group = (t0, pts, R, warn, step, heavy) => {
     P.groups.push({ t0: t0, pts: pts, R: R, step: step, warn: warn });
     v1470Ev(P, t0, () => { v1470Sfx('dx_missile_lock'); });
@@ -65734,15 +65757,15 @@ function pDxMissile(turn) {
       });
     });
   };
-  const g1 = []; for (let i = 0; i < 6; i++) g1.push([bx + 46 + i * 52, by + 50 + i * 54]);
-  group(0.30, g1, 42, v1470Warn(0.96, 1.08), 0.12, false);
+  const g1 = []; for (let i = 0; i < 7; i++) g1.push([bx + 42 + i * 45, by + 44 + i * 46]);
+  group(0.30, g1, 42, v1470Warn(0.96, 1.08), 0.10, false);
   const g2 = []; for (let i = 0; i < 5; i++) g2.push([bx + 52 + i * 62, by + bh - 66 - i * 60]);
-  group(2.55, g2, 42, v1470Warn(0.96, 1.08), 0.12, false);
-  const g3 = []; for (let i = 0; i < 6; i++) { const an = -Math.PI / 2 + i * TAU / 6; g3.push([cx + Math.cos(an) * 104, cy + Math.sin(an) * 104]); }
-  group(4.55, g3, 40, v1470Warn(0.96, 1.08), 0.11, false);
+  group(2.30, g2, 42, v1470Warn(0.96, 1.08), 0.10, false);
+  const g3 = []; for (let i = 0; i < 7; i++) { const an = -Math.PI / 2 + i * TAU / 7; g3.push([cx + Math.cos(an) * 104, cy + Math.sin(an) * 104]); }
+  group(4.10, g3, 40, v1470Warn(0.96, 1.08), 0.10, false);
   const g4 = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) g4.push([cx - 112 + c * 112, cy - 104 + r * 104]);
-  group(6.55, g4, 37, v1470Warn(1.0, 1.12), 0.085, false);
-  group(8.75, [[bx + 58, by + 58], [bx + bw - 58, by + 58], [bx + 58, by + bh - 58], [bx + bw - 58, by + bh - 58], [cx, cy]], 52, v1470Warn(0.98, 1.10), 0.13, true);
+  group(5.85, g4, 37, v1470Warn(1.0, 1.12), 0.075, false);
+  group(7.75, [[bx + 58, by + 58], [bx + bw - 58, by + 58], [bx + 58, by + bh - 58], [bx + bw - 58, by + bh - 58], [cx, cy]], 52, v1470Warn(0.98, 1.10), 0.11, true);
   P.handMode = 'portal';
   P.handK = function (t) { return 0.5 + 0.5 * Math.sin(t * 5.4); };
   P.draw = function () {
@@ -65783,13 +65806,14 @@ function pDxRail(turn) {
   const dmg = v1470Dmg(14, 9);
   const RH = 30, GAP = 134;   /* 레일 두께 30 · 레일 중심 간 거리 134 → 안전 통로 순수 높이 104 */
   const passes = [
-    { t: 0.25, y0: box.y + 38, vy: 44, warn: v1470Warn(0.85, 0.97), fire: 2.25 },
-    { t: 3.55, y0: box.y + 202, vy: -52, warn: v1470Warn(0.85, 0.97), fire: 2.20 },
-    { t: 6.85, y0: box.y + 34, vy: 64, warn: v1470Warn(0.80, 0.92), fire: 2.10 }
+    { t: 0.25, y0: box.y + 38, vy: 60, warn: v1470Warn(0.85, 0.97), fire: 1.95 },
+    { t: 2.75, y0: box.y + 202, vy: -70, warn: v1470Warn(0.85, 0.97), fire: 1.90 },
+    { t: 5.25, y0: box.y + 34, vy: 88, warn: v1470Warn(0.80, 0.92), fire: 1.80 },
+    { t: 7.65, y0: box.y + 236, vy: -82, warn: v1470Warn(0.82, 0.94), fire: 1.70 }
   ];
-  const P = { name: 'RAIL SWEEP', kind: 'dxRail', box: box, t: 0, events: [], dur: 10.1, cx: cx, cy: cy, passes: passes, RH: RH, GAP: GAP };
-  /* v14.8.1 난이도 상향 — 레일 이동 속도 +15% (미리보기 passes.vy 와 동일 값을 써서 표시·판정 일치) */
-  passes[0].vy = 51; passes[1].vy = -60; passes[2].vy = 74;
+  const P = { name: 'RAIL SWEEP', kind: 'dxRail', box: box, t: 0, events: [], dur: 10.4, cx: cx, cy: cy, passes: passes, RH: RH, GAP: GAP };
+  /* v14.8.1 난이도 상향 — 레일 이동 속도 +15% (미리보기 passes.vy 와 동일 값을 써서 표시·판정 일치) · v14.8.3 +18% */
+  passes[0].vy = 60; passes[1].vy = -70; passes[2].vy = 88; passes[3].vy = -82;
   for (const s of passes) {
     v1470Ev(P, s.t, () => {
       v1470Sfx('dx_rail_warn');
@@ -65843,9 +65867,9 @@ function pDxCube(turn) {
   const dmg = v1470Dmg(14, 9);
   const NC = 5, colX = []; for (let i = 0; i < NC; i++) colX.push(box.x + box.w * (i + 0.5) / NC);
   const topY = box.y + 8, botY = box.y + box.h - 8;
-  const P = { name: 'PORTAL CUBE DROP', kind: 'dxCube', box: box, t: 0, events: [], dur: 13.7, cx: cx, cy: cy, colX: colX, NC: NC, topY: topY, botY: botY, activeTop: [0, 0, 0, 0, 0], activeBot: [0, 0, 0, 0, 0] };
-  const WARN = v1470Warn(0.74, 0.86), SPD = 212;
-  const seq = [[0.30, [2, 0]], [1.25, [4, 2]], [2.20, [0, 3]], [3.15, [3, 1]], [4.10, [1, 4]], [5.05, [2, 0]], [6.00, [4, 2]], [6.95, [0, 3]], [7.90, [3, 1]], [8.85, [1, 4]]];
+  const P = { name: 'PORTAL CUBE DROP', kind: 'dxCube', box: box, t: 0, events: [], dur: 11.4, cx: cx, cy: cy, colX: colX, NC: NC, topY: topY, botY: botY, activeTop: [0, 0, 0, 0, 0], activeBot: [0, 0, 0, 0, 0] };
+  const WARN = v1470Warn(0.74, 0.86), SPD = 236;
+  const seq = [[0.30, [2, 0]], [1.02, [4, 2]], [1.74, [0, 3]], [2.46, [3, 1]], [3.18, [1, 4]], [3.90, [2, 0]], [4.62, [4, 2]], [5.34, [0, 3]], [6.06, [3, 1]], [6.78, [1, 4]], [7.50, [2, 0]]];
   P.seq = seq;
   for (const s of seq) {
     v1470Ev(P, s[0], () => {
@@ -65899,9 +65923,10 @@ function pDxLighthouse(turn) {
   const dmg = v1470Dmg(14, 9);
   const stages = [
     { t: 0.25, warn: v1470Warn(0.82, 0.94), fire: 3.35, spin: 0.66, ang0: 0.42 },
-    { t: 4.55, warn: v1470Warn(0.80, 0.92), fire: 3.25, spin: -0.74, ang0: 1.35 }
+    { t: 4.05, warn: v1470Warn(0.80, 0.92), fire: 3.25, spin: -0.74, ang0: 1.35 },
+    { t: 7.85, warn: v1470Warn(0.78, 0.90), fire: 3.20, spin: 0.84, ang0: 0.95 }
   ];
-  const P = { name: 'TRI-BEAM LIGHTHOUSE', kind: 'dxLighthouse', box: box, t: 0, events: [], dur: 8.95, cx: cx, cy: cy, stages: stages };
+  const P = { name: 'TRI-BEAM LIGHTHOUSE', kind: 'dxLighthouse', box: box, t: 0, events: [], dur: 12.0, cx: cx, cy: cy, stages: stages };
   for (const s of stages) {
     v1470Ev(P, s.t, () => {
       v1470Sfx('dx_lighthouse_warn');
@@ -65940,11 +65965,11 @@ function pDxEscape(turn) {
   const HW = 46;
   const pxL = bx + 44, pxR = bx + bw - 44, pr = 23;
   const sweeps = [
-    { t: 1.0, from: bx - 84, v: 118, dur: 4.5 },
-    { t: 6.5, from: bx + bw + 84, v: -124, dur: 4.2 },
-    { t: 11.4, from: bx - 90, v: 172, dur: 2.7 }
+    { t: 1.0, from: bx - 84, v: 118, dur: 3.6 },
+    { t: 5.8, from: bx + bw + 84, v: -124, dur: 3.4 },
+    { t: 10.0, from: bx - 90, v: 150, dur: 2.9 }
   ];
-  const P = { name: 'PORTAL ESCAPE WALL', kind: 'dxEscape', box: box, t: 0, events: [], dur: 14.7, cx: cx, cy: cy, sweeps: sweeps, HW: HW, portals: [{ id: 'L', x: pxL, y: cy, r: pr, tx: pxR, ty: cy }, { id: 'R', x: pxR, y: cy, r: pr, tx: pxL, ty: cy }] };
+  const P = { name: 'PORTAL ESCAPE WALL', kind: 'dxEscape', box: box, t: 0, events: [], dur: 13.7, cx: cx, cy: cy, sweeps: sweeps, HW: HW, portals: [{ id: 'L', x: pxL, y: cy, r: pr, tx: pxR, ty: cy }, { id: 'R', x: pxR, y: cy, r: pr, tx: pxL, ty: cy }] };
   P.wallX = function (t) {
     for (const s of sweeps) if (t >= s.t && t <= s.t + s.dur) return s.from + s.v * (t - s.t);
     return null;
@@ -66017,12 +66042,13 @@ function pDxSlam(turn) {
   const ptY = by + 12, botY = by + bh - 26;
   const gapB = Math.atan2(botY - ptY, cx - (cx - 96)), gapC = Math.atan2(botY - ptY, cx - (cx + 96));
   const slams = [
-    { t: 0.30, x: cx, gap: Math.PI / 2, warn: v1470Warn(0.86, 0.98), half: 0.40, heavy: false },
-    { t: 2.45, x: cx - 96, gap: gapB, warn: v1470Warn(0.86, 0.98), half: 0.40, heavy: false },
-    { t: 4.60, x: cx + 96, gap: gapC, warn: v1470Warn(0.86, 0.98), half: 0.40, heavy: false },
-    { t: 6.70, x: cx, gap: Math.PI / 2, warn: v1470Warn(0.90, 1.02), half: 0.33, heavy: true }
+    { t: 0.30, x: cx, gap: Math.PI / 2, warn: v1470Warn(0.86, 0.98), half: 0.38, heavy: false },
+    { t: 2.15, x: cx - 96, gap: gapB, warn: v1470Warn(0.86, 0.98), half: 0.38, heavy: false },
+    { t: 4.00, x: cx + 96, gap: gapC, warn: v1470Warn(0.86, 0.98), half: 0.38, heavy: false },
+    { t: 5.85, x: cx, gap: Math.PI / 2, warn: v1470Warn(0.90, 1.02), half: 0.32, heavy: true },
+    { t: 7.55, x: cx - 96, gap: gapB, warn: v1470Warn(0.86, 0.98), half: 0.36, heavy: false }
   ];
-  const P = { name: 'HAND SLAM WAVE', kind: 'dxSlam', box: box, t: 0, events: [], dur: 9.2, cx: cx, cy: cy, slams: slams };
+  const P = { name: 'HAND SLAM WAVE', kind: 'dxSlam', box: box, t: 0, events: [], dur: 9.6, cx: cx, cy: cy, slams: slams };
   for (const s of slams) {
     v1470Ev(P, s.t, () => {
       v1470Sfx('dx_slam_warn');
@@ -66090,13 +66116,13 @@ function pDxRoom(turn) {
   ];
   const pc = rooms.map(r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 }));
   const pr = 22;
-  const seq = [0, 3, 1, 2, 0, 3];
-  const T0 = 0.35, BEAT = 1.62, CHARGE = v1470Warn(1.18, 1.30), BLAST = 0.30;
-  const P = { name: 'PORTAL ROOM SWITCH', kind: 'dxRoom', box: box, t: 0, events: [], dur: T0 + 5 * BEAT + CHARGE + BLAST + 0.45, cx: cx, cy: cy, rooms: rooms, pc: pc, seq: seq, T0: T0, BEAT: BEAT, CHARGE: CHARGE, BLAST: BLAST, pr: pr };
+  const seq = [0, 3, 1, 2, 0, 3, 1];
+  const T0 = 0.35, BEAT = 1.45, CHARGE = v1470Warn(1.02, 1.14), BLAST = 0.27;
+  const P = { name: 'PORTAL ROOM SWITCH', kind: 'dxRoom', box: box, t: 0, events: [], dur: T0 + 6 * BEAT + CHARGE + BLAST + 0.4, cx: cx, cy: cy, rooms: rooms, pc: pc, seq: seq, T0: T0, BEAT: BEAT, CHARGE: CHARGE, BLAST: BLAST, pr: pr };
   P.beatAt = function (t) {
     if (t < T0) return -1;
     const k = Math.floor((t - T0) / BEAT);
-    if (k > 5) return -1;
+    if (k > 6) return -1;
     const tk = T0 + k * BEAT;
     if (t > tk + CHARGE + BLAST) return -1;
     return k;
@@ -66183,14 +66209,14 @@ function pDxFinale(turn) {
   const dmgR = v1470Dmg(14, 9), dmgS = v1470Dmg(13, 9);
   const cor = { x0: cx - 28, x1: cx + 28, y0: by + 214, y1: by + bh };
   const beams = [
-    { t: 0.55, y: by + 78, warn: v1470Warn(0.95, 1.07), fire: 2.5, heavy: false },
-    { t: 2.05, y: by + 150, warn: v1470Warn(0.95, 1.07), fire: 2.5, heavy: false },
-    { t: 5.90, y: by + 112, warn: v1470Warn(0.90, 1.02), fire: 2.4, heavy: false },
-    { t: 7.30, y: by + 188, warn: v1470Warn(0.90, 1.02), fire: 2.4, heavy: false },
-    { t: 9.60, y: by + 100, warn: v1470Warn(0.95, 1.07), fire: 2.7, heavy: true },
-    { t: 9.75, y: by + 172, warn: v1470Warn(0.95, 1.07), fire: 2.65, heavy: true }
+    { t: 0.50, y: by + 78, warn: v1470Warn(0.95, 1.07), fire: 2.30, heavy: false },
+    { t: 1.95, y: by + 150, warn: v1470Warn(0.95, 1.07), fire: 2.30, heavy: false },
+    { t: 5.55, y: by + 112, warn: v1470Warn(0.90, 1.02), fire: 2.20, heavy: false },
+    { t: 6.95, y: by + 188, warn: v1470Warn(0.90, 1.02), fire: 2.20, heavy: false },
+    { t: 9.10, y: by + 100, warn: v1470Warn(0.95, 1.07), fire: 2.45, heavy: true },
+    { t: 9.25, y: by + 172, warn: v1470Warn(0.95, 1.07), fire: 2.40, heavy: true }
   ];
-  const P = { name: 'PORTAL DEUS FINALE', kind: 'dxFinale', box: box, t: 0, events: [], dur: 13.9, cx: cx, cy: cy, beams: beams, cor: cor, finale: true };
+  const P = { name: 'PORTAL DEUS FINALE', kind: 'dxFinale', box: box, t: 0, events: [], dur: 12.9, cx: cx, cy: cy, beams: beams, cor: cor, finale: true };
   v1470Ev(P, 0.04, () => { v1470Sfx('dx_finale'); addFx('PORTAL DEUS FINALE', cx, box.y + 22, '#ffd88a', 0.92); v1470Shake(9); });
   for (const b of beams) {
     v1470Ev(P, b.t, () => {
@@ -66201,21 +66227,23 @@ function pDxFinale(turn) {
   /* 샤드 부채꼴 — 좌우 벽 포탈에서 거의 수평으로 뻗는 황금 샤드 5발씩 (y by+10 ~ by+205 밴드 내부에만 머문다) */
   const shardVolley = (ts, hy, heavy) => v1470Ev(P, ts, () => {
     v1470Sfx('dx_shard_warn');
-    const angs = [-0.20, -0.10, 0, 0.10, 0.20], spd = heavy ? 286 : 256;
+    const angs = [-0.24, -0.16, -0.08, 0, 0.08, 0.16, 0.24], spd = heavy ? 316 : 286;
     for (const a of angs) {
       const d1 = addDxShard(box, { px: bx + 14, py: hy, ang: a, spd: spd, r: 6.5, warnT: v1470Warn(0.56, 0.66), dmg: dmgS, dmg2: dmgS, guard: cor });
       const d2 = addDxShard(box, { px: bx + bw - 14, py: hy, ang: Math.PI - a, spd: spd, r: 6.5, warnT: v1470Warn(0.56, 0.66), dmg: dmgS, dmg2: dmgS, guard: cor });
       if (!d1 && !d2) { }
     }
   });
-  shardVolley(1.30, by + 78, false);
-  shardVolley(2.70, by + 150, false);
-  shardVolley(4.10, by + 78, false);
-  shardVolley(5.50, by + 150, false);
-  shardVolley(7.90, by + 78, false);
-  shardVolley(8.60, by + 150, false);
-  shardVolley(10.20, by + 78, true);
-  shardVolley(11.05, by + 150, true);
+  shardVolley(1.20, by + 78, false);
+  shardVolley(2.40, by + 150, false);
+  shardVolley(3.60, by + 78, false);
+  shardVolley(4.80, by + 150, false);
+  shardVolley(6.10, by + 78, false);
+  shardVolley(7.20, by + 150, false);
+  shardVolley(8.20, by + 78, false);
+  shardVolley(9.10, by + 150, false);
+  shardVolley(9.95, by + 78, true);
+  shardVolley(10.80, by + 150, true);
   P.handMode = 'portal';
   P.handK = function (t) { return 0.5 + 0.5 * Math.sin(t * 6.4); };
   P.draw = function () {
@@ -67325,8 +67353,9 @@ const V1480 = { S: {} };
 const V1480_COL = { gold: '#ffd166', gold2: '#ffb02e', white: '#fff6dc', cyan: '#6fe6ff', blue: '#4aa8ff', crimson: '#ff4a36', molten: '#ff8a2e', obs: '#14161f', violet: '#c58bff' };
 const SL_EYE = { x: 240, y: 146.5 };
 function slBox() { return boxIn(8, 8, 8); }
-function slDmg(hard, normal) { return (isNormal() ? normal : hard) + 2; }
-function slWarn(hard, normal) { return Math.max(0.30, (isNormal() ? normal : hard) * 0.90); }
+/* v14.8.3 — FINAL 3 전 패턴 +30% 강화: 피해 ×1.30 · 예고 ×0.85(하한 0.26s) */
+function slDmg(hard, normal) { return Math.round(((isNormal() ? normal : hard) + 2) * 1.30); }
+function slWarn(hard, normal) { return Math.max(0.26, (isNormal() ? normal : hard) * 0.90 * 0.85); }
 function slSfx(name) { try { if (G.sound && typeof AU !== 'undefined' && AU.sfx) AU.sfx(name); } catch (e) { } }
 function slShake(n) { if (typeof G !== 'undefined' && G) G.shake = Math.max(G.shake || 0, n); }
 function slEv(P, t, fn) { P.events.push({ t: t, fn: fn }); }
@@ -67495,7 +67524,7 @@ function addSlSpear(box, o) {
   const endPad = 34;
   const ex = sl.x2 + ca * endPad, ey = sl.y2 + sa * endPad;
   const len = Math.max(8, Math.hypot(sl.x2 - o.px, sl.y2 - o.py));
-  const spd = (o.spd || 300) * 1.14;
+  const spd = (o.spd || 300) * 1.38;
   const hitR = o.r || 8;
   const b = addBullet({
     type: 'slspear', px: o.px, py: o.py, qx: o.px, qy: o.py, x: o.px, y: o.py, ex: ex, ey: ey, len: len,
@@ -67524,7 +67553,7 @@ function addSlSpear(box, o) {
 function addSlPulse(box, o) {
   const b = addBullet({
     type: 'slpulse', cx: o.cx, cy: o.cy, x: o.cx, y: o.cy, R0: o.R0 != null ? o.R0 : 6, R1: o.R1 || 320, w: o.w || 24,
-    dur: (o.dur || 1.1) / 1.12, gaps: o.gaps || [[0, 0.5]], warnT: Math.max(0.35, o.warnT || 0.86), dmg: o.dmg || slDmg(13, 8),
+    dur: (o.dur || 1.1) / 1.25, gaps: o.gaps || [[0, 0.5]], warnT: Math.max(0.35, o.warnT || 0.86), dmg: o.dmg || slDmg(13, 8),
     box: box, state: 'warn', t: 0, noHit: true, keep: true, hitDone: false, seed: rnd(0, 9), heavy: !!o.heavy
   });
   b.ringR = () => b.R0 + (b.R1 - b.R0) * clamp(b.t / b.dur, 0, 1);
@@ -67559,13 +67588,13 @@ function addSlSweep(box, o) {
   b.phiAt = (tt) => {
     let ph = b.phi0, rem = tt;
     if (rem <= 0) return ph;
-    for (const s of b.segs) { const d = Math.min(rem, s.dur); ph += s.omega * 1.15 * d; rem -= d; if (rem <= 0) break; }
+    for (const s of b.segs) { const d = Math.min(rem, s.dur); ph += s.omega * 1.32 * d; rem -= d; if (rem <= 0) break; }
     return ph;
   };
   b.curOmega = () => {
     let rem = b.t;
-    let om = b.segs.length ? b.segs[b.segs.length - 1].omega * 1.15 : 0;
-    for (const s of b.segs) { if (rem <= s.dur) { om = s.omega * 1.15; break; } rem -= s.dur; }
+    let om = b.segs.length ? b.segs[b.segs.length - 1].omega * 1.32 : 0;
+    for (const s of b.segs) { if (rem <= s.dur) { om = s.omega * 1.32; break; } rem -= s.dur; }
     return om;
   };
   b.hitCheck = (sb, s) => {
@@ -67594,8 +67623,8 @@ function addSlSweep(box, o) {
 /* (5) PRISM EYE LASER — 프리즘 눈이 쏘는 굴절 시안/골드 광선 (스핀 or 좌우 스윙) */
 function addSlPrism(box, o) {
   const b = addBullet({
-    type: 'slprism', cx: o.cx, cy: o.cy, x: o.cx, y: o.cy, ang0: o.ang0 || 0, spin: (o.spin || 0.8) * 1.16, ang: o.ang0 || 0,
-    mode: o.mode || 'spin', base: o.base != null ? o.base : 0, amp: o.amp || 1.1, sw: (o.sw || 1.3) * 1.10,
+    type: 'slprism', cx: o.cx, cy: o.cy, x: o.cx, y: o.cy, ang0: o.ang0 || 0, spin: (o.spin || 0.8) * 1.34, ang: o.ang0 || 0,
+    mode: o.mode || 'spin', base: o.base != null ? o.base : 0, amp: o.amp || 1.1, sw: (o.sw || 1.3) * 1.26,
     rays: o.rays || [[0, 12, 'gold']], warnT: Math.max(0.35, o.warnT || 0.85), fireT: o.fireT || 3.2, dmg: o.dmg || slDmg(14, 9),
     box: box, state: 'warn', t: 0, noHit: true, keep: true, hitDone: false, seed: rnd(0, 9)
   });
@@ -67630,7 +67659,7 @@ function addSlPrism(box, o) {
 function addSlOrbit(box, o) {
   const b = addBullet({
     type: 'slorbit', cx: o.cx, cy: o.cy, x: o.cx, y: o.cy, R0: o.R0 || 236, R1: o.R1 != null ? o.R1 : 2, moveT: o.moveT || 3.6,
-    w: o.w || 10, gapHalf: o.gapHalf || 0.55, gapA0: o.gapA0 || 0, spin: (o.spin || 1) * 1.15, n: o.shards || 14,
+    w: o.w || 10, gapHalf: o.gapHalf || 0.55, gapA0: o.gapA0 || 0, spin: (o.spin || 1) * 1.30, n: o.shards || 14,
     warnT: Math.max(0.3, o.warnT || 0.78), dmg: o.dmg || slDmg(13, 9), box: box,
     state: 'warn', t: 0, noHit: true, keep: true, hitDone: false, seed: rnd(0, 9), heavy: !!o.heavy
   });
@@ -67667,7 +67696,7 @@ function addSlOrbit(box, o) {
 function addSlNova(box, o) {
   const b = addBullet({
     type: 'slnova', cx: o.cx, cy: o.cy, x: o.cx, y: o.cy, ang: o.ang || 0, half: o.half || 0.32, R0: o.R0 || 150, R1: o.R1 || 26,
-    w: o.w || 10, warnT: Math.max(0.3, o.warnT || 0.58), moveT: (o.moveT || 0.78) / 1.15, dmg: o.dmg || slDmg(13, 8),
+    w: o.w || 10, warnT: Math.max(0.3, o.warnT || 0.58), moveT: (o.moveT || 0.78) / 1.30, dmg: o.dmg || slDmg(13, 8),
     box: box, state: 'warn', t: 0, noHit: true, keep: true, hitDone: false, seed: rnd(0, 9)
   });
   b.curR = () => b.R0 + (b.R1 - b.R0) * clamp(b.t / b.moveT, 0, 1);
@@ -67713,7 +67742,7 @@ function addSlCoreNova(box, o) {
 function addSlCollapse(box, o) {
   const b = addBullet({
     type: 'slcollapse', cx: o.cx, cy: o.cy, x: o.cx, y: o.cy, R0: o.R0 || 168, R1: o.R1 || 40, w: o.w || 10,
-    warnT: Math.max(0.3, o.warnT || 0.95), moveT: (o.moveT || 1.15) / 1.15, dmg: o.dmg || slDmg(15, 10),
+    warnT: Math.max(0.3, o.warnT || 0.95), moveT: (o.moveT || 1.15) / 1.30, dmg: o.dmg || slDmg(15, 10),
     box: box, state: 'warn', t: 0, noHit: true, keep: true, hitDone: false, seed: rnd(0, 9)
   });
   b.curR = () => b.R0 + (b.R1 - b.R0) * clamp(b.t / b.moveT, 0, 1);
@@ -67734,7 +67763,7 @@ function addSlCollapse(box, o) {
 function addSlHalo(box, o) {
   const b = addBullet({
     type: 'slhalo', cx: o.cx, cy: o.cy, x: o.cx, y: o.cy, R0: o.R0 || 180, R1: o.R1 != null ? o.R1 : 12, w: o.w || 13,
-    gapA0: o.gapA0 || 0, gapHalf: o.gapHalf || 0.52, spin: (o.spin || 0.8) * 1.15, warnT: Math.max(0.3, o.warnT || 0.8), moveT: (o.moveT || 2.3) / 1.12,
+    gapA0: o.gapA0 || 0, gapHalf: o.gapHalf || 0.52, spin: (o.spin || 0.8) * 1.30, warnT: Math.max(0.3, o.warnT || 0.8), moveT: (o.moveT || 2.3) / 1.26,
     dmg: o.dmg || slDmg(14, 9), box: box, state: 'warn', t: 0, noHit: true, keep: true, hitDone: false, seed: rnd(0, 9)
   });
   b.curR = () => b.R0 + (b.R1 - b.R0) * clamp((b.t - b.warnT) / b.moveT, 0, 1);
@@ -68363,7 +68392,7 @@ function drawSlHaloB(b) {
 function pSlCross(turn) {
   const box = slBox(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const dmg = slDmg(14, 9), dmgH = slDmg(15, 10);
-  const P = { name: 'SOLAR FLARE CROSS', kind: 'slCross', box: box, t: 0, events: [], dur: 8.9, cx: cx, cy: cy, crosses: [] };
+  const P = { name: 'SOLAR FLARE CROSS', kind: 'slCross', box: box, t: 0, events: [], dur: 10.6, cx: cx, cy: cy, crosses: [] };
   const cross = (ts, x, y, ab, hw, heavy) => {
     const warn = slWarn(heavy ? 0.82 : 0.86, heavy ? 0.94 : 0.98), fire = heavy ? 0.60 : 0.55;
     P.crosses.push({ ts: ts, x: x, y: y, ab: ab, hw: hw, warn: warn, fire: fire, heavy: !!heavy });
@@ -68373,11 +68402,14 @@ function pSlCross(turn) {
     });
   };
   cross(0.30, cx, cy, 0, 25, false);
-  cross(1.70, cx, cy, Math.PI / 4, 25, false);
-  cross(3.10, cx - 74, cy, 0, 24, false);
-  cross(4.50, cx + 70, cy + 30, Math.PI / 4, 24, false);
-  cross(5.90, cx, cy - 42, 0, 24, false);
-  cross(7.30, cx, cy, Math.PI / 4, 27, true);
+  cross(1.35, cx, cy, Math.PI / 4, 25, false);
+  cross(2.40, cx - 74, cy, 0, 24, false);
+  cross(3.45, cx + 70, cy + 30, Math.PI / 4, 24, false);
+  cross(4.50, cx, cy - 42, 0, 24, false);
+  cross(5.55, cx, cy + 36, Math.PI / 4, 25, false);
+  cross(6.60, cx, cy, 0, 26, true);
+  cross(7.70, cx - 60, cy + 16, Math.PI / 4, 26, true);
+  cross(8.90, cx, cy, 0, 27, true);
   P.draw = function () {
     const t = G.t || 0, tt = P.t;
     v1451Begin(box);
@@ -68426,7 +68458,7 @@ function pSlCross(turn) {
 function pSlSpear(turn) {
   const box = slBox(), bx = box.x, by = box.y, bw = box.w, bh = box.h, cx = bx + bw / 2, cy = by + bh / 2;
   const dmg = slDmg(13, 9), dmgH = slDmg(14, 10);
-  const P = { name: 'RUNE SPEAR FAN', kind: 'slSpear', box: box, t: 0, events: [], dur: 10.4, cx: cx, cy: cy, vols: [] };
+  const P = { name: 'RUNE SPEAR FAN', kind: 'slSpear', box: box, t: 0, events: [], dur: 11.0, cx: cx, cy: cy, vols: [] };
   const fan = (ctr, spread, n) => { const out = []; for (let i = 0; i < n; i++) out.push(ctr - spread + (2 * spread) * i / (n - 1)); return out; };
   const vol = (ts, ox, oy, ctr, spread, n, spd, heavy) => {
     const warn = slWarn(heavy ? 0.62 : 0.64, heavy ? 0.74 : 0.76);
@@ -68437,15 +68469,17 @@ function pSlSpear(turn) {
       for (const a of v.angs) addSlSpear(box, { px: ox, py: oy, ang: a, spd: spd, r: 8, warnT: warn, dmg: heavy ? dmgH : dmg });
     });
   };
-  vol(0.30, bx + 5, cy, 0, 0.50, 5, 300, false);
-  vol(1.42, bx + bw - 5, cy, Math.PI, 0.50, 5, 300, false);
-  vol(2.54, cx, by + 5, Math.PI / 2, 0.50, 5, 300, false);
-  vol(3.66, cx, by + bh - 5, -Math.PI / 2, 0.50, 5, 300, false);
-  vol(4.78, bx + 5, cy, 0.04, 0.60, 5, 312, false);
-  vol(5.90, bx + 6, by + 6, 0.78, 0.58, 5, 312, false);
-  vol(7.02, bx + bw - 6, by + bh - 6, 0.78 + Math.PI, 0.58, 5, 312, false);
-  vol(8.14, cx, by + 5, Math.PI / 2, 0.58, 5, 320, true);
-  vol(8.14, cx, by + bh - 5, -Math.PI / 2, 0.58, 5, 320, true);
+  vol(0.30, bx + 5, cy, 0, 0.52, 7, 300, false);
+  vol(1.28, bx + bw - 5, cy, Math.PI, 0.52, 7, 300, false);
+  vol(2.26, cx, by + 5, Math.PI / 2, 0.52, 7, 300, false);
+  vol(3.24, cx, by + bh - 5, -Math.PI / 2, 0.52, 7, 300, false);
+  vol(4.22, bx + 5, cy, 0.04, 0.60, 7, 312, false);
+  vol(5.20, bx + 6, by + 6, 0.78, 0.58, 7, 312, false);
+  vol(6.18, bx + bw - 6, by + bh - 6, 0.78 + Math.PI, 0.58, 7, 312, false);
+  vol(7.16, cx, by + 5, Math.PI / 2, 0.58, 7, 320, true);
+  vol(7.16, cx, by + bh - 5, -Math.PI / 2, 0.58, 7, 320, true);
+  vol(8.14, bx + bw - 5, cy, Math.PI, 0.50, 7, 320, false);
+  vol(9.12, bx + 5, cy, 0, 0.50, 7, 330, true);
   P.draw = function () {
     const t = G.t || 0, tt = P.t;
     v1451Begin(box);
@@ -68489,10 +68523,10 @@ function pSlSpear(turn) {
 function pSlPulse(turn) {
   const box = slBox(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const dmg = slDmg(13, 8), dmgH = slDmg(15, 10);
-  const P = { name: 'CORONA RING PULSE', kind: 'slPulse', box: box, t: 0, events: [], dur: 9.7, cx: cx, cy: cy, rings: [] };
-  const H = 0.50;
+  const P = { name: 'CORONA RING PULSE', kind: 'slPulse', box: box, t: 0, events: [], dur: 9.9, cx: cx, cy: cy, rings: [] };
+  const H = 0.46;
   const ring = (ts, gaps, heavy) => {
-    const warn = slWarn(heavy ? 0.80 : 0.86, heavy ? 0.92 : 0.98), spd = heavy ? 310 : 278, dur = (320 - 6) / spd;
+    const warn = slWarn(heavy ? 0.80 : 0.86, heavy ? 0.92 : 0.98), spd = heavy ? 330 : 296, dur = (320 - 6) / spd;
     P.rings.push({ ts: ts, gaps: gaps, warn: warn, dur: dur, heavy: !!heavy });
     slEv(P, ts, () => {
       slSfx('sl_pulse_warn');
@@ -68500,12 +68534,14 @@ function pSlPulse(turn) {
     });
   };
   ring(0.30, [[0, H], [Math.PI, H]], false);
-  ring(1.54, [[Math.PI / 2, H], [3 * Math.PI / 2, H]], false);
-  ring(2.78, [[Math.PI / 4, H], [5 * Math.PI / 4, H]], false);
-  ring(4.02, [[-Math.PI / 4, H], [3 * Math.PI / 4, H]], false);
-  ring(5.26, [[0, H], [Math.PI, H]], true);
-  ring(6.50, [[Math.PI / 2, H], [3 * Math.PI / 2, H]], false);
-  ring(7.74, [[Math.PI / 4, H], [5 * Math.PI / 4, H]], true);
+  ring(1.28, [[Math.PI / 2, H], [3 * Math.PI / 2, H]], false);
+  ring(2.26, [[Math.PI / 4, H], [5 * Math.PI / 4, H]], false);
+  ring(3.24, [[-Math.PI / 4, H], [3 * Math.PI / 4, H]], false);
+  ring(4.22, [[0, H], [Math.PI, H]], true);
+  ring(5.20, [[Math.PI / 2, H], [3 * Math.PI / 2, H]], false);
+  ring(6.18, [[Math.PI / 4, H], [5 * Math.PI / 4, H]], true);
+  ring(7.16, [[-Math.PI / 4, H], [3 * Math.PI / 4, H]], false);
+  ring(8.14, [[0, H], [Math.PI, H]], true);
   P.draw = function () {
     const t = G.t || 0, tt = P.t;
     v1451Begin(box);
@@ -68531,12 +68567,12 @@ function pSlPulse(turn) {
 function pSlSweep(turn) {
   const box = slBox(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const dmg = slDmg(14, 9);
-  const P = { name: 'ECLIPSE SHADOW SWEEP', kind: 'slSweep', box: box, t: 0, events: [], dur: 12.3, cx: cx, cy: cy };
+  const P = { name: 'ECLIPSE SHADOW SWEEP', kind: 'slSweep', box: box, t: 0, events: [], dur: 10.0, cx: cx, cy: cy };
   slEv(P, 0.25, () => {
     slSfx('sl_sweep_warn');
     addSlSweep(box, {
-      cx: cx, cy: cy, rMin: 64, half: 0.64, phi0: -Math.PI / 2, warnT: slWarn(0.92, 1.04),
-      segs: [{ dur: 3.8, omega: 0.60 }, { dur: 3.1, omega: -0.72 }, { dur: 3.7, omega: 0.80 }], dmg: dmg
+      cx: cx, cy: cy, rMin: 64, half: 0.62, phi0: -Math.PI / 2, warnT: slWarn(0.92, 1.04),
+      segs: [{ dur: 3.0, omega: 0.60 }, { dur: 2.45, omega: -0.72 }, { dur: 2.95, omega: 0.80 }], dmg: dmg
     });
   });
   P.draw = function () {
@@ -68560,15 +68596,15 @@ function pSlSweep(turn) {
 function pSlPrism(turn) {
   const box = slBox(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const dmg = slDmg(14, 9);
-  const P = { name: 'PRISM EYE LASER', kind: 'slPrism', box: box, t: 0, events: [], dur: 12.6, cx: cx, cy: cy, stages: [] };
+  const P = { name: 'PRISM EYE LASER', kind: 'slPrism', box: box, t: 0, events: [], dur: 11.2, cx: cx, cy: cy, stages: [] };
   const stage = (ts, o) => {
     const warn = slWarn(o.warn, o.warn + 0.12);
     P.stages.push({ ts: ts, warn: warn, fireT: o.fireT });
     slEv(P, ts, () => { slSfx('sl_prism_warn'); addSlPrism(box, Object.assign({ cx: cx, cy: cy, warnT: warn, dmg: dmg }, o)); });
   };
-  stage(0.30, { rays: [[0, 13, 'gold'], [2.30, 11, 'cyan']], ang0: 0.30, spin: 0.92, warn: 0.86, fireT: 3.15 });
-  stage(3.95, { rays: [[0, 13, 'gold'], [-2.30, 11, 'cyan']], ang0: 1.25, spin: -0.98, warn: 0.84, fireT: 3.10 });
-  stage(7.90, { rays: [[-0.44, 11, 'gold'], [0.44, 11, 'cyan'], [Math.PI - 0.44, 11, 'gold'], [Math.PI + 0.44, 11, 'cyan']], ang0: 0.15, spin: 0.62, warn: 0.82, fireT: 3.30 });
+  stage(0.30, { rays: [[0, 13, 'gold'], [2.30, 11, 'cyan']], ang0: 0.30, spin: 0.92, warn: 0.86, fireT: 3.05 });
+  stage(3.55, { rays: [[0, 13, 'gold'], [-2.30, 11, 'cyan']], ang0: 1.25, spin: -0.98, warn: 0.84, fireT: 3.00 });
+  stage(6.85, { rays: [[-0.44, 11, 'gold'], [0.44, 11, 'cyan'], [Math.PI - 0.44, 11, 'gold'], [Math.PI + 0.44, 11, 'cyan']], ang0: 0.15, spin: 0.62, warn: 0.82, fireT: 3.20 });
   P.draw = function () {
     const t = G.t || 0;
     v1451Begin(box);
@@ -68595,18 +68631,18 @@ function pSlPrism(turn) {
 function pSlOrbit(turn) {
   const box = slBox(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const dmg = slDmg(13, 9), dmgH = slDmg(15, 10);
-  const P = { name: 'RING SHARD ORBIT', kind: 'slOrbit', box: box, t: 0, events: [], dur: 12.1, cx: cx, cy: cy, rings: [] };
+  const P = { name: 'RING SHARD ORBIT', kind: 'slOrbit', box: box, t: 0, events: [], dur: 11.2, cx: cx, cy: cy, rings: [] };
   const ring = (ts, o) => {
     const warn = slWarn(o.warn, o.warn + 0.12);
     P.rings.push(Object.assign({ ts: ts, warn: warn }, o));
     slEv(P, ts, () => { slSfx('sl_orbit_warn'); addSlOrbit(box, Object.assign({ cx: cx, cy: cy, warnT: warn, dmg: o.heavy ? dmgH : dmg }, o)); });
   };
-  ring(0.30, { R0: 236, R1: 2, moveT: 3.7, w: 10, gapHalf: 0.55, gapA0: -Math.PI / 2, spin: 0.95, shards: 22, warn: 0.80 });
-  ring(1.78, { R0: 236, R1: 2, moveT: 3.5, w: 10, gapHalf: 0.55, gapA0: Math.PI / 2 + 0.4, spin: -1.05, shards: 23, warn: 0.78 });
-  ring(3.26, { R0: 236, R1: 2, moveT: 3.35, w: 10, gapHalf: 0.55, gapA0: 0.2, spin: 1.15, shards: 24, warn: 0.76 });
-  ring(4.95, { R0: 236, R1: 2, moveT: 3.0, w: 10, gapHalf: 0.52, gapA0: -Math.PI / 2 + 0.5, spin: -1.30, shards: 24, warn: 0.74, heavy: true });
-  ring(6.78, { R0: 236, R1: 2, moveT: 2.75, w: 10, gapHalf: 0.52, gapA0: Math.PI / 2 - 0.3, spin: 1.45, shards: 25, warn: 0.70, heavy: true });
-  ring(8.55, { R0: 236, R1: 2, moveT: 2.4, w: 10, gapHalf: 0.52, gapA0: 0.9, spin: -1.65, shards: 26, warn: 0.66, heavy: true });
+  ring(0.30, { R0: 236, R1: 2, moveT: 3.05, w: 10, gapHalf: 0.52, gapA0: -Math.PI / 2, spin: 0.95, shards: 26, warn: 0.80 });
+  ring(1.56, { R0: 236, R1: 2, moveT: 2.90, w: 10, gapHalf: 0.52, gapA0: Math.PI / 2 + 0.4, spin: -1.05, shards: 27, warn: 0.78 });
+  ring(2.82, { R0: 236, R1: 2, moveT: 2.75, w: 10, gapHalf: 0.52, gapA0: 0.2, spin: 1.15, shards: 28, warn: 0.76 });
+  ring(4.22, { R0: 236, R1: 2, moveT: 2.48, w: 10, gapHalf: 0.49, gapA0: -Math.PI / 2 + 0.5, spin: -1.30, shards: 28, warn: 0.74, heavy: true });
+  ring(5.75, { R0: 236, R1: 2, moveT: 2.26, w: 10, gapHalf: 0.49, gapA0: Math.PI / 2 - 0.3, spin: 1.45, shards: 29, warn: 0.70, heavy: true });
+  ring(7.25, { R0: 236, R1: 2, moveT: 2.0, w: 10, gapHalf: 0.49, gapA0: 0.9, spin: -1.65, shards: 30, warn: 0.66, heavy: true });
   P.draw = function () {
     const t = G.t || 0;
     v1451Begin(box);
@@ -68631,18 +68667,18 @@ function pSlNova(turn) {
   const box = slBox(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const dmg = slDmg(13, 8), dmgH = slDmg(15, 10);
   const RR = 150;
-  const P = { name: 'DIAMOND RING NOVA', kind: 'slNova', box: box, t: 0, events: [], dur: 10.2, cx: cx, cy: cy, RR: RR, bursts: [] };
-  for (let k = 0; k < 8; k++) {
-    const ts = 0.30 + k * 0.34, ang = k * Math.PI / 4, warn = slWarn(0.52, 0.64), moveT = 0.66;
+  const P = { name: 'DIAMOND RING NOVA', kind: 'slNova', box: box, t: 0, events: [], dur: 9.6, cx: cx, cy: cy, RR: RR, bursts: [] };
+  for (let k = 0; k < 10; k++) {
+    const ts = 0.30 + k * 0.30, ang = k * Math.PI / 4, warn = slWarn(0.52, 0.64), moveT = 0.66;
     P.bursts.push({ k: k, ts: ts, ang: ang, warn: warn, moveT: moveT });
     slEv(P, ts, () => {
       slSfx('sl_nova_warn');
       addSlNova(box, { cx: cx, cy: cy, ang: ang, half: 0.33, R0: RR, R1: 26, w: 10, warnT: warn, moveT: moveT, dmg: dmg });
     });
   }
-  slEv(P, 4.55, () => { slSfx('sl_core_charge'); addSlCoreNova(box, { cx: cx, cy: cy, Rc: 88, warnT: slWarn(0.92, 1.04), fireT: 0.42, dmg: dmgH }); });
-  slEv(P, 6.20, () => { slSfx('sl_collapse_warn'); addSlCollapse(box, { cx: cx, cy: cy, R0: 168, R1: 40, w: 10, warnT: slWarn(0.95, 1.07), moveT: 1.15, dmg: dmgH }); });
-  slEv(P, 8.55, () => { slSfx('sl_core_charge'); addSlCoreNova(box, { cx: cx, cy: cy, Rc: 96, warnT: slWarn(0.86, 0.98), fireT: 0.42, dmg: dmgH }); });
+  slEv(P, 4.10, () => { slSfx('sl_core_charge'); addSlCoreNova(box, { cx: cx, cy: cy, Rc: 88, warnT: slWarn(0.92, 1.04), fireT: 0.42, dmg: dmgH }); });
+  slEv(P, 5.70, () => { slSfx('sl_collapse_warn'); addSlCollapse(box, { cx: cx, cy: cy, R0: 168, R1: 40, w: 10, warnT: slWarn(0.95, 1.07), moveT: 1.15, dmg: dmgH }); });
+  slEv(P, 7.80, () => { slSfx('sl_core_charge'); addSlCoreNova(box, { cx: cx, cy: cy, Rc: 96, warnT: slWarn(0.86, 0.98), fireT: 0.42, dmg: dmgH }); });
   P.draw = function () {
     const t = G.t || 0, tt = P.t;
     v1451Begin(box);
@@ -68663,7 +68699,7 @@ function pSlNova(turn) {
       slDiamond(nx, ny, 6 + 5 * hot, hot > 0.2 ? '#fff6dc' : '#ffd166', 0.6 + 0.35 * hot);
     }
     /* safe window markers: outer rim for core nova, centre for collapse */
-    for (const ev of [{ ts: 4.55, kind: 'rim' }, { ts: 8.55, kind: 'rim' }]) {
+    for (const ev of [{ ts: 4.10, kind: 'rim' }, { ts: 7.80, kind: 'rim' }]) {
       const dt = tt - ev.ts;
       if (dt > -0.35 && dt < 1.45) {
         const a = clamp(1 - Math.abs(dt - 0.45) / 0.9, 0, 1);
@@ -68680,20 +68716,20 @@ function pSlNova(turn) {
 function pSlHalo(turn) {
   const box = slBox(), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
   const dmg = slDmg(14, 9);
-  const P = { name: 'TRIPLE HALO CONVERGE', kind: 'slHalo', box: box, t: 0, events: [], dur: 12.8, cx: cx, cy: cy, gates: [] };
+  const P = { name: 'TRIPLE HALO CONVERGE', kind: 'slHalo', box: box, t: 0, events: [], dur: 12.2, cx: cx, cy: cy, gates: [] };
   const gate = (ts, o) => {
     const warn = slWarn(o.warn || 0.80, (o.warn || 0.80) + 0.12);
     P.gates.push(Object.assign({ ts: ts, warn: warn }, o));
     slEv(P, ts, () => { slSfx('sl_halo_warn'); addSlHalo(box, Object.assign({ cx: cx, cy: cy, warnT: warn, dmg: dmg }, o)); });
   };
   /* Round 1 — 1 → 2 → 3 */
-  gate(0.25, { R0: 184, R1: 12, w: 13, gapA0: -Math.PI / 2, gapHalf: 0.50, spin: 0.62, warn: 0.80, moveT: 2.35 });
-  gate(2.95, { R0: 164, R1: 12, w: 13, gapA0: Math.PI / 2, gapHalf: 0.50, spin: -0.80, warn: 0.82, moveT: 2.0 });
-  gate(5.20, { R0: 144, R1: 12, w: 13, gapA0: 0, gapHalf: 0.50, spin: 1.00, warn: 0.82, moveT: 1.75 });
+  gate(0.25, { R0: 184, R1: 12, w: 13, gapA0: -Math.PI / 2, gapHalf: 0.47, spin: 0.62, warn: 0.80, moveT: 2.35 });
+  gate(2.80, { R0: 164, R1: 12, w: 13, gapA0: Math.PI / 2, gapHalf: 0.47, spin: -0.80, warn: 0.82, moveT: 2.0 });
+  gate(4.95, { R0: 144, R1: 12, w: 13, gapA0: 0, gapHalf: 0.47, spin: 1.00, warn: 0.82, moveT: 1.75 });
   /* Round 2 — faster, reversed */
-  gate(7.35, { R0: 182, R1: 12, w: 13, gapA0: -Math.PI / 2, gapHalf: 0.47, spin: -0.85, warn: 0.74, moveT: 1.8 });
-  gate(9.15, { R0: 162, R1: 12, w: 13, gapA0: Math.PI / 2, gapHalf: 0.47, spin: 1.05, warn: 0.74, moveT: 1.62 });
-  gate(10.85, { R0: 140, R1: 12, w: 13, gapA0: 0, gapHalf: 0.47, spin: -1.25, warn: 0.74, moveT: 1.45 });
+  gate(6.80, { R0: 182, R1: 12, w: 13, gapA0: -Math.PI / 2, gapHalf: 0.44, spin: -0.85, warn: 0.74, moveT: 1.8 });
+  gate(8.35, { R0: 162, R1: 12, w: 13, gapA0: Math.PI / 2, gapHalf: 0.44, spin: 1.05, warn: 0.74, moveT: 1.62 });
+  gate(9.80, { R0: 140, R1: 12, w: 13, gapA0: 0, gapHalf: 0.44, spin: -1.25, warn: 0.74, moveT: 1.45 });
   P.draw = function () {
     const t = G.t || 0;
     v1451Begin(box);
@@ -68719,18 +68755,18 @@ function pSlFinale(turn) {
   const dmg = slDmg(14, 9), dmgH = slDmg(15, 10), dmgP = slDmg(13, 8);
   const O = { x: cx, y: by + 96 };
   const cor = { x0: cx - 30, x1: cx + 30, y0: by + 196, y1: by + bh };
-  const P = { name: 'SOLARIS FINALE', kind: 'slFinale', box: box, t: 0, events: [], dur: 12.8, cx: cx, cy: cy, O: O, cor: cor, finale: true };
+  const P = { name: 'SOLARIS FINALE', kind: 'slFinale', box: box, t: 0, events: [], dur: 12.2, cx: cx, cy: cy, O: O, cor: cor, finale: true };
   slEv(P, 0.04, () => { slSfx('sl_finale'); addFx('SOLARIS FINALE', cx, by + 22, '#ffd88a', 0.92); slShake(9); });
   /* corona flare rings (gaps: down = corridor, up = top pocket) */
-  for (const ts of [0.55, 2.20, 3.85, 5.50, 7.15, 8.80, 10.45]) {
-    const warn = slWarn(0.90, 1.02), spd = 320, dur = (340 - 6) / spd;
+  for (const ts of [0.55, 1.90, 3.25, 4.60, 5.95, 7.30, 8.65, 10.00]) {
+    const warn = slWarn(0.90, 1.02), spd = 336, dur = (340 - 6) / spd;
     slEv(P, ts, () => {
       slSfx('sl_pulse_warn');
       addSlPulse(box, { cx: O.x, cy: O.y, R0: 6, R1: 340, w: 22, warnT: warn, dur: dur, gaps: [[Math.PI / 2, 0.46], [-Math.PI / 2, 0.36]], dmg: dmg, heavy: false });
     });
   }
   /* prism-eye scissor sweep (upper hemisphere only) */
-  for (const sc of [{ ts: 1.35, warn: 0.85, fireT: 2.2, base: 3 * Math.PI / 2, amp: 1.12 }, { ts: 4.75, warn: 0.82, fireT: 2.2, base: 3 * Math.PI / 2, amp: 1.12 }, { ts: 8.20, warn: 0.80, fireT: 2.25, base: 3 * Math.PI / 2, amp: 1.16 }]) {
+  for (const sc of [{ ts: 1.30, warn: 0.85, fireT: 2.2, base: 3 * Math.PI / 2, amp: 1.12 }, { ts: 4.45, warn: 0.82, fireT: 2.2, base: 3 * Math.PI / 2, amp: 1.12 }, { ts: 7.60, warn: 0.80, fireT: 2.25, base: 3 * Math.PI / 2, amp: 1.16 }]) {
     const warn = slWarn(sc.warn, sc.warn + 0.12), sw = Math.PI / sc.fireT;
     slEv(P, sc.ts, () => {
       slSfx('sl_prism_warn');
@@ -68746,14 +68782,14 @@ function pSlFinale(turn) {
     slEv(P, ts, () => { slSfx('sl_spear_warn'); for (const a of angs) addSlSpear(box, { px: ox, py: hy, ang: a, spd: spd, r: 7.5, warnT: warn, dmg: heavy ? dmgH : dmgP, guard: cor }); });
   };
   const hy1 = by + 118, hy2 = by + 100, hy3 = by + 130;
-  volley(1.85, -1, hy1, 0.02, 0.28, 5, 300, false);
-  volley(2.72, 1, hy1, 0.02, 0.28, 5, 300, false);
-  volley(5.20, -1, hy2, 0.02, 0.30, 5, 310, false);
-  volley(6.07, 1, hy2, 0.02, 0.30, 5, 310, false);
-  volley(8.72, -1, hy3, 0.02, 0.24, 5, 320, true);
-  volley(8.72, 1, hy3, 0.02, 0.24, 5, 320, true);
-  volley(10.95, -1, hy1, 0.02, 0.30, 5, 320, false);
-  volley(10.95, 1, hy1, 0.02, 0.30, 5, 320, false);
+  volley(1.75, -1, hy1, 0.02, 0.30, 7, 325, false);
+  volley(2.58, 1, hy1, 0.02, 0.30, 7, 325, false);
+  volley(5.00, -1, hy2, 0.02, 0.32, 7, 335, false);
+  volley(5.83, 1, hy2, 0.02, 0.32, 7, 335, false);
+  volley(8.45, -1, hy3, 0.02, 0.26, 7, 345, true);
+  volley(8.45, 1, hy3, 0.02, 0.26, 7, 345, true);
+  volley(10.55, -1, hy1, 0.02, 0.32, 7, 345, false);
+  volley(10.55, 1, hy1, 0.02, 0.32, 7, 345, false);
   P.draw = function () {
     const t = G.t || 0, tt = P.t;
     v1451Begin(box);
@@ -71492,13 +71528,13 @@ drawOmSpearB = function (b) {
 /* STOPPED TIME: JUDGEMENT — 시간 정지 순간의 서늘한 강조 틴트 + 유리 균열 그물 + 셔터 파편 */
 function v1481OmegaStopFx(P, box) {
   const t = G.t || 0, tt = P.t, cx = box.x + box.w / 2, cy = box.y + box.h / 2;
-  if (tt >= 1.45) return;
+  if (tt >= 1.36) return;
   const w = box.w, h = box.h;
   ctx.save(); ctx.beginPath(); ctx.rect(box.x + 2, box.y + 2, w - 4, h - 4); ctx.clip();
   ctx.globalCompositeOperation = 'lighter';
-  if (tt < 0.45) {
+  if (tt < 0.36) {
     /* A) 순간적인 서늘한 탈색 틴트 + 동결 파문 */
-    const k = clamp(tt / 0.45, 0, 1), a = (0.30 - 0.16 * k);
+    const k = clamp(tt / 0.36, 0, 1), a = (0.30 - 0.16 * k);
     ctx.fillStyle = 'rgba(150,180,225,' + a.toFixed(3) + ')'; ctx.fillRect(box.x, box.y, w, h);
     for (let i = 0; i < 4; i++) { const rr = 18 + ((k * 1.6 + i / 4) % 1) * 210; ctx.strokeStyle = 'rgba(225,242,255,' + ((1 - ((k * 1.6 + i / 4) % 1)) * 0.5).toFixed(3) + ')'; ctx.lineWidth = 2.0; ctx.beginPath(); ctx.arc(cx, cy, rr, 0, TAU); ctx.stroke(); }
     /* B) 유리 균열 그물 — 2개 중심점에서 퍼지는 프랙처 */
@@ -71518,7 +71554,7 @@ function v1481OmegaStopFx(P, box) {
     for (let i = 0; i < 12; i++) { const an = i * TAU / 12 - Math.PI / 2; v1481Glow(cx + Math.cos(an) * 122, cy + Math.sin(an) * 122, 5, i % 3 === 0 ? '#ffffff' : '#bfe4ff', 0.7 * k); }
   } else {
     /* D) 해동 — 유리 셔터 파편이 사방으로 날아가며 반짝인다 */
-    const k = clamp((tt - 0.45) / 1.0, 0, 1), fade = (1 - k) * (1 - k);
+    const k = clamp((tt - 0.36) / 1.0, 0, 1), fade = (1 - k) * (1 - k);
     for (let hi = 0; hi < 3; hi++) {
       const hx = hi === 0 ? cx : (hi === 1 ? box.x + w * 0.26 : box.x + w * 0.76), hy = hi === 0 ? cy : (hi === 1 ? box.y + h * 0.3 : box.y + h * 0.72);
       for (let i = 0; i < 12; i++) {
@@ -71558,6 +71594,26 @@ function v1481DeusFinaleExtra(P, box) {
   ctx.restore();
   v1451End();
 }
+
+/* v14.8.3 — FINAL 3 전용 임팩트·플래시 미세 부스트(임팩트 반경 ×1.10 · 플래시 ×1.10, 상한 0.22)
+   빨라진 탄막(+30%)이 더 일렉트릭하게 느껴지도록. 판정·타이밍·가독성은 그대로 둔다 */
+(function () {
+  const FIN3 = { solaris_eclipse: 1, core_deus: 1, omega_terminus: 1 };
+  if (typeof v1451Impact === 'function') {
+    const _imp = v1451Impact;
+    v1451Impact = function (x, y, kind, o) {
+      if (G && FIN3[G.bossId]) { o = Object.assign({}, o || {}); o.r = (o.r || 70) * 1.10; o.power = (o.power || 1) * 1.20; }
+      return _imp(x, y, kind, o);
+    };
+  }
+  if (typeof v1451Flash === 'function') {
+    const _fl = v1451Flash;
+    v1451Flash = function (a, col) {
+      if (G && FIN3[G.bossId]) a = Math.min(0.22, a * 1.10);
+      return _fl(a, col);
+    };
+  }
+})();
 
 /* =====================================================================
    ⑥ 패턴 래퍼 — 세 보스의 모든 패턴에 살아 있는 아레나 배경을 자동으로 깔아 준다
@@ -74898,7 +74954,7 @@ const BOSSES = {
   omega_terminus: {
     id: 'omega_terminus', name: '오메가 터미너스', sprite: 'omega_terminus', scale: 1.5,
     tag: '7★ FINAL · 부서진 시계 후광 · 쌍대검', track: 'omega_terminus',
-    lv: 20, hp: 160, bossHp: 3800,
+    lv: 20, hp: 160, bossHp: 4600,
     voice: 'text_omega',
     intro: [
       '* 흑요석 제단 위, 부서진 로마 시계 후광이 울리고 있다. 가슴의 크랙 홍옥 코어가 숨 쉰다.',
@@ -74935,7 +74991,7 @@ const BOSSES = {
   core_deus: {
     id: 'core_deus', name: '코어 데우스', sprite: 'core_deus', scale: 1.5,
     tag: '7★ FINAL · 테서랙트 · 황금 날개 · 기계 손', track: 'core_deus',
-    lv: 20, hp: 160, bossHp: 3800,
+    lv: 20, hp: 160, bossHp: 4600,
     voice: 'text_deus',
     intro: [
       '* 흑요석 성소의 공중에서 거대한 테서랙트가 천천히 돌며 열린다. 양옆의 황금 날개와 두 기계 손이 숨 쉰다.',
@@ -74971,7 +75027,7 @@ const BOSSES = {
   solaris_eclipse: {
     id: 'solaris_eclipse', name: '솔라리스 이클립스', sprite: 'solaris_eclipse', scale: 1.5,
     tag: '7★ FINAL · 흑태양 개기일식 · 룬 고리 3겹 · 프리즘 눈', track: 'solaris_eclipse',
-    lv: 20, hp: 160, bossHp: 3800,
+    lv: 20, hp: 160, bossHp: 4600,
     voice: 'text_solaris',
     intro: [
       '* 하늘이 어두워진다. 검은 태양의 개기일식이 떠오르고, 용융된 금빛 코로나가 룬 고리 세 겹을 태운다.',
@@ -75015,7 +75071,7 @@ const NORMAL_BOSS_HP = {
   awakened_flame: 2800,
   chronobelle: 880, checkmate: 980, eclipse_joker: 950, archangel_bouscheelle: 1250,
   volt_valkyrie: 1140, tesla_archon: 1180, glacia_queen: 1160, frost_leviathan: 1280,
-  singularity: 1750, aegis: 1750, omega_terminus: 2600, core_deus: 2600, solaris_eclipse: 2600
+  singularity: 1750, aegis: 1750, omega_terminus: 3150, core_deus: 3150, solaris_eclipse: 3150
 };
 function bossHpFor(id, base) {
   /* v14.4.1 — 마스터 모드: 보스 HP ×1.12 (하드코어 기준값에 추가) */
