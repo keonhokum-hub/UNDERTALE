@@ -8,7 +8,7 @@
    · 그 외 정적 자산(아이콘 등) → 캐시 우선 + 백그라운드 갱신
    · CACHE_VERSION 은 build.py 가 src/00-core.js 의 BUILD_TAG 로 자동 동기화한다.
    ===================================================================== */
-const CACHE_VERSION = 'v14.6.0 · 2027-01-02';
+const CACHE_VERSION = 'v14.7.0 · 2027-01-02';
 const CACHE_NAME = 'overdrive-cache-' + CACHE_VERSION;
 const META_URLS = ['./manifest.json', './favicon.svg', './favicon.png', './apple-touch-icon.png', './icon-180.png', './icon-192.png', './icon-512.png'];
 
